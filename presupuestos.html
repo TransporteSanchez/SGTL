@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transporte Sánchez - Presupuestos</title>
+    <link rel="shortcut icon" href="assets/static/images/logo/sgtl-icono.png" type="image/png">
+    <link rel="stylesheet" href="assets/compiled/css/app.css">
+    <link rel="stylesheet" href="./assets/static/css/sgtl.css">
+    <link rel="stylesheet" href="assets/extensions/flatpickr/flatpickr.min.css">
+</head>
+
+<body>
+    <div id="cargandoApariencia" class="min-vh-100 d-flex align-items-center justify-content-center gap-2"
+        role="status">
+        <span class="spinner-border" aria-hidden="true"></span>
+        <span>Cargando…</span>
+    </div>
+    <div id="app" class="d-none">
+        <div id="sidebar"></div>
+        <div id="main" class="layout-navbar navbar-fixed">
+            <header>
+                <nav class="navbar navbar-expand navbar-light navbar-top">
+                    <div class="container-fluid">
+                        <a href="#" class="burger-btn d-block" aria-label="Abrir menú"><i class="bi bi-justify fs-3"
+                                aria-hidden="true"></i></a>
+                        <div id="header-container"></div>
+                    </div>
+                </nav>
+            </header>
+            <main class="page-heading">
+                <section class="section mx-3 mx-md-4 mt-4" aria-labelledby="tituloPresupuestos">
+                    <div class="card rounded">
+                        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3">
+                            <div>
+                                <h1 id="tituloPresupuestos" class="card-title h5 mb-1"><i
+                                        class="bi bi-file-earmark-text me-2" aria-hidden="true"></i>Gestionar
+                                    presupuestos</h1>
+                                <p class="text-muted mb-0">Prepará y consultá presupuestos de viajes.</p>
+                            </div>
+                            <button type="button" id="btnNuevoPresupuesto" class="btn btn-success"
+                                data-bs-toggle="modal" data-bs-target="#modalPresupuesto">
+                                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+                                Registrar presupuesto
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <form id="formBuscarPresupuestos" class="mb-4" novalidate>
+                                <div class="row g-3">
+                                    <div class="col-12 col-sm-6 col-lg-3">
+                                        <label for="fNumero" class="form-label">Número</label>
+                                        <input id="fNumero" type="text" class="form-control" inputmode="numeric"
+                                            pattern="[0-9]+" autocomplete="off">
+                                    </div>
+                                    <div class="col-12 col-sm-6 col-lg-3">
+                                        <label for="fCliente" class="form-label">Cliente</label>
+                                        <select id="fCliente" class="form-select" disabled>
+                                            <option value="">Todos</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-sm-6 col-lg-3">
+                                        <label for="fFecha" class="form-label">Fecha del presupuesto</label>
+                                        <input id="fFecha" type="text" class="form-control" placeholder="DD/MM/AAAA"
+                                            autocomplete="off">
+                                    </div>
+                                    <div class="col-12 col-sm-6 col-lg-3">
+                                        <label for="fEstado" class="form-label">Estado</label>
+                                        <select id="fEstado" class="form-select">
+                                            <option value="">Todos</option>
+                                            <option value="Pendiente">Pendiente</option>
+                                            <option value="Aceptado">Aceptado</option>
+                                            <option value="Rechazado">Rechazado</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-md-8">
+                                        <label for="fRecorrido" class="form-label">Recorrido</label>
+                                        <input id="fRecorrido" type="search" class="form-control"
+                                            placeholder="Buscar por origen o destino" autocomplete="off">
+                                    </div>
+                                    <div class="col-12 col-md-4 d-flex align-items-end justify-content-end">
+                                        <button type="submit" id="btnBuscarPresupuestos" class="btn btn-light"
+                                            disabled>Buscar</button>
+                                    </div>
+                                </div>
+                            </form>
+                            <div id="avisoListadoPresupuestos" class="alert alert-light-danger d-none" role="alert">
+                            </div>
+                            <div class="table-responsive">
+                                <table id="tablaPresupuestos" class="table table-striped table-hover align-middle mb-0"
+                                    aria-labelledby="tituloPresupuestos">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Número</th>
+                                            <th scope="col" class="text-center">Fecha</th>
+                                            <th scope="col">Cliente</th>
+                                            <th scope="col">Recorrido</th>
+                                            <th scope="col" class="text-end">Distancia (km)</th>
+                                            <th scope="col" class="text-end">Importe</th>
+                                            <th scope="col" class="text-center">Estado</th>
+                                            <th scope="col" class="text-center">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="filasPresupuestos"></tbody>
+                                </table>
+                            </div>
+                            <nav aria-label="Paginación de presupuestos">
+                                <ul id="paginacionPresupuestos" class="pagination justify-content-end d-none"></ul>
+                            </nav>
+                        </div>
+                    </div>
+                </section>
+            </main>
+            <footer>
+                <div id="footer-container"></div>
+            </footer>
+        </div>
+    </div>
+    <div class="modal fade" id="modalPresupuesto" tabindex="-1" aria-labelledby="tituloModalPresupuesto"
+        aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <form id="formPresupuesto" class="modal-content" novalidate>
+                <div class="modal-header">
+                    <h2 id="tituloModalPresupuesto" class="modal-title h5">Registrar presupuesto</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="avisoFormPresupuesto" class="alert alert-light-danger d-none" role="alert"></div>
+                    <input id="presupuestoId" type="hidden">
+                    <p class="small text-muted">Los campos con <span class="text-danger">*</span> son obligatorios.</p>
+                    <div class="row g-4">
+                        <div class="col-12 col-lg-7">
+                            <h3 class="h6 mb-3">Cliente y recorrido</h3>
+                            <div class="row g-3">
+                                <div class="col-12 col-md-6">
+                                    <label for="clientePresupuesto" class="form-label">Cliente <span class="text-danger"
+                                            aria-hidden="true">*</span></label>
+                                    <select id="clientePresupuesto" class="form-select" required disabled>
+                                        <option value="">Seleccioná un cliente</option>
+                                    </select>
+                                    <div class="invalid-feedback"></div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label for="emailPresupuesto" class="form-label">E-mail del destinatario</label>
+                                    <input id="emailPresupuesto" type="email" class="form-control" maxlength="254"
+                                        autocomplete="email">
+                                    <div class="invalid-feedback"></div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label for="origenPresupuesto" class="form-label">Origen <span class="text-danger"
+                                            aria-hidden="true">*</span></label>
+                                    <select id="origenPresupuesto" class="form-select" required disabled>
+                                        <option value="">Seleccioná un origen</option>
+                                    </select>
+                                    <div class="invalid-feedback"></div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label for="destinoPresupuesto" class="form-label">Destino <span class="text-danger"
+                                            aria-hidden="true">*</span></label>
+                                    <select id="destinoPresupuesto" class="form-select" required disabled>
+                                        <option value="">Seleccioná un destino</option>
+                                    </select>
+                                    <div class="invalid-feedback"></div>
+                                </div>
+                            </div>
+                            <h3 class="h6 mt-4 mb-3">Datos del servicio</h3>
+                            <div class="row g-3">
+                                <div class="col-12 col-md-6">
+                                    <label for="inicioPresupuesto" class="form-label">Fecha y hora de inicio <span
+                                            class="text-danger" aria-hidden="true">*</span></label>
+                                    <input id="inicioPresupuesto" type="text" class="form-control"
+                                        placeholder="DD/MM/AAAA HH:MM" autocomplete="off" required>
+                                    <div class="invalid-feedback"></div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label for="finPresupuesto" class="form-label">Fecha y hora de fin <span
+                                            class="text-danger" aria-hidden="true">*</span></label>
+                                    <input id="finPresupuesto" type="text" class="form-control"
+                                        placeholder="DD/MM/AAAA HH:MM" autocomplete="off" required>
+                                    <div class="invalid-feedback"></div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label for="camionPresupuesto" class="form-label">Camión <span class="text-danger"
+                                            aria-hidden="true">*</span></label>
+                                    <select id="camionPresupuesto" class="form-select" required disabled>
+                                        <option value="">Seleccioná un camión</option>
+                                    </select>
+                                    <div class="invalid-feedback"></div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label for="choferPresupuesto" class="form-label">Chofer (opcional)</label>
+                                    <select id="choferPresupuesto" class="form-select" disabled>
+                                        <option value="">Sin asignar</option>
+                                    </select>
+                                    <div class="invalid-feedback"></div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label for="distanciaPresupuesto" class="form-label">Distancia (km)</label>
+                                    <input id="distanciaPresupuesto" type="text" class="form-control" readonly
+                                        aria-describedby="ayudaDistanciaPresupuesto">
+                                    <div id="ayudaDistanciaPresupuesto" class="form-text">Se calcula con el origen y el
+                                        destino.</div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label for="tiempoPresupuesto" class="form-label">Tiempo estimado del
+                                        servicio</label>
+                                    <input id="tiempoPresupuesto" type="text" class="form-control" readonly
+                                        aria-describedby="ayudaTiempoPresupuesto">
+                                    <div id="ayudaTiempoPresupuesto" class="form-text">Se calcula con la diferencia
+                                        entre el inicio y el fin.</div>
+                                </div>
+                            </div>
+                            <h3 class="h6 mt-4 mb-3">Condiciones del presupuesto</h3>
+                            <div class="row g-3">
+                                <div class="col-12 col-md-6">
+                                    <label for="validezPresupuesto" class="form-label">Validez</label>
+                                    <input id="validezPresupuesto" type="text" class="form-control">
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label for="pagoPresupuesto" class="form-label">Forma y plazo de pago</label>
+                                    <input id="pagoPresupuesto" type="text" class="form-control">
+                                </div>
+                                <div class="col-12">
+                                    <label for="condicionesPresupuesto" class="form-label">Condiciones y
+                                        observaciones</label>
+                                    <textarea id="condicionesPresupuesto" class="form-control" rows="3"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-5">
+                            <h3 id="tituloMapaPresupuesto" class="h6 mb-3">Ruta y distancia</h3>
+                            <div class="ratio ratio-4x3 border rounded overflow-hidden">
+                                <div id="mapaPresupuesto" class="bg-body-tertiary" role="region"
+                                    aria-labelledby="tituloMapaPresupuesto" aria-describedby="mensajeMapaPresupuesto">
+                                    <div id="mapaPresupuestoVacio"
+                                        class="h-100 d-flex flex-column align-items-center justify-content-center text-center text-muted p-4">
+                                        <i class="bi bi-map fs-2 mb-2" aria-hidden="true"></i>
+                                        <p class="mb-0">Seleccioná origen y destino para ver la ruta.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <p id="mensajeMapaPresupuesto" class="small text-muted mt-2 mb-2" role="status"
+                                aria-live="polite">
+                                La distancia y el tiempo de recorrido se completan al calcular la ruta.
+                            </p>
+                            <div class="d-flex justify-content-end"><button type="button" id="btnRecalcularRuta"
+                                    class="btn btn-sm btn-light" disabled>Recalcular ruta</button></div>
+                            <div class="border rounded p-3 mt-4">
+                                <h3 class="h6 mb-3">Importe del servicio</h3>
+                                <label for="tipoTarifaPresupuesto" class="form-label">Tipo de tarifa <span
+                                        class="text-danger" aria-hidden="true">*</span></label>
+                                <select id="tipoTarifaPresupuesto" class="form-select" required>
+                                    <option value="">Seleccioná un tipo de tarifa</option>
+                                    <option value="fija">Fija</option>
+                                    <option value="km">Por km</option>
+                                </select>
+                                <div class="invalid-feedback"></div>
+                                <p id="tarifaDetallePresupuesto" class="small text-muted mt-3 mb-2">La tarifa se
+                                    determina según el cliente, la fecha, el camión y la distancia.</p>
+                                <p id="vueltaPresupuestoLinea" class="small text-muted d-none"></p>
+                                <label for="importePresupuesto" class="form-label">Importe calculado (ARS)</label>
+                                <input id="importePresupuesto" type="text" class="form-control" readonly
+                                    aria-describedby="avisoCalculoPresupuesto">
+                                <p id="avisoCalculoPresupuesto" class="small text-muted mt-2 mb-0" role="status">El
+                                    cálculo del importe todavía no está disponible.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btnGuardarPresupuesto" class="btn btn-primary"
+                        aria-describedby="avisoCalculoPresupuesto" disabled>Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="modal fade" id="modalEstadoPresupuesto" tabindex="-1" aria-labelledby="tituloEstadoPresupuesto"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="formEstadoPresupuesto" class="modal-content" novalidate>
+                <div class="modal-header">
+                    <h2 id="tituloEstadoPresupuesto" class="modal-title h5">Cambiar estado</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="avisoEstadoPresupuesto" class="alert alert-light-danger d-none" role="alert"></div>
+                    <p id="resumenEstadoPresupuesto" class="text-break"></p>
+                    <div class="sgtl-dato">
+                        <span class="sgtl-dato-etiqueta">Estado actual</span>
+                        <div id="estadoActualPresupuesto" class="sgtl-dato-valor"></div>
+                    </div>
+                    <h3 id="tituloOpcionesEstado" class="h6">Estado nuevo</h3>
+                    <div id="opcionesEstadoPresupuesto" class="sgtl-opciones-estado" role="radiogroup"
+                        aria-labelledby="tituloOpcionesEstado"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btnGuardarEstadoPresupuesto" class="btn btn-primary"
+                        disabled>Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="modal fade" id="modalGenerarViaje" tabindex="-1" aria-labelledby="tituloGenerarViaje" aria-hidden="true"
+        data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="formGenerarViaje" class="modal-content" novalidate>
+                <div class="modal-header">
+                    <h2 id="tituloGenerarViaje" class="modal-title h5">Generar viaje</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="avisoGenerarViaje" class="alert alert-light-danger d-none" role="alert"></div>
+                    <p id="resumenGenerarViaje" class="text-break"></p>
+                    <p>Se genera un viaje con los datos y el importe del presupuesto aceptado.</p>
+                    <label for="choferGenerarViaje" class="form-label">Chofer <span class="text-danger"
+                            aria-hidden="true">*</span></label>
+                    <select id="choferGenerarViaje" class="form-select" required disabled>
+                        <option value="">Seleccioná un chofer</option>
+                    </select>
+                    <div class="invalid-feedback"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btnGenerarViaje" class="btn btn-primary" disabled>Generar viaje</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="modal fade" id="modalVistaPresupuesto" tabindex="-1" aria-labelledby="tituloVistaPresupuesto"
+        aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="tituloVistaPresupuesto" class="modal-title h5">Ver presupuesto</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="avisoVistaPresupuesto" class="alert alert-light-danger d-none" role="alert"></div>
+                    <p id="mensajeVistaPresupuesto" class="text-muted text-center py-4" role="status">Seleccioná un
+                        presupuesto para ver el documento.</p>
+                    <div id="contenedorPdfPresupuesto" class="ratio ratio-4x3 d-none">
+                        <iframe id="documentoPresupuesto" class="border rounded"
+                            title="Vista previa del presupuesto en PDF"></iframe>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="button" id="btnEnviarDesdeVista" class="btn btn-outline-secondary" disabled>Enviar por
+                        e-mail</button>
+                    <button type="button" id="btnImprimirPresupuesto" class="btn btn-outline-secondary"
+                        disabled>Imprimir</button>
+                    <button type="button" id="btnDescargarPresupuesto" class="btn btn-primary" disabled>Descargar
+                        PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="modalEnviarPresupuesto" tabindex="-1" aria-labelledby="tituloEnviarPresupuesto"
+        aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="formEnviarPresupuesto" class="modal-content" novalidate>
+                <div class="modal-header">
+                    <h2 id="tituloEnviarPresupuesto" class="modal-title h5">Enviar presupuesto por e-mail</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="avisoEnviarPresupuesto" class="alert alert-light-danger d-none" role="alert"></div>
+                    <p id="resumenEnviarPresupuesto" class="text-break"></p>
+                    <label for="destinatarioPresupuesto" class="form-label">Destinatario <span class="text-danger"
+                            aria-hidden="true">*</span></label>
+                    <input id="destinatarioPresupuesto" type="email" class="form-control" maxlength="254"
+                        autocomplete="email" required>
+                    <div class="invalid-feedback"></div>
+                    <div class="form-text">Se adjunta el PDF del presupuesto guardado.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btnEnviarPresupuesto" class="btn btn-primary" disabled>Enviar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script src="assets/extensions/perfect-scrollbar/perfect-scrollbar.min.js"></script>
+    <script src="assets/compiled/js/app.js"></script>
+    <script src="assets/static/js/components/sidebar.js"></script>
+    <script src="assets/static/js/sidebar-loader.js"></script>
+    <script src="assets/extensions/jquery/jqueryajax.js"></script>
+    <script src="assets/extensions/flatpickr/flatpickr.min.js"></script>
+    <script src="assets/extensions/flatpickr/l10n/es.js"></script>
+    <script src="assets/static/gestionContenido.js"></script>
+    <script src="assets/static/js/sgtl-ui.js"></script>
+    <script src="assets/static/js/header.js"></script>
+    <script src="assets/static/js/footer.js"></script>
+    <script src="assets/static/js/select-cliente-predictivo.js"></script>
+    <script src="assets/static/js/presupuestos.js"></script>
+</body>
+
+</html>
