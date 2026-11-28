@@ -7,61 +7,47 @@ using Newtonsoft.Json.Linq;
 
 namespace WebApi_TransporteSanchez.Tarifas
 {
-    // Qué pasa con los viajes y los presupuestos al guardar una tabla de tarifas (§33 de PENDIENTES, decisión de Rocío del
-    // 25/10). Se recalcula solo lo que el cliente todavía no vio; lo que ya vio queda para revisar:
-    //   - viaje sin proforma o en un borrador: se recalcula (y su línea del borrador propio, si tiene el precio del viaje);
-    //   - viaje en una proforma generada o aceptada: no cambia; queda para revisar (anularla y generarla de nuevo);
-    //   - viaje en un comprobante: no cambia; queda para revisar (nota de crédito o de débito);
-    //   - viaje de un presupuesto aceptado: no cambia (el precio lo aceptó el cliente);
-    //   - presupuesto pendiente: se recalcula y queda para reenviar.
-    // Calcular no escribe nada: lo usan la confirmación (api/Tarifario/Impacto) y el guardado, que después llama a Aplicar
-    // dentro de su transacción. La cuenta es la de TarifarioCalculo (BaseConTabla y SumarAdicionales), con las tablas como
-    // quedan al guardar.
+
     public static class TarifarioImpacto
     {
         public const string Recalcula = "recalcula";
         public const string Revisar = "revisar";
         public const string Conserva = "conserva";
         public const string NoSePuede = "error";
-        // Pasa a otra tabla con el mismo importe (cambiaron los clientes o la fecha de la tabla): se confirma y queda registrado
-        // como lo que se recalcula (F1 de la prueba en la VM del 25/10).
         public const string CambiaTabla = "tabla";
 
-        // Id de una tabla nueva mientras no se guarda.
         public const int TablaNueva = -1;
 
         private static readonly CultureInfo EsAr = new CultureInfo("es-AR");
 
-        // La tabla como queda al guardar.
         public class TablaEditada
         {
-            public TarifarioCalculo.Tarifario Datos { get; set; }      // Tarifario_ID: 0 si es nueva
+            public TarifarioCalculo.Tarifario Datos { get; set; }
             public List<TarifarioCalculo.Valores> Valores { get; set; }
-            public List<int> Clientes { get; set; }                    // vacía si es para todos
+            public List<int> Clientes { get; set; }
         }
 
-        // Una fila de la confirmación. Los campos internal no se mandan a la pantalla.
         public class Item
         {
-            public string Clase { get; set; }               // "Viaje" o "Presupuesto"
+            public string Clase { get; set; }
             public int Id { get; set; }
             public string Cliente { get; set; }
             public string Estado { get; set; }
-            public string Documento { get; set; }           // "PF-00000006", "Borrador #52", "FAC-00000006"
+            public string Documento { get; set; }
             public decimal? Importe_Anterior { get; set; }
             public decimal? Importe_Nuevo { get; set; }
-            public string Grupo { get; set; }               // Recalcula, Revisar, Conserva o NoSePuede
+            public string Grupo { get; set; }
             public string Que_Pasa { get; set; }
 
             internal int? ClienteID;
             internal TarifarioCalculo.Resultado Calculo;
-            internal string TipoRevisar;                    // Presupuesto, Proforma o Comprobante
+            internal string TipoRevisar;
             internal int? Proforma_ID;
             internal int? Comprobante_ID;
-            internal bool ActualizaLinea;                   // la línea del borrador propio tiene el precio del viaje
-            internal string Datos;                          // JSON del presupuesto
-            internal DateTime? SinTablaEl;                  // con el cambio, ese día no le queda ninguna tabla
-            internal string NombreTabla;                    // la tabla que le queda (si cambia de tabla)
+            internal bool ActualizaLinea;
+            internal string Datos;
+            internal DateTime? SinTablaEl;
+            internal string NombreTabla;
         }
 
         public class Resultado
@@ -70,19 +56,12 @@ namespace WebApi_TransporteSanchez.Tarifas
             public int Recalculan { get { return Items.Count(i => i.Grupo == Recalcula); } }
             public int ParaRevisar { get { return Items.Count(i => i.Grupo == Revisar || (i.Grupo == Recalcula && i.TipoRevisar != null)); } }
             public int CambianDeTabla { get { return Items.Count(i => i.Grupo == CambiaTabla); } }
-            // Hay algo que pide confirmación y motivo: importes que cambian o viajes y presupuestos que pasan a otra tabla.
             public bool HayCambios { get { return Items.Any(i => i.Grupo == Recalcula || i.Grupo == Revisar || i.Grupo == CambiaTabla); } }
 
-            // Con la misma tabla y el mismo importe, solo cambia el texto del detalle (otro nombre de la tabla): se actualizan
-            // sin preguntar.
             internal List<Item> SoloDetalle = new List<Item>();
 
-            // Viajes en una proforma enviada o en un comprobante que tenían algo para revisar y con este cambio la tarifa
-            // vuelve al importe del documento: lo pendiente se resuelve solo.
             internal List<int> VuelvenAlDocumento = new List<int>();
 
-            // Viajes y presupuestos que con el cambio se quedan sin tabla (la tabla pasa a solo algunos clientes o empieza
-            // más tarde): no se puede guardar así.
             internal List<Item> SinTabla { get { return Items.Where(i => i.SinTablaEl.HasValue).OrderBy(i => i.SinTablaEl).ToList(); } }
         }
 
@@ -94,10 +73,8 @@ namespace WebApi_TransporteSanchez.Tarifas
             public int ParaRevisar { get; set; }
             public List<Item> Recalculados { get; set; }
             public List<Item> CambiaronDeTabla { get; set; }
-            public List<Item> Revisados { get; set; }        // lo que quedó para revisar con este cambio
+            public List<Item> Revisados { get; set; }
         }
-
-        // ------------------------------------------------------------ Lectura
 
         internal class Tabla
         {
@@ -128,7 +105,7 @@ namespace WebApi_TransporteSanchez.Tarifas
             internal int? Vuelta;
             internal bool Falso_Flete;
             internal int Estadia_Modulos;
-            internal decimal? Vuelta_Vacia_Porcentaje;   // database/viajes/04
+            internal decimal? Vuelta_Vacia_Porcentaje;
             internal decimal? Importe;
             internal string Tarifa_Detalle;
             internal string Importe_Detalle;
@@ -143,7 +120,6 @@ namespace WebApi_TransporteSanchez.Tarifas
             internal string Comprobante_Numero;
         }
 
-        // Para la vuelta de lo que no la tiene guardada: los viajes del mismo cliente y recorrido (§43, OrdenDelDia).
         internal class Salida
         {
             internal int Viaje_ID;
@@ -246,8 +222,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             }).ToList();
         }
 
-        // La tabla que vale ese día para ese cliente: la propia más reciente y, si no tiene, la general (como
-        // TarifarioCalculo.Vigente, pero con las tablas como quedan al guardar).
         private static Tabla Vigente(List<Tabla> tablas, DateTime fecha, int clienteId)
         {
             return tablas
@@ -255,25 +229,18 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
                 .OrderBy(t => t.Datos.Para_Todos ? 1 : 0).ThenByDescending(t => t.Datos.Vigente_Desde)
                 .FirstOrDefault();
         }
-
-        // ------------------------------------------------------------ Cálculo
-
-        // Lo que hace falta leer de la base para calcular el impacto.
         internal class Datos
         {
             internal List<Tabla> Tablas = new List<Tabla>();
             internal Dictionary<int, Camion> Camiones = new Dictionary<int, Camion>();
             internal List<Salida> Salidas = new List<Salida>();
             internal List<Viaje> Viajes = new List<Viaje>();
-            internal List<KeyValuePair<int, string>> Presupuestos = new List<KeyValuePair<int, string>>();   // pendientes: id y Datos
+            internal List<KeyValuePair<int, string>> Presupuestos = new List<KeyValuePair<int, string>>();
             internal Dictionary<int, string> Clientes = new Dictionary<int, string>();
-            // Viajes que ya quedaron para revisar por un cambio anterior, con el importe corregido de entonces.
             internal Dictionary<int, decimal?> Pendientes = new Dictionary<int, decimal?>();
-            // Presupuestos que quedaron para reenviar, con el importe que tenían antes del primer cambio.
             internal Dictionary<int, decimal?> PresupuestosPendientes = new Dictionary<int, decimal?>();
         }
 
-        // Qué pasaría al guardar la tabla (id = 0 si es nueva). No escribe nada.
         public static Resultado Calcular(SqlConnection cn, SqlTransaction tx, int id, TablaEditada editada)
         {
             var d = new Datos
@@ -309,7 +276,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             return Calcular(d, id, editada);
         }
 
-        // El cálculo, sin base de datos (así se puede probar con datos armados).
         internal static Resultado Calcular(Datos d, int id, TablaEditada editada)
         {
             int editadaId = id > 0 ? id : TablaNueva;
@@ -377,8 +343,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             decimal x;
             return decimal.TryParse((km ?? "").Trim().Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out x) ? x : (decimal?)null;
         }
-
-        // La base y los adicionales con la tabla t. Error: por qué no se puede calcular.
         private static TarifarioCalculo.Resultado CalcularCon(Tabla t, Camion camion, bool porKm, decimal? km, int? vueltaGuardada,
             int vueltaSugerida, bool falsoFlete, int estadia, decimal vueltaVacia, out string error)
         {
@@ -395,9 +359,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             var r = TarifarioCalculo.BaseConTabla(t.Datos, valores, camion.Tipo, nuevo, porKm, km.Value, vuelta);
             return TarifarioCalculo.SumarAdicionales(r, falsoFlete || estadia > 0 ? t.Datos : null, falsoFlete, estadia, vueltaVacia);
         }
-
-        // 2ª vuelta si el mismo cliente ya tiene otro viaje con el mismo origen y destino que empieza antes ese día (§43,
-        // OrdenDelDia; solo para lo que todavía no tiene la vuelta guardada).
         private static int VueltaSugerida(List<Salida> salidas, int clienteId, int origenId, int destinoId, DateTime inicio, int viajeId)
         {
             return clienteId > 0 && salidas.Any(s => s.ClienteID == clienteId && s.OrigenID == origenId && s.DestinoID == destinoId
@@ -423,8 +384,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
 
             if (v.Presupuesto_ID.HasValue)
             {
-                // Tiene el precio aceptado: solo se nombra si con el cambio le correspondería otra tabla (M26 de la prueba en la
-                // VM del 25/10: lo que no cambia nada no se lista).
                 if (idDespues == v.TarifarioID) return;
                 item.Grupo = Conserva;
                 item.Que_Pasa = "Precio aceptado en el presupuesto #" + v.Presupuesto_ID + ".";
@@ -457,22 +416,16 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
 
             item.Calculo = calculo;
             item.Importe_Nuevo = calculo.Importe;
-            // La tabla que le queda, si cambia (para la auditoría: M-e de la reprueba en la VM, 25/10).
             if (v.TarifarioID != idDespues) item.NombreTabla = despues.Datos.Nombre;
 
-            // En un comprobante: el viaje está facturado. Si su factura ya se compensó con una nota de crédito, vuelve a Listo para
-            // facturar y no cuenta, aunque la factura vieja todavía lo nombre (F4 de la prueba en la VM del 25/10).
             bool enComprobante = v.Estado == "Facturado" || v.Proforma_Estado == "Facturada";
             bool enProformaEnviada = v.Proforma_Estado == "Generada" || v.Proforma_Estado == "Aceptada";
 
             if (v.Importe.HasValue && v.Importe.Value == calculo.Importe)
             {
-                // El documento ya tiene el importe correcto: si quedaba algo para revisar, se resuelve.
                 if (pendientes.ContainsKey(v.Viaje_ID)) res.VuelvenAlDocumento.Add(v.Viaje_ID);
                 if (v.TarifarioID != idDespues && (enComprobante || enProformaEnviada))
                 {
-                    // Lo que ya vio el cliente no se toca, ni el importe ni la tabla (D3 de la reprueba en la VM, 25/10): queda con
-                    // la tabla con la que se facturó o se mandó, como el viaje de un presupuesto aceptado.
                     item.Grupo = Conserva;
                     item.NombreTabla = null;
                     item.Que_Pasa = "Ya está en " + (enComprobante ? (v.Comprobante_Numero ?? "un comprobante") : (v.Proforma_Numero ?? "una proforma enviada"))
@@ -486,12 +439,10 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
                     item.Que_Pasa = PasaA(v.TarifarioID, despues, "");
                     res.Items.Add(item);
                 }
-                // Misma tabla y mismo importe: si cambió el texto del detalle (otro nombre), se actualiza sin preguntar.
                 else if (v.Tarifa_Detalle != calculo.TarifaDetalle || v.Importe_Detalle != calculo.ImporteDetalle)
                     res.SoloDetalle.Add(item);
                 return;
             }
-            // Ya quedó para revisar con este mismo importe por un cambio anterior: no es algo nuevo de este cambio.
             decimal? pendiente;
             if ((enComprobante || enProformaEnviada) && pendientes.TryGetValue(v.Viaje_ID, out pendiente) && pendiente == calculo.Importe)
                 return;
@@ -537,8 +488,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             res.Items.Add(item);
         }
 
-        // Si cambia de tabla (la tabla pasó a solo algunos clientes, se sacó o se agregó un cliente, o cambió la fecha), con
-        // cuál queda. En una tabla nueva no hace falta: el mensaje de la confirmación ya lo dice.
         private static string PasaA(int? antes, Tabla despues, string queHacer)
         {
             if (antes == despues.Datos.Tarifario_ID || despues.Datos.Tarifario_ID == TablaNueva) return queHacer;
@@ -596,7 +545,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             decimal kmValor;
             decimal? km = decimal.TryParse((string)json["distancia"], NumberStyles.Number, CultureInfo.InvariantCulture, out kmValor) ? kmValor : (decimal?)null;
             string error;
-            // El presupuesto guarda solo la base: sin falso flete ni estadía.
             var calculo = CalcularCon(despues, camion, (string)json["tipoTarifa"] == "km", km, vuelta,
                 VueltaSugerida(salidas, clienteId, origenId, destinoId, inicio, 0), false, 0, 0m, out error);
             if (calculo == null)
@@ -626,17 +574,12 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
 
             item.Grupo = Recalcula;
             item.TipoRevisar = "Presupuesto";
-            // Si quedaba para reenviar y con este cambio vuelve al importe que tenía, ya no hay que reenviarlo (M3, en parte).
             decimal? antes;
             bool vuelve = pendientes.TryGetValue(presupuestoId, out antes) && antes == calculo.ImporteBase;
             item.Que_Pasa = PasaA(tarifarioId, despues, vuelve ? "Vuelve al importe que tenía." : "Reenviáselo si ya se lo mandaste.");
             res.Items.Add(item);
         }
 
-        // ------------------------------------------------------------ Guardado
-
-        // Aplica lo calculado, dentro de la transacción del guardado y después de guardar la tabla (tarifarioId: el id real,
-        // también si era nueva). Registra el cambio con su motivo y lo que queda para revisar (database/tarifas/05).
         public static Aplicado Aplicar(SqlConnection cn, SqlTransaction tx, Resultado r, int tarifarioId, string tabla, bool alta,
             string motivo, string usuario, DateTime ahora)
         {
@@ -711,7 +654,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             return aplicado;
         }
 
-        // Mismo importe: la tabla y el texto del detalle (otra tabla u otro nombre).
         private static void GuardarTablaYDetalle(SqlConnection cn, SqlTransaction tx, Item item, int tarifarioId)
         {
             if (item.Clase == "Viaje")
@@ -721,9 +663,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             else
                 GuardarPresupuesto(cn, tx, item, tarifarioId);
         }
-
-        // Lo mismo que guarda la pantalla de presupuestos: el importe en texto con punto decimal, la tabla, la vuelta y el
-        // detalle. Saca lo que quedaba de las tarifas de antes.
         private static void GuardarPresupuesto(SqlConnection cn, SqlTransaction tx, Item item, int tarifarioId)
         {
             var json = Json(item.Datos);
@@ -738,9 +677,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
                 P("@d", json.ToString(Newtonsoft.Json.Formatting.None)), P("@id", item.Id));
         }
 
-        // Si el documento ya tenía algo para revisar sin resolver, el importe anterior es el de entonces (el que vio el
-        // cliente) y lo viejo queda resuelto por este cambio. Si con este cambio vuelve a ese importe (por ejemplo, se deshizo
-        // una corrección), no queda nada para revisar: devuelve false.
         private static bool RegistrarRevisar(SqlConnection cn, SqlTransaction tx, int cambioId, Item item, DateTime ahora, string usuario)
         {
             string filtro = item.TipoRevisar == "Presupuesto" ? "Presupuesto_ID=@doc" : "Viaje_ID=@doc";
@@ -766,7 +702,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             return true;
         }
 
-        // Los mismos totales que ProformasController.ComputarTotales.
         private static void RecalcularTotales(SqlConnection cn, SqlTransaction tx, int proformaId)
         {
             Ejecutar(cn, tx, @"
@@ -780,11 +715,8 @@ CROSS APPLY (SELECT ISNULL(SUM(ISNULL(d.Cantidad, 0) * ISNULL(d.PrecioUnitario, 
 WHERE p.Proforma_ID = @p AND p.Estado = 'Borrador'", P("@p", proformaId));
         }
 
-        // ------------------------------------------------------------ Ayudas
-
         public static string Pesos(decimal? v) { return v.HasValue ? TarifarioCalculo.Pesos(v.Value) : "—"; }
 
-        // Sin convertir las fechas: el JSON del presupuesto vuelve a guardarse con sus fechas como estaban ("2026-08-05T08:00").
         private static JObject Json(string datos)
         {
             using (var lector = new Newtonsoft.Json.JsonTextReader(new System.IO.StringReader(datos ?? "")) { DateParseHandling = Newtonsoft.Json.DateParseHandling.None })

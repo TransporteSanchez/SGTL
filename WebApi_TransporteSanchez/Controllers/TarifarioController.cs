@@ -15,14 +15,6 @@ using WebApi_TransporteSanchez.Tarifas;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
-    /// <summary>
-    /// Tabla de tarifas por tipo de camión (tablas TARIFARIOS y TARIFARIO_VALORES, database/tarifas/02 y 03; fuera del
-    /// EDMX): las tarifas fijas por banda de km y las tarifas por km. Cada versión (un PDF de la empresa) vale desde
-    /// Vigente_Desde hasta la siguiente. El viaje guarda su importe; al guardar una tabla, se recalcula lo que el cliente
-    /// todavía no vio y lo demás queda para revisar (TarifarioImpacto, §33 de PENDIENTES).
-    /// Cada tabla es general (para todos los clientes) o propia de algunos clientes (TARIFARIO_CLIENTES): para esos
-    /// clientes reemplaza a la general. Una general y una propia pueden estar vigentes al mismo tiempo.
-    /// </summary>
     public class TarifarioController : ApiController
     {
         public class ValoresDto
@@ -41,8 +33,8 @@ namespace WebApi_TransporteSanchez.Controllers
             public int Tarifario_ID { get; set; }
             public string Nombre { get; set; }
             public DateTime? Vigente_Desde { get; set; }
-            public bool? Para_Todos { get; set; }       // sin dato: para todos los clientes
-            public List<int> Clientes { get; set; }      // solo si no es para todos
+            public bool? Para_Todos { get; set; }
+            public List<int> Clientes { get; set; }
             public int Anio_Corte { get; set; }
             public int Km_Banda1 { get; set; }
             public int Km_Banda2 { get; set; }
@@ -54,7 +46,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public decimal Falso_Flete_Porcentaje { get; set; }
             public List<ValoresDto> Valores { get; set; }
             public string Usuario { get; set; }
-            // Obligatorio si el cambio recalcula importes o deja algo para revisar (§33): queda en la auditoría.
             public string Motivo { get; set; }
         }
 
@@ -66,8 +57,8 @@ namespace WebApi_TransporteSanchez.Controllers
             public bool Para_Todos { get; set; }
             public DateTime? Vigente_Hasta { get; set; }
             public int Viajes { get; set; }
-            public int Presupuestos { get; set; }       // pendientes o aceptados sin viaje que la usan
-            public bool Unica_General { get; set; }     // la única para todos los clientes
+            public int Presupuestos { get; set; }
+            public bool Unica_General { get; set; }
             public DateTime Fecha_Modi { get; set; }
             public string Usu_Modi { get; set; }
         }
@@ -79,7 +70,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Razon_Social { get; set; }
         }
 
-        // Cn: la de Entity Framework (DbContext y la auditoría). CnSql: la de SQL Server, para la transacción con SqlConnection.
         private static string Cn() { return ConnectionStringHelper.GetConnectionString("SGTLEntities"); }
         private static string CnSql() { return new EntityConnectionStringBuilder(Cn()).ProviderConnectionString; }
         private static SqlParameter P(string n, object v) { return new SqlParameter(n, v ?? DBNull.Value); }
@@ -94,9 +84,6 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             return TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Argentina Standard Time");
         }
-
-        // Hasta: el día antes de la tabla siguiente del mismo alcance (la general siguiente, o la propia siguiente de alguno
-        // de sus clientes).
         private const string SELECT_LISTA =
             "SELECT t.Tarifario_ID, t.Nombre, t.Vigente_Desde, t.Para_Todos, " +
             "(SELECT DATEADD(day, -1, MIN(s.Vigente_Desde)) FROM dbo.TARIFARIOS s WHERE s.Vigente_Desde > t.Vigente_Desde " +
@@ -114,7 +101,6 @@ namespace WebApi_TransporteSanchez.Controllers
             "SELECT tc.Tarifario_ID, c.Cliente_ID, ISNULL(c.Razon_Social, '') AS Razon_Social FROM dbo.TARIFARIO_CLIENTES tc " +
             "JOIN dbo.CLIENTES c ON c.Cliente_ID = tc.ClienteID ";
 
-        // GET api/Tarifario: las tablas, la más nueva primero, con para quién es cada una.
         [HttpGet]
         [Route("api/Tarifario")]
         public IHttpActionResult Listar()
@@ -137,7 +123,6 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception ex) { return InternalServerError(ex); }
         }
 
-        // GET api/Tarifario/{id}: la versión con sus 8 filas de valores.
         [HttpGet]
         [Route("api/Tarifario/{id:int}")]
         public IHttpActionResult Obtener(int id)
@@ -169,8 +154,6 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception ex) { return InternalServerError(ex); }
         }
 
-        // GET api/Tarifario/Vigente?fecha=AAAA-MM-DD&clienteId=N: la tabla que vale ese día para ese cliente (la propia o la
-        // general; sin fecha, hoy; sin cliente, la general). 404 si no hay.
         [HttpGet]
         [Route("api/Tarifario/Vigente")]
         public IHttpActionResult Vigente(string fecha = null, int clienteId = 0)
@@ -191,17 +174,10 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception ex) { return InternalServerError(ex); }
         }
 
-        // GET api/Tarifario/Calcular: el importe del viaje (o del presupuesto) con lo que hay en pantalla, con el mismo
-        // cálculo que se guarda. tarifa: "fija" o "km", las dos de la tabla. Con el cliente, el origen y el destino, también
-        // el precio por orden del día (§43, OrdenDelDia): la vuelta sale sola (no se elige; "vuelta" ya no se usa) y en
-        // "Orden" van el grupo del día (si hay otro viaje o presupuesto aceptado), la línea de debajo de la tarifa y, en un
-        // viaje, lo que va a pasar con los otros al guardar. presupuesto = true: es un presupuesto pendiente (no reserva lugar
-        // ni mueve a los otros hasta que se acepte).
         [HttpGet]
         [Route("api/Tarifario/Calcular")]
-        public IHttpActionResult Calcular(string tarifa, string fechaInicio, int camionId = 0, string km = null, int? vuelta = null,
-            bool falsoFlete = false, int estadia = 0, int viajeId = 0, int clienteId = 0, int origenId = 0, int destinoId = 0,
-            bool presupuesto = false, int presupuestoId = 0, decimal vueltaVacia = 0m)
+        public IHttpActionResult Calcular(string tarifa, string fechaInicio, int camionId = 0, string km = null, int viajeId = 0,
+        int clienteId = 0, int origenId = 0, int destinoId = 0, bool presupuesto = false, int presupuestoId = 0)
         {
             if (tarifa != "fija" && tarifa != "km")
                 return BadRequest("Elegí la tarifa: fija o por km.");
@@ -223,12 +199,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 PorKm = tarifa == "km",
                 FechaInicio = inicio,
                 CamionID = camionId,
-                Km = kmPedido,
-                Vuelta = null,
-                FalsoFlete = falsoFlete,
-                EstadiaModulos = estadia,
-                // La vuelta vacía de un viaje directo, un porcentaje del flete (Rocío, 28/10).
-                VueltaVaciaPorcentaje = vueltaVacia
+                Km = kmPedido
             };
 
             try
@@ -238,7 +209,6 @@ namespace WebApi_TransporteSanchez.Controllers
                     var r = TarifarioCalculo.Calcular(db, pedido);
                     if (!r.Ok) return Content(HttpStatusCode.NotFound, new { Mensaje = r.Mensaje });
 
-                    // El viaje que se está editando, como está guardado (para sacarlo de su grupo de antes).
                     var antes = !presupuesto && viajeId > 0 ? OrdenDelDia.SujetoDeViaje(db, viajeId) : null;
                     OrdenDelDia.Plan plan = null;
                     if (r.AplicaVuelta && clienteId > 0 && origenId > 0 && destinoId > 0)
@@ -271,7 +241,6 @@ namespace WebApi_TransporteSanchez.Controllers
                         r.TarifarioID, r.Tarifario, r.TipoVehiculo, r.ModeloNuevo, r.Banda, r.AplicaVuelta, r.Vuelta,
                         r.ImporteBase, r.TarifaDetalle, r.FalsoFlete, r.FalsoFletePorcentaje, r.Estadia, r.EstadiaModulo,
                         r.Importe, r.ImporteDetalle,
-                        VueltaSugerida = r.Vuelta ?? 1,
                         Orden = plan == null ? null : OrdenParaPantalla(plan, presupuesto)
                     });
                 }
@@ -279,7 +248,6 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception ex) { return InternalServerError(ex); }
         }
 
-        // El plan como lo muestra la pantalla: el bloque (solo si hay más de uno), la línea y los avisos.
         public static object OrdenParaPantalla(OrdenDelDia.Plan plan, bool presupuesto)
         {
             return new
@@ -304,8 +272,6 @@ namespace WebApi_TransporteSanchez.Controllers
             };
         }
 
-        // POST api/Tarifario/Impacto?id=N: qué pasaría con los viajes y presupuestos al guardar la tabla (id = 0 si es nueva),
-        // sin guardar nada. La pantalla lo muestra en la confirmación antes de guardar.
         [HttpPost]
         [Route("api/Tarifario/Impacto")]
         public IHttpActionResult Impacto([FromBody] TarifarioDto dto, int id = 0)
@@ -329,7 +295,6 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception ex) { return InternalServerError(ex); }
         }
 
-        // La tabla como queda al guardar, para calcular el impacto.
         private static TarifarioImpacto.TablaEditada Editada(TarifarioDto dto)
         {
             bool paraTodos = dto.Para_Todos != false;
@@ -364,7 +329,6 @@ namespace WebApi_TransporteSanchez.Controllers
             };
         }
 
-        // POST api/Tarifario: tabla nueva (cuando la empresa manda la actualizada).
         [HttpPost]
         [Route("api/Tarifario")]
         public IHttpActionResult Registrar([FromBody] TarifarioDto dto)
@@ -372,7 +336,6 @@ namespace WebApi_TransporteSanchez.Controllers
             return Guardar(0, dto);
         }
 
-        // PUT api/Tarifario/{id}: corregir una tabla. Se recalcula lo que el cliente todavía no vio (TarifarioImpacto).
         [HttpPut]
         [Route("api/Tarifario/{id:int}")]
         public IHttpActionResult Editar(int id, [FromBody] TarifarioDto dto)
@@ -402,7 +365,6 @@ namespace WebApi_TransporteSanchez.Controllers
                         var conflicto = ErroresDeAlcance(cn, tx, id, dto);
                         if (conflicto.Any()) return Content(HttpStatusCode.BadRequest, conflicto);
 
-                        // Qué pasa con los viajes y presupuestos, con las tablas como quedan (antes de escribir nada).
                         var impacto = TarifarioImpacto.Calcular(cn, tx, id, Editada(dto));
                         var sinTabla = ErroresSinTabla(impacto, dto);
                         if (sinTabla.Any()) return Content(HttpStatusCode.BadRequest, sinTabla);
@@ -423,7 +385,6 @@ namespace WebApi_TransporteSanchez.Controllers
                             P("@ahora", ahora), P("@usuario", usuario), P("@id", id)
                         };
 
-                        // Lo que tenía, para que Auditoría diga qué cambió; y los nombres de los clientes (M7, 25/10).
                         var guardada = alta ? null : LeerGuardada(cn, tx, id);
                         var nombres = NombresClientes(cn, tx, clientes.Concat(guardada == null ? new List<int>() : guardada.Clientes));
 
@@ -445,8 +406,6 @@ namespace WebApi_TransporteSanchez.Controllers
                             Ejecutar(cn, tx, "DELETE FROM dbo.TARIFARIO_CLIENTES WHERE Tarifario_ID=@id", P("@id", id));
                         }
 
-                        // Los clientes y las 8 filas de valores, cada uno en una sola ida a la base (registrar tardaba 8 a 9 s en la VM:
-                        // M-h de la reprueba del 25/10).
                         if (clientes.Any())
                             Ejecutar(cn, tx, "INSERT INTO dbo.TARIFARIO_CLIENTES (Tarifario_ID, ClienteID) VALUES " +
                                 string.Join(", ", clientes.Select((c, i) => "(@id, @c" + i + ")")),
@@ -474,9 +433,6 @@ namespace WebApi_TransporteSanchez.Controllers
                             + (motivo.Length > 0 ? "Motivo: " + ConPunto(motivo) + " " : "")
                             + Cuentas(aplicado)
                             + "Queda así: " + Resumen(dto, nombres));
-                        // Cada viaje y presupuesto: qué le pasó, por qué tabla y el motivo aparte (M-e de la reprueba en la VM, 25/10).
-                        // Si pasa a la misma tabla que se registró o corrigió, no la nombra dos veces (M11 de Tableros en la VM,
-                        // 26/10): 'Pasa a "X" por su corrección: $ a → $ b.'
                         string nombreTabla = dto.Nombre.Trim();
                         string conMotivo = motivo.Length > 0 ? " Motivo: " + ConPunto(motivo) : "";
                         string causa = ", por " + (alta ? "la tabla de tarifas nueva \"" : "la corrección de la tabla de tarifas \"") + nombreTabla + "\"." + conMotivo;
@@ -512,12 +468,6 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception ex) { return InternalServerError(ex); }
         }
 
-        // ---------------------------------------------------------------- Para revisar (§33)
-        // Cada uno ve lo que puede resolver (Rocío, 25/10): los presupuestos, quien tiene permiso de presupuestos; las
-        // proformas y los comprobantes, quien gestiona proformas o cuenta corriente; los viajes que quedaron para revisar por
-        // el orden del día (§43), quien gestiona viajes. Los administradores, todo. El usuario sale del token, como en
-        // TablerosController.
-
         private static readonly string[] PermisosPresupuestos = { "Presupuestos", "Gestionar presupuestos" };
         private static readonly string[] PermisosViajes = { "Gestión de viajes", "Gestionar viajes" };
         private static readonly string[] PermisosFacturacion =
@@ -533,8 +483,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public bool Viajes { get; set; }
             public bool Ve(string tipo) { return tipo == "Presupuesto" ? Presupuestos : tipo == "Viaje" ? Viajes : Facturacion; }
         }
-
-        // Sin token válido o con el usuario inactivo: null (la acción responde 401).
         private Alcance AlcanceDelToken()
         {
             var authorization = Request == null ? null : Request.Headers.Authorization;
@@ -582,8 +530,6 @@ namespace WebApi_TransporteSanchez.Controllers
                 };
             }
         }
-
-        // Algún grupo del usuario tiene alguno de esos permisos (sin distinguir mayúsculas ni tildes).
         private static bool TienePermiso(SqlConnection cn, int usuarioId, string[] permisos)
         {
             var nombres = string.Join(", ", permisos.Select((p, i) => "@p" + i));
@@ -603,7 +549,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Como { get; set; }
         }
 
-        // GET api/Tarifario/Revisar/Alcance: qué puede ver el usuario (la tarjeta fija del dashboard aparece si ve algo).
         [HttpGet]
         [Route("api/Tarifario/Revisar/Alcance")]
         public IHttpActionResult AlcanceRevisar()
@@ -617,8 +562,6 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception ex) { return InternalServerError(ex); }
         }
 
-        // GET api/Tarifario/Revisar: lo que quedó para revisar por un cambio de tarifa y el usuario puede resolver, el más
-        // nuevo primero. Con presupuestoId, proformaId o viajeId, solo lo de ese documento (el aviso de su detalle).
         [HttpGet]
         [Route("api/Tarifario/Revisar")]
         public IHttpActionResult Revisar(int presupuestoId = 0, int proformaId = 0, int viajeId = 0)
@@ -633,8 +576,6 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception ex) { return InternalServerError(ex); }
         }
 
-        // POST api/Tarifario/Revisar/{id}/Resolver: marcar como resuelto lo que se resolvió por fuera del sistema (la nota
-        // de crédito o de débito de un viaje que ya estaba en un comprobante). Pide cómo se resolvió.
         [HttpPost]
         [Route("api/Tarifario/Revisar/{id:int}/Resolver")]
         public IHttpActionResult ResolverRevisar(int id, [FromBody] ResolverDto dto)
@@ -661,8 +602,6 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception ex) { return InternalServerError(ex); }
         }
 
-        // POST api/Tarifario/Revisar/Presupuesto/{id}/Enviado: la pantalla de presupuestos lo llama después de enviarlo por
-        // e-mail; si estaba para reenviar por un cambio de tarifa, queda resuelto.
         [HttpPost]
         [Route("api/Tarifario/Revisar/Presupuesto/{id:int}/Enviado")]
         public IHttpActionResult PresupuestoEnviado(int id)
@@ -678,9 +617,6 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception ex) { return InternalServerError(ex); }
         }
 
-        // DELETE api/Tarifario/{id}: solo si no la usa ningún viaje ni un presupuesto pendiente o aceptado (sin la tabla no se
-        // podría generar su viaje), y si no es la única para todos los clientes (sin ella no quedaría tarifa). Al eliminarla,
-        // la anterior vuelve a valer hasta la siguiente: el "hasta" se calcula, no se guarda.
         [HttpDelete]
         [Route("api/Tarifario/{id:int}")]
         public IHttpActionResult Eliminar(int id, string usuario = null)
@@ -743,9 +679,6 @@ namespace WebApi_TransporteSanchez.Controllers
                 error("Valores", "Hay valores de más: solo van los cuatro tipos de camión por antigüedad.");
             return e;
         }
-
-        // La tabla como queda, para Auditoría (M7 de la prueba en la VM del 25/10): los clientes por su nombre y cada fila con su
-        // modelo ("2018 o anterior · Furgón"), en el orden de la grilla.
         private static string Resumen(TarifarioDto d, Dictionary<int, string> nombres)
         {
             var es = new CultureInfo("es-AR");
@@ -763,7 +696,6 @@ namespace WebApi_TransporteSanchez.Controllers
         private static string Modelo(int corte, bool nuevo) { return nuevo ? corte + " en adelante" : (corte - 1) + " o anterior"; }
         private static string Nombre(Dictionary<int, string> nombres, int cliente) { string n; return nombres.TryGetValue(cliente, out n) ? n : "el cliente #" + cliente; }
 
-        // Lo que tenía la tabla antes de guardar.
         private class TablaGuardada
         {
             public TarifarioCalculo.Tarifario Datos;
@@ -821,8 +753,6 @@ namespace WebApi_TransporteSanchez.Controllers
             }
             return nombres;
         }
-
-        // Qué cambió, en palabras: "Balancín (3 ejes), 2019 en adelante, hasta 130 km, 1ª vuelta: $ 600.000,00 → $ 620.000,00".
         private static List<string> Cambios(TablaGuardada a, TarifarioDto d, Dictionary<int, string> nombres)
         {
             var es = new CultureInfo("es-AR");
@@ -862,16 +792,12 @@ namespace WebApi_TransporteSanchez.Controllers
             }
             return c;
         }
-
-        // Lo que movió el cambio, sin los que dan 0, con el mismo texto que el aviso (M2 de Tableros en la VM, 26/10):
-        // "Se recalculó 1 viaje. 1 queda para revisar. 4 viajes pasaron a otra tabla con el mismo importe. ".
         private static string Cuentas(TarifarioImpacto.Aplicado a)
         {
             if (a.CambioID == 0) return "";
             var frases = new List<string>();
             if (a.ViajesRecalculados + a.PresupuestosRecalculados > 0)
             {
-                // El verbo concuerda con lo primero que se nombra, como en Recalculado.
                 int primero = a.ViajesRecalculados > 0 ? a.ViajesRecalculados : a.PresupuestosRecalculados;
                 frases.Add("Se " + (primero == 1 ? "recalculó " : "recalcularon ") + Cantidad(a.ViajesRecalculados, a.PresupuestosRecalculados) + ".");
             }
@@ -882,25 +808,18 @@ namespace WebApi_TransporteSanchez.Controllers
                     + " a otra tabla con el mismo importe.");
             return frases.Any() ? string.Join(" ", frases) + " " : "";
         }
-
-        // Termina en punto, sin repetirlo ("… S.A." no queda "S.A..").
         private static string ConPunto(string texto)
         {
             texto = (texto ?? "").Trim();
             return texto.Length == 0 || ".!?".IndexOf(texto[texto.Length - 1]) >= 0 ? texto : texto + ".";
         }
-
-        // " Se recalcularon 6 viajes y 1 presupuesto. Quedan 3 para revisar." (o nada).
         private static string Recalculado(TarifarioImpacto.Aplicado a)
         {
             var partes = new List<string>();
             if (a.ViajesRecalculados > 0) partes.Add(a.ViajesRecalculados == 1 ? "1 viaje" : a.ViajesRecalculados + " viajes");
             if (a.PresupuestosRecalculados > 0) partes.Add(a.PresupuestosRecalculados == 1 ? "1 presupuesto" : a.PresupuestosRecalculados + " presupuestos");
-            // El verbo concuerda con lo primero que se nombra: "Se recalculó 1 viaje y 1 presupuesto.", "Se recalcularon 2 viajes…"
-            // (M-d de la reprueba en la VM, 25/10).
             int primero = a.ViajesRecalculados > 0 ? a.ViajesRecalculados : a.PresupuestosRecalculados;
             string texto = partes.Count == 0 ? "" : " Se " + (primero == 1 ? "recalculó " : "recalcularon ") + string.Join(" y ", partes) + ".";
-            // Qué quedó para revisar, con qué es (M2 de la prueba en la VM del 25/10).
             var reenviar = a.Revisados.Where(i => i.Clase == "Presupuesto").ToList();
             int enviados = a.Revisados.Count - reenviar.Count;
             if (reenviar.Count == 1) texto += " El presupuesto #" + reenviar[0].Id + " queda para reenviar.";
@@ -913,9 +832,6 @@ namespace WebApi_TransporteSanchez.Controllers
             return texto;
         }
 
-        // Lo que no deja guardar según las otras tablas (se controla antes de mostrar la confirmación y otra vez al guardar):
-        // dos tablas del mismo alcance que empiecen el mismo día (dos generales, o dos propias de un mismo cliente), y pasar
-        // a solo algunos clientes la única para todos (sin ella, los demás clientes no tendrían tarifa; como al eliminar).
         private static List<object> ErroresDeAlcance(SqlConnection cn, SqlTransaction tx, int id, TarifarioDto dto)
         {
             var errores = new List<object>();
@@ -955,10 +871,6 @@ namespace WebApi_TransporteSanchez.Controllers
             return errores;
         }
 
-        // Si con el cambio algún viaje o presupuesto se queda sin tabla (la tabla pasa a solo algunos clientes y antes no hay
-        // otra para todos, o empieza más tarde), no se guarda: el viaje quedaría con una tabla que ya no le corresponde. El
-        // detalle va por cliente, con cuántos y de qué fechas: así se ve qué cliente quedó afuera o qué fechas quedan sin tabla
-        // (Rocío, 25/10). Hasta 5 clientes, los que más tienen primero.
         private static List<object> ErroresSinTabla(TarifarioImpacto.Resultado impacto, TarifarioDto dto)
         {
             var sinTabla = impacto.SinTabla;
@@ -984,8 +896,6 @@ namespace WebApi_TransporteSanchez.Controllers
                 ErrorMessage = "No se puede guardar la tabla de tarifas: " + Cantidad(viajes, sinTabla.Count - viajes)
                     + (sinTabla.Count == 1 ? " quedaría" : " quedarían") + " sin tabla.",
                 Detalle = detalle } };
-            // Qué cambiar, debajo del campo (M8 de la prueba en la VM del 25/10; corto y empezando por el dato, §6.3 del design
-            // system, 26/10): los anteriores a la fecha nueva quedan afuera por la fecha; los demás, por los clientes.
             var porFecha = sinTabla.Where(i => i.SinTablaEl.Value.Date < dto.Vigente_Desde.Value.Date).ToList();
             if (porFecha.Any())
                 errores.Add(new { PropertyName = "Vigente_Desde",
@@ -995,7 +905,6 @@ namespace WebApi_TransporteSanchez.Controllers
             return errores;
         }
 
-        // "3 viajes y 1 presupuesto".
         private static string Cantidad(int viajes, int presupuestos)
         {
             var partes = new List<string>();
