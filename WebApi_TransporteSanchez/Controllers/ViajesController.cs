@@ -1017,7 +1017,7 @@ SELECT CAST(CASE WHEN EXISTS (
 
             return errores;
         }
-       
+
         public IHttpActionResult Get(int id)
         {
             string connectionString = ConnectionStringHelper.GetConnectionString("SGTLEntities");

@@ -370,7 +370,7 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
         {
             var despues = Vigente(tablas, v.Fecha_Inicio, v.ClienteID);
             int? idDespues = despues == null ? (int?)null : despues.Datos.Tarifario_ID;
-            if (v.TarifarioID != editadaId && idDespues != editadaId) return;    // no la toca este cambio
+            if (v.TarifarioID != editadaId && idDespues != editadaId) return;
 
             var item = new Item
             {
@@ -504,7 +504,7 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             int tarifarioId, clienteId, camionId, vueltaGuardada;
             DateTime inicio;
             decimal importe;
-            if (!int.TryParse((string)json["tarifarioId"], out tarifarioId) || tarifarioId <= 0) return;   // no se calculó con la tabla
+            if (!int.TryParse((string)json["tarifarioId"], out tarifarioId) || tarifarioId <= 0) return;
             int.TryParse((string)json["clienteId"], out clienteId);
             int.TryParse((string)json["camionId"], out camionId);
             int origenId, destinoId;
