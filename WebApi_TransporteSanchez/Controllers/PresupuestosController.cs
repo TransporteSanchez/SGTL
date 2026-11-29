@@ -9,6 +9,10 @@ using System.Net;
 using System.Web.Http;
 using Newtonsoft.Json.Linq;
 using WebApi_TransporteSanchez.Security;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
@@ -45,43 +49,178 @@ namespace WebApi_TransporteSanchez.Controllers
             public bool EstadoCliente { get; set; }
         }
 
+        public sealed class PresupuestoEntrada : IValidatableObject
+        {
+            [Range(1, int.MaxValue, ErrorMessage = "Seleccioná un cliente.")]
+            public int ClienteId { get; set; }
+
+            [Range(1, int.MaxValue, ErrorMessage = "Seleccioná un origen.")]
+            public int OrigenId { get; set; }
+
+            [Range(1, int.MaxValue, ErrorMessage = "Seleccioná un destino.")]
+            public int DestinoId { get; set; }
+
+            [Range(1, int.MaxValue, ErrorMessage = "Seleccioná un camión.")]
+            public int CamionId { get; set; }
+
+            [Range(1, int.MaxValue, ErrorMessage = "Seleccioná un chofer válido.")]
+            public int? ChoferId { get; set; }
+
+            [Required(ErrorMessage = "Completá la fecha y hora de inicio.")]
+            public DateTime? FechaInicio { get; set; }
+
+            [Required(ErrorMessage = "Completá la fecha y hora de fin.")]
+            public DateTime? FechaFin { get; set; }
+
+            [Required(ErrorMessage = "Calculá la distancia con el mapa.")]
+            public decimal? Distancia { get; set; }
+
+            [Required(ErrorMessage = "Seleccioná un tipo de tarifa.")]
+            [RegularExpression(
+                "^(fija|km)$",
+                ErrorMessage = "Seleccioná un tipo de tarifa válido."
+            )]
+            public string TipoTarifa { get; set; }
+
+            [EmailAddress(ErrorMessage = "Ingresá un e-mail válido.")]
+            [StringLength(
+                254,
+                ErrorMessage = "El e-mail no puede superar los 254 caracteres."
+            )]
+            public string Email { get; set; }
+
+            public string Validez { get; set; }
+            public string Pago { get; set; }
+            public string Condiciones { get; set; }
+            public string Version { get; set; }
+
+            public IEnumerable<ValidationResult> Validate(
+                ValidationContext contexto)
+            {
+                if (FechaInicio.HasValue
+                    && FechaFin.HasValue
+                    && FechaFin.Value < FechaInicio.Value)
+                {
+                    yield return new ValidationResult(
+                        "El fin debe ser igual o posterior al inicio.",
+                        new[] { nameof(FechaFin) }
+                    );
+                }
+
+                if (Distancia.HasValue && Distancia.Value <= 0)
+                {
+                    yield return new ValidationResult(
+                        "La distancia debe ser mayor que cero.",
+                        new[] { nameof(Distancia) }
+                    );
+                }
+            }
+        }
+
+        public sealed class FilaEdicion
+        {
+            public int Id { get; set; }
+            public string Datos { get; set; }
+            public string Estado { get; set; }
+            public int? ViajeID { get; set; }
+            public DateTime FechaAlta { get; set; }
+        }
+
+        [HttpGet, Route("{id:int}/Edicion")]
+        public IHttpActionResult ObtenerParaEditar(int id)
+        {
+            return Leer(db =>
+            {
+                if (id <= 0)
+                {
+                    return BadRequest("Indicá un presupuesto válido.");
+                }
+
+                var fila = db.Database.SqlQuery<FilaEdicion>(
+                    @"SELECT
+                    Presupuesto_ID AS Id,
+                    Datos,
+                    Estado,
+                    ViajeID,
+                    FechaAlta
+                    FROM dbo.PRESUPUESTOS
+                    WHERE Presupuesto_ID = @id",
+                    new SqlParameter("@id", SqlDbType.Int)
+                    {
+                        Value = id
+                    }
+                ).SingleOrDefault();
+
+                if (fila == null)
+                {
+                    return NotFound();
+                }
+
+                if (fila.Estado != "Pendiente" || fila.ViajeID.HasValue)
+                {
+                    return Content(
+                        HttpStatusCode.Conflict,
+                        new
+                        {
+                            Message = "Solo se pueden editar presupuestos pendientes sin viaje generado."
+                        }
+                    );
+                }
+
+                var datos = JObject.Parse(fila.Datos);
+
+                datos["id"] = fila.Id;
+                datos["estado"] = fila.Estado;
+                datos["viajeId"] = fila.ViajeID;
+
+                if (string.IsNullOrWhiteSpace((string)datos["fecha"]))
+                {
+                    datos["fecha"] = fila.FechaAlta.ToString(
+                        "yyyy-MM-dd",
+                        CultureInfo.InvariantCulture
+                    );
+                }
+
+                return Ok(new
+                {
+                    Presupuesto = datos,
+                    Version = VersionDatos(fila.Datos)
+                });
+            });
+        }
+
+        private static string VersionDatos(string datos)
+        {
+            using (var sha = SHA256.Create())
+            {
+                return Convert.ToBase64String(
+                    sha.ComputeHash(Encoding.UTF8.GetBytes(datos))
+                );
+            }
+        }
+
         private const string Consulta = @"
-FROM dbo.PRESUPUESTOS p
-LEFT JOIN dbo.VIAJES v ON v.Viaje_ID = p.ViajeID
-CROSS APPLY (
-    SELECT CASE
-        WHEN ISJSON(p.Datos) = 1
+           FROM dbo.PRESUPUESTOS p
+           LEFT JOIN dbo.VIAJES v ON v.Viaje_ID = p.ViajeID
+           CROSS APPLY (SELECT CASE WHEN ISJSON(p.Datos) = 1
              AND LEFT(LTRIM(p.Datos), 1) = '{'
-        THEN p.Datos
-        ELSE N'{}'
-    END AS Json
-) j
-CROSS APPLY (
-    SELECT
-        COALESCE(
-            TRY_CONVERT(date, JSON_VALUE(j.Json, '$.fecha'), 23),
-            CONVERT(date, p.FechaAlta)
-        ) AS Fecha,
-        TRY_CONVERT(
-            int,
-            JSON_VALUE(j.Json, '$.clienteId')
-        ) AS ClienteId,
-        JSON_VALUE(j.Json, '$.origen') AS Origen,
-        JSON_VALUE(j.Json, '$.destino') AS Destino
-) d
-WHERE (@numero IS NULL OR p.Presupuesto_ID = @numero)
-  AND (@cliente IS NULL OR d.ClienteId = @cliente)
-  AND (@estado IS NULL OR p.Estado = @estado)
-  AND (@desde IS NULL OR d.Fecha >= @desde)
-  AND (@hasta IS NULL OR d.Fecha <= @hasta)
-  AND (
-      @recorrido IS NULL
-      OR CHARINDEX(
-          @recorrido,
-          CONCAT(d.Origen, N' ', d.Destino)
-              COLLATE Latin1_General_CI_AI
-      ) > 0
-  )";
+           THEN p.Datos
+           ELSE N'{}'
+           END AS Json) j
+           CROSS APPLY (SELECT COALESCE(
+           TRY_CONVERT(date, JSON_VALUE(j.Json, '$.fecha'), 23),
+            CONVERT(date, p.FechaAlta)) AS Fecha,
+           TRY_CONVERT(int, JSON_VALUE(j.Json, '$.clienteId')) AS ClienteId,
+           JSON_VALUE(j.Json, '$.origen') AS Origen,
+           JSON_VALUE(j.Json, '$.destino') AS Destino) d
+           WHERE (@numero IS NULL OR p.Presupuesto_ID = @numero)
+           AND (@cliente IS NULL OR d.ClienteId = @cliente)
+           AND (@estado IS NULL OR p.Estado = @estado)
+           AND (@desde IS NULL OR d.Fecha >= @desde)
+           AND (@hasta IS NULL OR d.Fecha <= @hasta)
+           AND (@recorrido IS NULL OR CHARINDEX(@recorrido,
+           CONCAT(d.Origen, N' ', d.Destino)
+           COLLATE Latin1_General_CI_AI) > 0)";
 
         [HttpGet, Route("Buscar")]
         public IHttpActionResult Buscar([FromUri] Filtro filtro)
@@ -156,17 +295,16 @@ WHERE (@numero IS NULL OR p.Presupuesto_ID = @numero)
                 );
 
                 var filas = db.Database.SqlQuery<Fila>(
-                    @"
-SELECT
-    p.Presupuesto_ID AS Id,
-    j.Json AS Datos,
-    p.Estado,
-    p.ViajeID,
-    v.Estado AS ViajeEstado,
-    d.Fecha " + Consulta + @"
-ORDER BY p.Presupuesto_ID DESC
-OFFSET @salto ROWS
-FETCH NEXT @cantidad ROWS ONLY",
+                    @"SELECT
+                    p.Presupuesto_ID AS Id,
+                    j.Json AS Datos,
+                    p.Estado,
+                    p.ViajeID,
+                    v.Estado AS ViajeEstado,
+                    d.Fecha " + Consulta + @"
+                    ORDER BY p.Presupuesto_ID DESC
+                    OFFSET @salto ROWS
+                    FETCH NEXT @cantidad ROWS ONLY",
                     parametros.ToArray()
                 ).ToList();
 
@@ -201,14 +339,13 @@ FETCH NEXT @cantidad ROWS ONLY",
             return Leer(db => Ok(new
             {
                 clientes = db.Database.SqlQuery<ClienteCatalogo>(
-                    @"
-SELECT
-    Cliente_ID,
-    Razon_Social,
-    Email,
-    ISNULL(EstadoCliente, CONVERT(bit, 0)) AS EstadoCliente
-FROM dbo.CLIENTES
-ORDER BY Razon_Social, Cliente_ID"
+                    @"SELECT
+                    Cliente_ID,
+                    Razon_Social,
+                    Email,
+                    ISNULL(EstadoCliente, CONVERT(bit, 0)) AS EstadoCliente
+                    FROM dbo.CLIENTES
+                    ORDER BY Razon_Social, Cliente_ID"
                 ).ToList(),
 
                 origenes = db.Set<ORIGEN>()
