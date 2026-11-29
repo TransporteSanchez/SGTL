@@ -7,6 +7,8 @@
         Cancelado: 'No se hizo: el viaje está cancelado.'
     };
 
+    var apertura = 0;
+
     document.body.insertAdjacentHTML('beforeend',
         '<div class="modal fade" id="detalleViaje" tabindex="-1" aria-labelledby="detalleViajeTitulo" aria-hidden="true">' +
         '<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg modal-fullscreen-sm-down">' +
@@ -16,6 +18,7 @@
         '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>' +
         '</div>' +
         '<div class="modal-body">' +
+        '<div id="detalleViajePrecio"></div>' +
         '<div id="detalleViajeBloques" class="sgtl-detalle-grilla"></div>' +
         '<div id="detalleViajeRegistro" class="sgtl-detalle-pie mt-3"></div>' +
         '</div>' +
@@ -68,6 +71,17 @@
         ];
     }
 
+    function textoCancelado(viaje) {
+        var motivo = String(viaje.Cancelado_Motivo || '').trim();
+        var segunda = motivo.charAt(1);
+        // Minúscula después de los dos puntos, salvo una sigla ("YPF suspendió…").
+        if (segunda !== segunda.toUpperCase()) motivo = motivo.charAt(0).toLowerCase() + motivo.slice(1);
+        if (motivo && !/[.!?]$/.test(motivo)) motivo += '.';
+        var usuario = String(viaje.Cancelado_Usuario || '').trim();
+        return 'Cancelado' + (viaje.Cancelado_Fecha ? ' el ' + SGTL.fecha(viaje.Cancelado_Fecha) : '') + (usuario ? ' por ' + usuario : '') +
+            (motivo ? ': ' + motivo : '.');
+    }
+
     function recorrido(viaje) {
         var km = SGTL.km(String(viaje.Distancia_KM || '').replace(',', '.'));
         return [
@@ -100,7 +114,7 @@
             ? 'Sin tarifa asignada.'
             : '<strong>' + SGTL.monto(viaje.Importe) + '</strong> sin IVA' + aclaracion(viaje.Detalle_Importe);
         return [
-            dato('Importe', importe, true),
+            dato('Importe', importe + '<div id="detalleViajeOrden"></div>', true),
             adicionales.length ? dato('Adicionales', adicionales.map(textoAdicional).join(''), true) : ''
         ];
     }
@@ -132,8 +146,36 @@
         ];
     }
 
+    function recargar(viaje) {
+        document.dispatchEvent(new CustomEvent('sgtl:viaje-cambiado'));
+        SGTL.ajax({ url: SGTL.api + '/Viajes/Buscar', type: 'GET', data: { idViaje: viaje.Viaje_ID, page: 1, pageSize: 1 } })
+            .then(function (datos) { abrir(datos.Results[0] || viaje); }, function () { abrir(viaje); });
+    }
+
+    function mostrarPrecio(viaje, numero) {
+        SGTLCambiosTarifa.cargar({ viajeId: viaje.Viaje_ID }).then(function (filas) {
+            if (numero !== apertura) return;
+            SGTLCambiosTarifa.avisoPrecio('#detalleViajePrecio', filas, {
+                estado: viaje.Estado,
+                dePresupuesto: !!viaje.Presupuesto_ID,
+                alResolver: function () { recargar(viaje); }
+            });
+        });
+    }
+
+    function mostrarOrden(viaje, numero) {
+        if (viaje.Vuelta == null) return;
+        SGTL.ajax({ url: SGTL.api + '/Viajes/' + viaje.Viaje_ID + '/Orden', type: 'GET' }).then(function (orden) {
+            if (numero !== apertura) return;
+            var otros = SGTLOrdenDelDia.bloque(orden.Grupo, { fecha: viaje.Fecha_Inicio, modo: 'detalle' });
+            porId('detalleViajeOrden').innerHTML = aclaracion(orden.Linea) + (otros ? '<div class="mt-2">' + otros + '</div>' : '');
+        }, function () { });
+    }
+
     function abrir(viaje) {
+        var numero = ++apertura;
         porId('detalleViajeTitulo').innerHTML = titulo(viaje);
+        porId('detalleViajePrecio').innerHTML = '';
         porId('detalleViajeBloques').innerHTML = (viaje.Estado === 'Cancelado' ? bloque('Cancelación', cancelacion(viaje), true) : '') +
             bloque('Recorrido', recorrido(viaje), true) +
             bloque('Fechas, camión y chofer', asignacion(viaje)) +
@@ -143,7 +185,10 @@
         porId('detalleViajeRegistro').textContent = SGTL.textoRegistro(
             viaje.Usu_Alta, fechaHora(viaje.Fecha_Alta), viaje.Usu_Modi, fechaHora(viaje.Fecha_Modi));
         SGTL.modal('#detalleViaje', 'show');
+        if (viaje.Estado === 'Cancelado') return;
+        mostrarPrecio(viaje, numero);
+        mostrarOrden(viaje, numero);
     }
 
-    window.SGTLDetalleViaje = { abrir: abrir };
+    window.SGTLDetalleViaje = { abrir: abrir, textoCancelado: textoCancelado };
 })();

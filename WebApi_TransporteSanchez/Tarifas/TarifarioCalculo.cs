@@ -95,6 +95,12 @@ namespace WebApi_TransporteSanchez.Tarifas
         public static string Pesos(decimal v) { return "$ " + v.ToString("N2", EsAr); }
         public static string Km(decimal v) { return v.ToString("0.#", EsAr); }
 
+        public static decimal? LeerKm(string km)
+        {
+            decimal x;
+            return decimal.TryParse((km ?? "").Trim().Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out x) ? x : (decimal?)null;
+        }
+
         public static decimal Redondear(decimal v) { return decimal.Round(v, 2, MidpointRounding.AwayFromZero); }
 
         public static bool TipoValido(string tipo) { return TiposVehiculo.Contains((tipo ?? "").Trim()); }

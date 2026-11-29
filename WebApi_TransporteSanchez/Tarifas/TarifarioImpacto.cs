@@ -338,11 +338,6 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             return g == Recalcula ? 0 : g == Revisar ? 1 : g == CambiaTabla ? 2 : g == NoSePuede ? 3 : 4;
         }
 
-        private static decimal? Km(string km)
-        {
-            decimal x;
-            return decimal.TryParse((km ?? "").Trim().Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out x) ? x : (decimal?)null;
-        }
         private static TarifarioCalculo.Resultado CalcularCon(Tabla t, Camion camion, bool porKm, decimal? km, int? vueltaGuardada,
             int vueltaSugerida, bool falsoFlete, int estadia, decimal vueltaVacia, out string error)
         {
@@ -403,7 +398,7 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
 
             camiones.TryGetValue(v.CamionID, out Camion camion);
             string error;
-            var calculo = CalcularCon(despues, camion, v.Tarifa_Modo == "Km", Km(v.Distancia_KM), v.Vuelta,
+            var calculo = CalcularCon(despues, camion, v.Tarifa_Modo == "Km", TarifarioCalculo.LeerKm(v.Distancia_KM), v.Vuelta,
                 VueltaSugerida(salidas, v.ClienteID, v.OrigenID, v.DestinoID, v.Fecha_Inicio, v.Viaje_ID), v.Falso_Flete, v.Estadia_Modulos,
                 v.Vuelta_Vacia_Porcentaje ?? 0m, out error);
             if (calculo == null)
@@ -542,8 +537,7 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
             }
 
             camiones.TryGetValue(camionId, out Camion camion);
-            decimal kmValor;
-            decimal? km = decimal.TryParse((string)json["distancia"], NumberStyles.Number, CultureInfo.InvariantCulture, out kmValor) ? kmValor : (decimal?)null;
+            decimal? km = TarifarioCalculo.LeerKm((string)json["distancia"]);
             string error;
             var calculo = CalcularCon(despues, camion, (string)json["tipoTarifa"] == "km", km, vuelta,
                 VueltaSugerida(salidas, clienteId, origenId, destinoId, inicio, 0), false, 0, 0m, out error);

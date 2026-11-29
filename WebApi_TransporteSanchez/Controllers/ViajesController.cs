@@ -355,13 +355,6 @@ namespace WebApi_TransporteSanchez.Controllers
                 || !MismaDistancia(actual.Distancia_KM, nuevo.Distancia_KM)
                 || actual.Fecha_Inicio.Date != nuevo.Fecha_Inicio.Date;
         }
-
-        private static decimal? KmDecimal(string km)
-        {
-            decimal x;
-            return decimal.TryParse((km ?? "").Trim().Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out x) ? x : (decimal?)null;
-        }
-
         private static TarifarioCalculo.Resultado CalcularImporte(DbContext db, int viajeId, ViajeDto v, TarifaGuardadaRow guardada, bool recalcularBase)
         {
             var pedido = new TarifarioCalculo.Pedido
@@ -372,7 +365,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 PorKm = UsaTarifario(v.TarifarioID) && Modo(v.Tarifa_Modo) == "Km",
                 FechaInicio = v.Fecha_Inicio,
                 CamionID = v.CamionID,
-                Km = KmDecimal(v.Distancia_KM),
+                Km = TarifarioCalculo.LeerKm(v.Distancia_KM),
                 Vuelta = v.Vuelta,
                 FalsoFlete = v.Falso_Flete,
                 EstadiaModulos = v.Estadia_Modulos,
@@ -1499,9 +1492,8 @@ SELECT CAST(CASE WHEN EXISTS (
 
         private static bool MismaDistancia(string a, string b)
         {
-            decimal x, y;
-            return decimal.TryParse((a ?? "").Trim().Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out x)
-                && decimal.TryParse((b ?? "").Trim().Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out y) && x == y;
+            var km = TarifarioCalculo.LeerKm(a);
+            return km.HasValue && km == TarifarioCalculo.LeerKm(b);
         }
 
         private List<object> ValidarViaje(ViajeDto v)

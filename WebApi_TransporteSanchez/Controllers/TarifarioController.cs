@@ -186,11 +186,6 @@ namespace WebApi_TransporteSanchez.Controllers
             if (string.IsNullOrWhiteSpace(fechaInicio) || !DateTime.TryParse(fechaInicio, CultureInfo.InvariantCulture, DateTimeStyles.None, out inicio))
                 return BadRequest("Completá el inicio para calcular la tarifa.");
 
-            decimal kmValor;
-            decimal? kmPedido = null;
-            if (!string.IsNullOrWhiteSpace(km) && decimal.TryParse(km.Trim().Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out kmValor))
-                kmPedido = kmValor;
-
             var pedido = new TarifarioCalculo.Pedido
             {
                 ViajeId = viajeId,
@@ -199,7 +194,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 PorKm = tarifa == "km",
                 FechaInicio = inicio,
                 CamionID = camionId,
-                Km = kmPedido
+                Km = TarifarioCalculo.LeerKm(km)
             };
 
             try

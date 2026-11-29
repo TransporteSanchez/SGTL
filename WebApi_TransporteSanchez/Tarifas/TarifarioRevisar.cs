@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Data.SqlClient;
-using System.Globalization;
 using System.Linq;
 
 namespace WebApi_TransporteSanchez.Tarifas
@@ -117,10 +116,8 @@ namespace WebApi_TransporteSanchez.Tarifas
                 "r.Vuelta_Nueva, v.Falso_Flete, v.Estadia_Modulos, v.Vuelta_Vacia_Porcentaje, v.Importe " +
                 "FROM dbo.TARIFARIO_REVISAR r JOIN dbo.VIAJES v ON v.Viaje_ID = r.Viaje_ID " +
                 "WHERE r.Proforma_ID = @p AND r.Tipo = N'Proforma' AND r.Resuelto_Fecha IS NULL", P("@p", proformaId)).ToList();
-            var ahora = AhoraArgentina();
             foreach (var v in viajes)
             {
-                decimal km;
                 var r = TarifarioCalculo.Calcular(db, new TarifarioCalculo.Pedido
                 {
                     ViajeId = v.Viaje_ID,
@@ -129,7 +126,7 @@ namespace WebApi_TransporteSanchez.Tarifas
                     PorKm = v.Tarifa_Modo == "Km",
                     FechaInicio = v.Fecha_Inicio,
                     CamionID = v.CamionID,
-                    Km = decimal.TryParse(v.Distancia_KM.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out km) ? km : (decimal?)null,
+                    Km = TarifarioCalculo.LeerKm(v.Distancia_KM),
                     Vuelta = v.Vuelta_Nueva ?? v.Vuelta,
                     FalsoFlete = v.Falso_Flete,
                     EstadiaModulos = v.Estadia_Modulos,
@@ -157,9 +154,7 @@ namespace WebApi_TransporteSanchez.Tarifas
                 }
                 else
                     como = "Proforma anulada; el viaje no se pudo recalcular: " + r.Mensaje;
-                db.Database.ExecuteSqlCommand(
-                    "UPDATE dbo.TARIFARIO_REVISAR SET Resuelto_Fecha = @f, Resuelto_Usuario = @u, Resuelto_Como = @como WHERE Revisar_ID = @id",
-                    P("@f", ahora), P("@u", Recortar(usuario, 50)), P("@como", Recortar(como, 300)), P("@id", v.Revisar_ID));
+                Resolver(db, usuario, como, revisarId: v.Revisar_ID);
             }
             return recalculados;
         }

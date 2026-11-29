@@ -323,11 +323,6 @@ WHERE ps.Estado = 'Aceptado' AND ps.ViajeID IS NULL AND ISJSON(ps.Datos) = 1 AND
             return plan;
         }
 
-        private static decimal? Km(string km)
-        {
-            decimal x;
-            return decimal.TryParse((km ?? "").Trim().Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out x) ? x : (decimal?)null;
-        }
         public static TarifarioCalculo.Resultado ImporteCon(DbContext db, Integrante i, int vuelta)
         {
             return TarifarioCalculo.Calcular(db, new TarifarioCalculo.Pedido
@@ -338,7 +333,7 @@ WHERE ps.Estado = 'Aceptado' AND ps.ViajeID IS NULL AND ISJSON(ps.Datos) = 1 AND
                 PorKm = false,
                 FechaInicio = i.Inicio,
                 CamionID = i.CamionID,
-                Km = Km(i.Km),
+                Km = TarifarioCalculo.LeerKm(i.Km),
                 Vuelta = vuelta,
                 FalsoFlete = i.Falso_Flete,
                 EstadiaModulos = i.Estadia_Modulos,
@@ -393,11 +388,16 @@ FROM dbo.PRESUPUESTOS ps WHERE ps.Presupuesto_ID = @id AND ISJSON(ps.Datos) = 1"
             if (i == null) return false;
             var r = ImporteCon(db, i, vuelta);
             if (!r.Ok) return false;
+            GuardarImporte(db, viajeId, vuelta, r);
+            return true;
+        }
+
+        private static void GuardarImporte(DbContext db, int viajeId, int vuelta, TarifarioCalculo.Resultado r)
+        {
             db.Database.ExecuteSqlCommand(
                 "UPDATE dbo.VIAJES SET Vuelta=@vuelta, Importe_Base=@base, Tarifa_Detalle=@tdet, Importe=@imp, Importe_Detalle=@idet WHERE Viaje_ID=@id",
                 P("@vuelta", vuelta), P("@base", r.ImporteBase), P("@tdet", r.TarifaDetalle), P("@imp", r.Importe),
                 P("@idet", r.ImporteDetalle), P("@id", viajeId));
-            return true;
         }
 
         public class Pendiente
@@ -412,6 +412,7 @@ FROM dbo.PRESUPUESTOS ps WHERE ps.Presupuesto_ID = @id AND ISJSON(ps.Datos) = 1"
                 "WHERE c.Tipo = N'Orden del día' AND r.Tipo = N'Viaje' AND r.Viaje_ID = @id AND r.Resuelto_Fecha IS NULL AND r.Vuelta_Nueva IS NOT NULL " +
                 "ORDER BY r.Revisar_ID DESC", P("@id", viajeId)).FirstOrDefault();
         }
+
         public static string ActualizarPrecio(DbContext db, int viajeId, string usuario, string cn, out string error)
         {
             error = null;
@@ -423,10 +424,7 @@ FROM dbo.PRESUPUESTOS ps WHERE ps.Presupuesto_ID = @id AND ISJSON(ps.Datos) = 1"
             var r = ImporteCon(db, i, pendiente.Vuelta_Nueva);
             if (!r.Ok) { error = "No se pudo calcular el precio nuevo: " + r.Mensaje; return null; }
 
-            db.Database.ExecuteSqlCommand(
-                "UPDATE dbo.VIAJES SET Vuelta=@vuelta, Importe_Base=@base, Tarifa_Detalle=@tdet, Importe=@imp, Importe_Detalle=@idet WHERE Viaje_ID=@id",
-                P("@vuelta", pendiente.Vuelta_Nueva), P("@base", r.ImporteBase), P("@tdet", r.TarifaDetalle), P("@imp", r.Importe),
-                P("@idet", r.ImporteDetalle), P("@id", viajeId));
+            GuardarImporte(db, viajeId, pendiente.Vuelta_Nueva, r);
             if (i.Proforma_Estado == "Borrador" && i.Tipo_Proforma != "Plataforma" && i.Proforma_ID.HasValue && i.Precio_Linea.HasValue
                 && i.Importe.HasValue && i.Precio_Linea.Value == Math.Round(i.Importe.Value, 2))
             {
@@ -436,10 +434,7 @@ FROM dbo.PRESUPUESTOS ps WHERE ps.Presupuesto_ID = @id AND ISJSON(ps.Datos) = 1"
                     P("@precio", Math.Round(r.Importe, 2, MidpointRounding.AwayFromZero)), P("@p", i.Proforma_ID.Value), P("@codigo", "V" + viajeId));
                 RecalcularTotales(db, i.Proforma_ID.Value);
             }
-            DateTime ahora = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Argentina Standard Time");
-            db.Database.ExecuteSqlCommand(
-                "UPDATE dbo.TARIFARIO_REVISAR SET Resuelto_Fecha = @f, Resuelto_Usuario = @u, Resuelto_Como = @como WHERE Revisar_ID = @id",
-                P("@f", ahora), P("@u", Recortar(usuario, 50)), P("@como", "Precio actualizado a " + Pesos(r.Importe) + "."), P("@id", pendiente.Revisar_ID));
+            TarifarioRevisar.Resolver(db, usuario, "Precio actualizado a " + Pesos(r.Importe) + ".", revisarId: pendiente.Revisar_ID);
             SGTLAuditContext.RegistrarEvento(cn, Recortar(usuario, 20), "UPDATE", "VIAJES", "Viaje_ID=" + viajeId,
                 "Precio actualizado a " + Lugar(pendiente.Vuelta_Nueva) + ": " + Pesos(i.Importe) + " → " + Pesos(r.Importe) + ".");
             return "Precio del viaje #" + viajeId + " actualizado a " + Pesos(r.Importe) + ". Es necesario que le avises al cliente.";
@@ -480,12 +475,8 @@ WHERE p.Proforma_ID = @p AND p.Estado = 'Borrador'", P("@p", proformaId));
             json["tarifaDetalle"] = r.TarifaDetalle;
             db.Database.ExecuteSqlCommand("UPDATE dbo.PRESUPUESTOS SET Datos=@d WHERE Presupuesto_ID=@id",
                 P("@d", json.ToString(Newtonsoft.Json.Formatting.None)), P("@id", presupuestoId));
-            DateTime ahora = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Argentina Standard Time");
-            string u50 = Recortar(usuario, 50);
-            db.Database.ExecuteSqlCommand(
-                "UPDATE dbo.TARIFARIO_REVISAR SET Resuelto_Fecha = @f, Resuelto_Usuario = @u, Resuelto_Como = @como WHERE Revisar_ID = @id",
-                P("@f", ahora), P("@u", u50), P("@como", "Vuelto a Pendiente con el precio de " + Lugar(pendiente.Vuelta_Nueva) + ": " + Pesos(r.ImporteBase) + "."),
-                P("@id", pendiente.Revisar_ID));
+            TarifarioRevisar.Resolver(db, usuario, "Vuelto a Pendiente con el precio de " + Lugar(pendiente.Vuelta_Nueva) + ": " + Pesos(r.ImporteBase) + ".",
+                revisarId: pendiente.Revisar_ID);
             int cambioId = db.Database.SqlQuery<int>("SELECT Cambio_ID FROM dbo.TARIFARIO_REVISAR WHERE Revisar_ID = @id", P("@id", pendiente.Revisar_ID)).First();
             db.Database.ExecuteSqlCommand(
                 "INSERT INTO dbo.TARIFARIO_REVISAR (Cambio_ID, Tipo, Presupuesto_ID, ClienteID, Documento, Importe_Anterior, Importe_Nuevo) " +
@@ -521,10 +512,7 @@ WHERE p.Proforma_ID = @p AND p.Estado = 'Borrador'", P("@p", proformaId));
                 {
                     var r = ImporteCon(db, i, c.VueltaNueva);
                     if (!r.Ok) continue;
-                    db.Database.ExecuteSqlCommand(
-                        "UPDATE dbo.VIAJES SET Vuelta=@vuelta, Importe_Base=@base, Tarifa_Detalle=@tdet, Importe=@imp, Importe_Detalle=@idet WHERE Viaje_ID=@id",
-                        P("@vuelta", c.VueltaNueva), P("@base", r.ImporteBase), P("@tdet", r.TarifaDetalle), P("@imp", r.Importe),
-                        P("@idet", r.ImporteDetalle), P("@id", i.Id));
+                    GuardarImporte(db, i.Id, c.VueltaNueva, r);
                     SGTLAuditContext.RegistrarEvento(cn, u20, "UPDATE", "VIAJES", "Viaje_ID=" + i.Id, TextoAuditoria(c, plan.Causa));
                     hecho.Actualizados.Add(c);
                     continue;
