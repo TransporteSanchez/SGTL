@@ -22,8 +22,6 @@
     function marcarPendientes() {
         avisoFila('revisar-viajes', 3, 'Entra con Viajes.');
         aviso('calendarioViajes', 'Entra con Viajes.');
-        aviso('top-clientes-list', 'Todavía no está en esta pantalla.');
-        aviso('clientes-mes', 'Todavía no está en esta pantalla.');
     }
     function titulo(id, texto) { var destino = nodo(id); if (destino) destino.textContent = texto; }
     function visible(id) {
@@ -364,6 +362,28 @@
             }
         });
     }
+    function mostrarTopClientes(filasApi) {
+        var cont = nodo('top-clientes-list');
+        if (!cont) return;
+        var porCliente = {};
+        (filasApi || []).forEach(function (fila) {
+            var id = fila.ClienteID;
+            var cliente = porCliente[id] || (porCliente[id] = { nombre: texto(fila.Cliente) || 'Sin nombre', total: 0 });
+            cliente.total += Number(fila.Total) || 0;
+        });
+        var filas = Object.keys(porCliente).map(function (clave) { return porCliente[clave]; })
+            .filter(function (fila) { return fila.total !== 0; })
+            .sort(function (a, b) { return b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'); })
+            .slice(0, 5);
+        if (!filas.length) {
+            aviso('top-clientes-list', 'No hay comprobantes emitidos en el período.');
+            return;
+        }
+        cont.innerHTML = filas.map(function (fila) {
+            return '<div class="list-group-item d-flex justify-content-between align-items-center gap-3"><span class="text-truncate">' +
+                SGTL.escapar(fila.nombre) + '</span><strong class="text-nowrap">' + SGTL.escapar(SGTL.monto(fila.total)) + '</strong></div>';
+        }).join('');
+    }
     function contar(viajes) {
         var cuenta = { viajes: 0, entregado: 0, parcial: 0, rechazo: 0, pendiente: 0, sinCarga: 0, enViaje: 0, km: 0, importe: 0, conImporte: 0 };
         viajes.forEach(function (viaje) {
@@ -602,7 +622,10 @@
         }
     }
     function alMostrar() {
-        Object.keys(graficosPendientes).forEach(function (id) { pintarGrafico(id, graficosPendientes[id]); });
+        Object.keys(graficosPendientes).forEach(function (id) {
+            if (id === 'clientes-mes') mostrarClientesMes(graficosPendientes[id].viajes, graficosPendientes[id].columnas);
+            else pintarGrafico(id, graficosPendientes[id]);
+        });
     }
     function baseGrafico(tipo) {
         return {
@@ -611,6 +634,93 @@
             legend: { show: false },
             grid: { strokeDashArray: 0 }
         };
+    }
+    var graficosClientes = [];
+    function limpiarClientesMes() {
+        graficosClientes.forEach(function (grafico) { try { grafico.destroy(); } catch (ignorar) { } });
+        graficosClientes = [];
+    }
+    function mostrarClientesMes(viajes, columnas) {
+        var cont = nodo('clientes-mes');
+        if (!cont) return;
+        titulo('titulo-clientesmes', periodo.porSemana ? 'Viajes por cliente, semana y resultado' : 'Viajes por cliente, mes y resultado');
+        if (!cont.offsetWidth) {
+            graficosPendientes['clientes-mes'] = { viajes: viajes, columnas: columnas };
+            return;
+        }
+        delete graficosPendientes['clientes-mes'];
+        if (!viajes.length) { limpiarClientesMes(); aviso('clientes-mes', 'No hay viajes en el período.'); return; }
+        var porCliente = {};
+        viajes.forEach(function (viaje) {
+            var indice = -1;
+            columnas.forEach(function (columna, i) { if (columna.clave === viaje._clave) indice = i; });
+            if (indice < 0) return;
+            var id = viaje.ClienteID || 0;
+            var fila = porCliente[id] || (porCliente[id] = {
+                nombre: texto(viaje.Cliente) || 'Sin cliente',
+                viajes: 0,
+                columnas: columnas.map(function () { return { entregado: 0, parcial: 0, rechazo: 0, pendiente: 0 }; })
+            });
+            fila.viajes++;
+            if (fila.columnas[indice][viaje._grupo] !== undefined) fila.columnas[indice][viaje._grupo]++;
+        });
+        var clientes = Object.keys(porCliente).map(function (clave) { return porCliente[clave]; })
+            .sort(function (a, b) { return b.viajes - a.viajes || a.nombre.localeCompare(b.nombre, 'es'); });
+        if (clientes.length > 7) {
+            var resto = clientes.splice(6);
+            var otros = {
+                nombre: 'Otros (' + resto.length + ')',
+                viajes: 0,
+                columnas: columnas.map(function () { return { entregado: 0, parcial: 0, rechazo: 0, pendiente: 0 }; })
+            };
+            resto.forEach(function (fila) {
+                otros.viajes += fila.viajes;
+                fila.columnas.forEach(function (celda, i) {
+                    otros.columnas[i].entregado += celda.entregado;
+                    otros.columnas[i].parcial += celda.parcial;
+                    otros.columnas[i].rechazo += celda.rechazo;
+                    otros.columnas[i].pendiente += celda.pendiente;
+                });
+            });
+            clientes.push(otros);
+        }
+        var maximo = 1;
+        clientes.forEach(function (fila) {
+            fila.columnas.forEach(function (celda) {
+                var sumaCelda = celda.entregado + celda.parcial + celda.rechazo + celda.pendiente;
+                if (sumaCelda > maximo) maximo = sumaCelda;
+            });
+        });
+        limpiarClientesMes();
+        cont.innerHTML = '';
+        var categorias = columnas.map(function (columna) { return columna.corto; });
+        clientes.forEach(function (fila, orden) {
+            var bloque = document.createElement('div');
+            bloque.className = 'mb-3';
+            var rotulo = document.createElement('div');
+            rotulo.className = 'small fw-semibold mb-1';
+            rotulo.textContent = fila.nombre;
+            var lienzo = document.createElement('div');
+            bloque.appendChild(rotulo);
+            bloque.appendChild(lienzo);
+            cont.appendChild(bloque);
+            var grafico = new ApexCharts(lienzo, Object.assign(baseGrafico('bar'), {
+                chart: { type: 'bar', height: 140, stacked: true, toolbar: { show: false }, fontFamily: 'inherit' },
+                series: [
+                    { name: 'Entregado', data: fila.columnas.map(function (c) { return c.entregado; }) },
+                    { name: 'Parcial', data: fila.columnas.map(function (c) { return c.parcial; }) },
+                    { name: 'Con rechazo', data: fila.columnas.map(function (c) { return c.rechazo; }) },
+                    { name: 'Pendiente', data: fila.columnas.map(function (c) { return c.pendiente; }) }
+                ],
+                colors: ['#198754', '#e6a700', '#dc3545', '#a3aab1'],
+                xaxis: { categories: categorias },
+                yaxis: { max: maximo, tickAmount: 2 },
+                legend: { show: orden === 0, position: 'top' },
+                tooltip: { shared: true, intersect: false, y: { formatter: function (valor) { return cantidadViajes(valor); } } }
+            }));
+            grafico.render();
+            graficosClientes.push(grafico);
+        });
     }
     function mostrarGraficos(viajes, columnas) {
         var semana = periodo.porSemana ? 'semana' : 'mes';
@@ -708,6 +818,7 @@
                 mostrarUltimos(viajes);
                 mostrarComparativa(viajes, viajesDe(respuestas[1]), columnas);
                 mostrarGraficos(viajes, columnas);
+                mostrarClientesMes(viajes, columnas);
             }).catch(function (error) {
                 if (numero !== pedido) return;
                 var texto = SGTL.escapar(error.message);
@@ -722,12 +833,20 @@
                 if (ultimos) ultimos.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">' + texto + '</td></tr>';
                 var comparativa = nodo('comparativa-meses');
                 if (comparativa) comparativa.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">' + texto + '</td></tr>';
+                aviso('clientes-mes', error.message);
             });
         }
-        if (visible('calor-facturacion')) {
+        if (visible('calor-facturacion') || visible('top-clientes-list')) {
             pedir('/tableros/facturacion', fechas).then(function (datos) {
-                if (numero === pedido) calorFacturacion(Array.isArray(datos) ? datos : [], columnas);
-            }).catch(function (error) { if (numero === pedido) aviso('calor-facturacion', error.message); });
+                if (numero !== pedido) return;
+                var filas = Array.isArray(datos) ? datos : [];
+                calorFacturacion(filas, columnas);
+                mostrarTopClientes(filas);
+            }).catch(function (error) {
+                if (numero !== pedido) return;
+                if (visible('calor-facturacion')) aviso('calor-facturacion', error.message);
+                aviso('top-clientes-list', error.message);
+            });
         }
         if (visible('deuda-clientes') || visible('calor-deuda')) {
             pedir('/tableros/deuda').then(function (datos) {
