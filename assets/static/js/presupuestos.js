@@ -25,7 +25,8 @@
     };
 
     let registros = [];
-    let cargados = false;
+    let totalRegistros = 0;
+    let pedidoListado = 0;
     let pagina = 1;
     let tamanio = 15;
     let filtros = {};
@@ -74,30 +75,6 @@
         return horas
             ? horas + ' h' + (resto ? ' ' + resto + ' min' : '')
             : resto + ' min';
-    }
-
-    function coincide(p, f) {
-        if (f.numero && String(p.id) !== String(Number(f.numero))) {
-            return false;
-        }
-
-        if (f.cliente && String(p.clienteId) !== f.cliente) {
-            return false;
-        }
-
-        if (f.estado && p.estado !== f.estado) {
-            return false;
-        }
-
-        const fecha = String(p.fecha || '').slice(0, 10);
-
-        if (f.rango && (!fecha || fecha < f.rango.desde || fecha > f.rango.hasta)) {
-            return false;
-        }
-
-        return !f.recorrido || normalizar(
-            (p.origen || '') + ' ' + (p.destino || '')
-        ).includes(f.recorrido);
     }
 
     function completarSelect(id, filas, clave, nombre, textoVacio) {
@@ -214,47 +191,31 @@
     }
 
     function dibujar() {
-        const filas = registros
-            .filter(p => coincide(p, filtros))
-            .sort((a, b) => Number(b.id) - Number(a.id));
-
-        const paginas = tamanio
-            ? Math.max(1, Math.ceil(filas.length / tamanio))
-            : 1;
-
-        pagina = Math.min(pagina, paginas);
-
-        const visibles = tamanio
-            ? filas.slice((pagina - 1) * tamanio, pagina * tamanio)
-            : filas;
-
         SGTL.tabla.paginacion('#paginacionPresupuestos', {
             pagina: pagina,
             tamanioPagina: tamanio,
-            total: filas.length,
+            total: totalRegistros,
             alCambiarPagina: valor => {
                 pagina = valor;
-                dibujar();
+                cargarListado();
             },
             alCambiarTamanio: valor => {
                 tamanio = valor;
                 pagina = 1;
-                dibujar();
+                cargarListado();
             }
         });
 
-        if (!filas.length) {
+        if (!registros.length) {
             SGTL.tabla.vacia(
                 '#filasPresupuestos',
                 8,
-                cargados
-                    ? 'No hay presupuestos para los filtros elegidos.'
-                    : 'Todavía no se cargaron presupuestos.'
+                'No hay presupuestos para los filtros elegidos.'
             );
             return;
         }
 
-        SGTL.tabla.llenar('#filasPresupuestos', visibles.map(p => {
+        SGTL.tabla.llenar('#filasPresupuestos', registros.map(p => {
             const conViaje = Boolean(p.viajeId);
             const puedeGenerar = p.estado === 'Aceptado' &&
                 (!conViaje || p.viajeEstado === 'Cancelado');
@@ -318,7 +279,7 @@
         };
 
         pagina = 1;
-        dibujar();
+        cargarListado();
     }
 
     function prepararFormulario(p) {
@@ -457,10 +418,6 @@
                 : [];
         });
 
-        registros = Array.isArray(datos.presupuestos)
-            ? datos.presupuestos.slice()
-            : [];
-
         const clientes = catalogos.clientes.filter(
             c => c.EstadoCliente !== false && c.EstadoCliente !== 0
         );
@@ -516,10 +473,166 @@
         actualizarRecorrido();
         filtrosUI.actualizar();
 
-        cargados = true;
-        buscar();
         return true;
     }
+
+    async function cargarListado() {
+        const pedido = ++pedidoListado;
+        const rango = filtros.rango;
+
+        registros = [];
+
+        SGTL.avisoFormulario('#avisoListadoPresupuestos', '');
+        SGTL.tabla.cargando('#filasPresupuestos', 8);
+        SGTL.tabla.paginacion('#paginacionPresupuestos', { total: 0 });
+
+        try {
+            const datos = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/Buscar',
+                type: 'GET',
+                data: {
+                    numero: filtros.numero || '',
+                    clienteId: filtros.cliente || '',
+                    estado: filtros.estado || '',
+                    desde: rango ? rango.desde : '',
+                    hasta: rango ? rango.hasta : '',
+                    recorrido: filtros.recorrido || '',
+                    page: pagina,
+                    pageSize: tamanio
+                }
+            }, 'No se pudieron cargar los presupuestos. Probá de nuevo.');
+
+            if (pedido !== pedidoListado) return;
+
+            registros = datos.Presupuestos;
+            totalRegistros = datos.Total;
+            pagina = datos.Pagina;
+
+            dibujar();
+        } catch (error) {
+            if (pedido !== pedidoListado) return;
+
+            registros = [];
+            totalRegistros = 0;
+
+            SGTL.tabla.vacia(
+                '#filasPresupuestos',
+                8,
+                'No se pudieron cargar los presupuestos.'
+            );
+
+            SGTL.tabla.paginacion(
+                '#paginacionPresupuestos',
+                { total: 0 }
+            );
+
+            SGTL.avisoFormulario(
+                '#avisoListadoPresupuestos',
+                error.mensajeUsuario ||
+                'No se pudieron cargar los presupuestos. Probá de nuevo.'
+            );
+        }
+    }
+
+    async function cargarCatalogos() {
+        el('btnNuevoPresupuesto').disabled = true;
+
+        try {
+            const datos = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/Catalogos',
+                type: 'GET'
+            }, 'No se pudieron cargar los datos para preparar presupuestos. Recargá la página para volver a intentar.');
+
+            if (cargarDatos(datos)) {
+                el('btnNuevoPresupuesto').disabled = false;
+            }
+        } catch (error) {
+            SGTL.toastError(
+                error.mensajeUsuario ||
+                'No se pudieron cargar los datos para preparar presupuestos. Recargá la página para volver a intentar.'
+            );
+        }
+    }
+
+    async function cargarListado() {
+        const pedido = ++pedidoListado;
+        const rango = filtros.rango;
+
+        registros = [];
+
+        SGTL.avisoFormulario('#avisoListadoPresupuestos', '');
+        SGTL.tabla.cargando('#filasPresupuestos', 8);
+        SGTL.tabla.paginacion('#paginacionPresupuestos', {
+            total: 0
+        });
+
+        try {
+            const datos = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/Buscar',
+                type: 'GET',
+                data: {
+                    numero: filtros.numero || '',
+                    clienteId: filtros.cliente || '',
+                    estado: filtros.estado || '',
+                    desde: rango ? rango.desde : '',
+                    hasta: rango ? rango.hasta : '',
+                    recorrido: filtros.recorrido || '',
+                    page: pagina,
+                    pageSize: tamanio
+                }
+            }, 'No se pudieron cargar los presupuestos. Probá de nuevo.');
+
+            if (pedido !== pedidoListado) return;
+
+            registros = datos.Presupuestos;
+            totalRegistros = datos.Total;
+            pagina = datos.Pagina;
+
+            dibujar();
+        } catch (error) {
+            if (pedido !== pedidoListado) return;
+
+            registros = [];
+            totalRegistros = 0;
+
+            SGTL.tabla.vacia(
+                '#filasPresupuestos',
+                8,
+                'No se pudieron cargar los presupuestos.'
+            );
+
+            SGTL.tabla.paginacion('#paginacionPresupuestos', {
+                total: 0
+            });
+
+            SGTL.avisoFormulario(
+                '#avisoListadoPresupuestos',
+                error.mensajeUsuario ||
+                'No se pudieron cargar los presupuestos. Probá de nuevo.'
+            );
+        }
+    }
+
+    async function cargarCatalogos() {
+        el('btnNuevoPresupuesto').disabled = true;
+
+        try {
+            const datos = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/Catalogos',
+                type: 'GET'
+            }, 'No se pudieron cargar los datos para preparar presupuestos. Recargá la página para volver a intentar.');
+
+            if (cargarDatos(datos)) {
+                el('btnNuevoPresupuesto').disabled = false;
+            }
+        } catch (error) {
+            SGTL.toastError(
+                error.mensajeUsuario ||
+                'No se pudieron cargar los datos para preparar presupuestos. Recargá la página para volver a intentar.'
+            );
+        }
+    }
+
     async function inicializarApariencia() {
         const indicador = el('cargandoApariencia');
 
@@ -787,7 +900,8 @@
 
         limpiarRuta();
         invalidarImporte();
-        dibujar();
+        cargarCatalogos();
+        buscar();
 
         window.SGTLPresupuestos = {
             cargarDatos: cargarDatos
