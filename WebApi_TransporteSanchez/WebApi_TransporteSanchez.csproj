@@ -441,6 +441,7 @@
     <Compile Include="Viajes\Ocupacion.cs" />
     <Compile Include="Viajes\ConsultaViajes.cs" />
     <Compile Include="Controllers\TarifarioController.cs" />
+    <Compile Include="Controllers\MapasController.cs" />
     <Compile Include="Tarifas\TarifarioCalculo.cs" />
     <Compile Include="Tarifas\TarifarioImpacto.cs" />
     <Compile Include="Tarifas\TarifarioRevisar.cs" />
