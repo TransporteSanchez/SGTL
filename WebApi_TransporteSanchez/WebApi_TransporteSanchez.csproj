@@ -408,6 +408,7 @@
     <Compile Include="Controllers\EmailGestionPerfilesController.cs" />
     <Compile Include="Controllers\EmailServidorController.cs" />
     <Compile Include="Controllers\EmpresaController.cs" />
+    <Compile Include="Controllers\PresupuestosController.cs" />
     <Compile Include="Services\WhatsApp\EnlacesMapa.cs" />
     <Compile Include="Services\WhatsApp\TelefonosWhatsApp.cs" />
     <Compile Include="Services\WhatsApp\RegistroEnviosWhatsApp.cs" />

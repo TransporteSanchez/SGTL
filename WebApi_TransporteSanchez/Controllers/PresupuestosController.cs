@@ -30,6 +30,8 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Recorrido { get; set; }
             public int Page { get; set; } = 1;
             public int PageSize { get; set; } = 15;
+            public string Orden { get; set; }
+            public string Direccion { get; set; }
         }
 
         public sealed class Fila
@@ -115,6 +117,72 @@ namespace WebApi_TransporteSanchez.Controllers
                     );
                 }
             }
+        }
+
+        public sealed class FilaDetalle
+        {
+            public int Id { get; set; }
+            public string Datos { get; set; }
+            public string Estado { get; set; }
+            public int? ViajeID { get; set; }
+            public string ViajeEstado { get; set; }
+            public DateTime FechaAlta { get; set; }
+            public DateTime FechaModificacion { get; set; }
+        }
+
+        [HttpGet, Route("{id:int}")]
+        public IHttpActionResult ObtenerDetalle(int id)
+        {
+            return Ejecutar(db =>
+            {
+                if (id <= 0)
+                {
+                    return BadRequest("Indicá un presupuesto válido.");
+                }
+
+                var fila = db.Database.SqlQuery<FilaDetalle>(
+                    @"SELECT p.Presupuesto_ID AS Id,
+                    p.Datos,
+                    p.Estado,
+                    p.ViajeID,
+                    v.Estado AS ViajeEstado,
+                    p.FechaAlta,
+                    p.FechaModificacion
+                    FROM dbo.PRESUPUESTOS p
+                    LEFT JOIN dbo.VIAJES v ON v.Viaje_ID = p.ViajeID
+                    WHERE p.Presupuesto_ID = @id",
+                    new SqlParameter("@id", SqlDbType.Int)
+                    {
+                        Value = id
+                    }
+                ).SingleOrDefault();
+
+                if (fila == null)
+                {
+                    return NotFound();
+                }
+
+                var datos = JObject.Parse(fila.Datos);
+                datos["id"] = fila.Id;
+                datos["estado"] = fila.Estado;
+                datos["viajeId"] = fila.ViajeID;
+                datos["viajeEstado"] = fila.ViajeEstado;
+
+                if (string.IsNullOrWhiteSpace((string)datos["fecha"]))
+                {
+                    datos["fecha"] = fila.FechaAlta.ToString(
+                        "yyyy-MM-dd",
+                        CultureInfo.InvariantCulture
+                    );
+                }
+
+                return Ok(new
+                {
+                    Presupuesto = datos,
+                    FechaAlta = fila.FechaAlta,
+                    FechaModificacion = fila.FechaModificacion
+                });
+            });
         }
 
         public sealed class FilaEdicion
@@ -222,6 +290,46 @@ namespace WebApi_TransporteSanchez.Controllers
            CONCAT(d.Origen, N' ', d.Destino)
            COLLATE Latin1_General_CI_AI) > 0)";
 
+        private static string OrdenSql(Filtro f)
+        {
+            string direccion = f.Direccion == "asc" ? "ASC" : "DESC";
+            string columna;
+
+            switch (f.Orden)
+            {
+                case "numero":
+                    columna = "p.Presupuesto_ID";
+                    break;
+
+                case "fecha":
+                    columna = "d.Fecha";
+                    break;
+
+                case "cliente":
+                    columna = "JSON_VALUE(j.Json, '$.cliente') COLLATE Latin1_General_CI_AI";
+                    break;
+
+                case "recorrido":
+                    return "d.Origen COLLATE Latin1_General_CI_AI " + direccion +
+                        ", d.Destino COLLATE Latin1_General_CI_AI " + direccion +
+                        ", p.Presupuesto_ID ASC";
+
+                case "distancia":
+                    columna = "TRY_CONVERT(decimal(28,6), JSON_VALUE(j.Json, '$.distancia'))";
+                    break;
+
+                case "importe":
+                    columna = "TRY_CONVERT(decimal(28,2), JSON_VALUE(j.Json, '$.importe'))";
+                    break;
+
+                default:
+                    return null;
+            }
+
+            return columna + " " + direccion +
+                (f.Orden == "numero" ? "" : ", p.Presupuesto_ID ASC");
+        }
+
         [HttpGet, Route("Buscar")]
         public IHttpActionResult Buscar([FromUri] Filtro filtro)
         {
@@ -231,6 +339,20 @@ namespace WebApi_TransporteSanchez.Controllers
 
                 f.Estado = Texto(f.Estado);
                 f.Recorrido = Texto(f.Recorrido);
+                f.Orden = (Texto(f.Orden) ?? "numero").ToLowerInvariant();
+                f.Direccion = (Texto(f.Direccion) ?? "desc").ToLowerInvariant();
+
+                if (f.Direccion != "asc" && f.Direccion != "desc")
+                {
+                    return BadRequest("Seleccioná un sentido de orden válido.");
+                }
+
+                string ordenSql = OrdenSql(f);
+
+                if (ordenSql == null)
+                {
+                    return BadRequest("Seleccioná una columna de orden válida.");
+                }
 
                 if ((f.Numero.HasValue && f.Numero.Value <= 0)
                     || (f.ClienteId.HasValue && f.ClienteId.Value <= 0)
@@ -302,7 +424,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     p.ViajeID,
                     v.Estado AS ViajeEstado,
                     d.Fecha " + Consulta + @"
-                    ORDER BY p.Presupuesto_ID DESC
+                    ORDER BY " + ordenSql + @"
                     OFFSET @salto ROWS
                     FETCH NEXT @cantidad ROWS ONLY",
                     parametros.ToArray()
@@ -356,7 +478,11 @@ namespace WebApi_TransporteSanchez.Controllers
                     {
                         o.Origen_ID,
                         o.ClienteID,
-                        o.Descripcion
+                        o.Descripcion,
+                        o.Calle,
+                        o.AlturaCalle,
+                        NombreLocalidad = o.LOCALIDADES.Nombre_Localidad,
+                        NombreProvincia = o.PROVINCIAS.Nombre_Provincia
                     })
                     .ToList(),
 
@@ -368,7 +494,11 @@ namespace WebApi_TransporteSanchez.Controllers
                     {
                         d.Destino_ID,
                         d.ClienteID,
-                        d.Descripcion
+                        d.Descripcion,
+                        d.Calle,
+                        d.AlturaCalle,
+                        NombreLocalidad = d.LOCALIDADES.Nombre_Localidad,
+                        NombreProvincia = d.PROVINCIAS.Nombre_Provincia
                     })
                     .ToList(),
 
