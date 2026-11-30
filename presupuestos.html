@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="sgtl-maps-key" content="AIzaSyDLmcAK6pkkh-OaRz7xCietaKcqSmMDnNc">
     <title>Transporte Sánchez - Presupuestos</title>
     <link rel="shortcut icon" href="assets/static/images/logo/sgtl-icono.png" type="image/png">
     <link rel="stylesheet" href="assets/compiled/css/app.css">
@@ -91,12 +92,41 @@
                                     aria-labelledby="tituloPresupuestos">
                                     <thead>
                                         <tr>
-                                            <th scope="col">Número</th>
-                                            <th scope="col" class="text-center">Fecha</th>
-                                            <th scope="col">Cliente</th>
-                                            <th scope="col">Recorrido</th>
-                                            <th scope="col" class="text-end">Distancia (km)</th>
-                                            <th scope="col" class="text-end">Importe</th>
+                                            <th scope="col">
+                                                <button type="button" class="sgtl-orden-boton" data-sgtl-orden="numero">
+                                                    Número<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i>
+                                                </button>
+                                            </th>
+                                            <th scope="col" class="text-center">
+                                                <button type="button" class="sgtl-orden-boton" data-sgtl-orden="fecha">
+                                                    Fecha<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i>
+                                                </button>
+                                            </th>
+                                            <th scope="col">
+                                                <button type="button" class="sgtl-orden-boton"
+                                                    data-sgtl-orden="cliente">
+                                                    Cliente<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i>
+                                                </button>
+                                            </th>
+                                            <th scope="col">
+                                                <button type="button" class="sgtl-orden-boton"
+                                                    data-sgtl-orden="recorrido">
+                                                    Recorrido<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i>
+                                                </button>
+                                            </th>
+                                            <th scope="col" class="text-end">
+                                                <button type="button" class="sgtl-orden-boton"
+                                                    data-sgtl-orden="distancia">
+                                                    Distancia (km)<i class="bi bi-arrow-down-up ms-1"
+                                                        aria-hidden="true"></i>
+                                                </button>
+                                            </th>
+                                            <th scope="col" class="text-end">
+                                                <button type="button" class="sgtl-orden-boton"
+                                                    data-sgtl-orden="importe">
+                                                    Importe<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i>
+                                                </button>
+                                            </th>
                                             <th scope="col" class="text-center">Estado</th>
                                             <th scope="col" class="text-center">Acciones</th>
                                         </tr>
@@ -230,50 +260,54 @@
                         <div class="col-12 col-lg-5">
                             <h3 id="tituloMapaPresupuesto" class="h6 mb-3">Ruta y distancia</h3>
                             <div class="ratio ratio-4x3 border rounded overflow-hidden">
-                                <div id="mapaPresupuesto" class="bg-body-tertiary" role="region"
+                                <div id="mapaPresupuesto" class="bg-body-tertiary invisible" role="region"
                                     aria-labelledby="tituloMapaPresupuesto" aria-describedby="mensajeMapaPresupuesto">
-                                    <div id="mapaPresupuestoVacio"
-                                        class="h-100 d-flex flex-column align-items-center justify-content-center text-center text-muted p-4">
-                                        <i class="bi bi-map fs-2 mb-2" aria-hidden="true"></i>
-                                        <p class="mb-0">Seleccioná origen y destino para ver la ruta.</p>
-                                    </div>
+                                </div>
+
+                                <div id="mapaPresupuestoVacio"
+                                    class="bg-body-tertiary h-100 d-flex flex-column align-items-center justify-content-center text-center text-muted p-4">
+                                    <i class="bi bi-map fs-2 mb-2" aria-hidden="true"></i>
+                                    <p class="mb-0">
+                                        Seleccioná origen y destino para calcular la distancia.
+                                    </p>
                                 </div>
                             </div>
-                            <p id="mensajeMapaPresupuesto" class="small text-muted mt-2 mb-2" role="status"
-                                aria-live="polite">
-                                La distancia y el tiempo de recorrido se completan al calcular la ruta.
-                            </p>
-                            <div class="d-flex justify-content-end"><button type="button" id="btnRecalcularRuta"
-                                    class="btn btn-sm btn-light" disabled>Recalcular ruta</button></div>
-                            <div class="border rounded p-3 mt-4">
-                                <h3 class="h6 mb-3">Importe del servicio</h3>
-                                <label for="tipoTarifaPresupuesto" class="form-label">Tipo de tarifa <span
-                                        class="text-danger" aria-hidden="true">*</span></label>
-                                <select id="tipoTarifaPresupuesto" class="form-select" required>
-                                    <option value="">Seleccioná un tipo de tarifa</option>
-                                    <option value="fija">Fija</option>
-                                    <option value="km">Por km</option>
-                                </select>
-                                <div class="invalid-feedback"></div>
-                                <p id="tarifaDetallePresupuesto" class="small text-muted mt-3 mb-2">La tarifa se
-                                    determina según el cliente, la fecha, el camión y la distancia.</p>
-                                <p id="vueltaPresupuestoLinea" class="small text-muted d-none"></p>
-                                <label for="importePresupuesto" class="form-label">Importe calculado (ARS)</label>
-                                <input id="importePresupuesto" type="text" class="form-control" readonly
-                                    aria-describedby="avisoCalculoPresupuesto">
-                                <p id="avisoCalculoPresupuesto" class="small text-muted mt-2 mb-0" role="status">El
-                                    cálculo del importe todavía no está disponible.</p>
-                            </div>
+                        </div>
+                        <p id="mensajeMapaPresupuesto" class="small text-muted mt-2 mb-2" role="status"
+                            aria-live="polite">
+                            La distancia y el tiempo de recorrido se completan al calcular la ruta.
+                        </p>
+                        <div class="d-flex justify-content-end"><button type="button" id="btnRecalcularRuta"
+                                class="btn btn-sm btn-light" disabled>Recalcular ruta</button></div>
+                        <div class="border rounded p-3 mt-4">
+                            <h3 class="h6 mb-3">Importe del servicio</h3>
+                            <label for="tipoTarifaPresupuesto" class="form-label">Tipo de tarifa <span
+                                    class="text-danger" aria-hidden="true">*</span></label>
+                            <select id="tipoTarifaPresupuesto" class="form-select" required>
+                                <option value="">Seleccioná un tipo de tarifa</option>
+                                <option value="fija">Fija</option>
+                                <option value="km">Por km</option>
+                            </select>
+                            <div class="invalid-feedback"></div>
+                            <p id="tarifaDetallePresupuesto" class="small text-muted mt-3 mb-2">La tarifa se
+                                determina según el cliente, la fecha, el camión y la distancia.</p>
+                            <p id="vueltaPresupuestoLinea" class="small text-muted d-none"></p>
+                            <label for="importePresupuesto" class="form-label">Importe calculado (ARS)</label>
+                            <input id="importePresupuesto" type="text" class="form-control" readonly
+                                aria-describedby="avisoCalculoPresupuesto">
+                            <p id="avisoCalculoPresupuesto" class="small text-muted mt-2 mb-0" role="status">El
+                                cálculo del importe todavía no está disponible.</p>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" id="btnGuardarPresupuesto" class="btn btn-primary"
-                        aria-describedby="avisoCalculoPresupuesto" disabled>Guardar</button>
-                </div>
-            </form>
         </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" id="btnGuardarPresupuesto" class="btn btn-primary"
+                aria-describedby="avisoCalculoPresupuesto" disabled>Guardar</button>
+        </div>
+        </form>
+    </div>
     </div>
     <div class="modal fade" id="modalEstadoPresupuesto" tabindex="-1" aria-labelledby="tituloEstadoPresupuesto"
         aria-hidden="true">
@@ -326,6 +360,25 @@
                     <button type="submit" id="btnGenerarViaje" class="btn btn-primary" disabled>Generar viaje</button>
                 </div>
             </form>
+        </div>
+    </div>
+    <div class="modal fade" id="modalDetallePresupuesto" tabindex="-1" aria-labelledby="tituloDetallePresupuesto"
+        aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="tituloDetallePresupuesto" class="modal-title h5 d-flex align-items-center flex-wrap gap-2">
+                    </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="bloquesDetallePresupuesto" class="sgtl-detalle-grilla"></div>
+                    <div id="registroDetallePresupuesto" class="sgtl-detalle-pie mt-3"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
         </div>
     </div>
     <div class="modal fade" id="modalVistaPresupuesto" tabindex="-1" aria-labelledby="tituloVistaPresupuesto"
@@ -394,6 +447,7 @@
     <script src="assets/static/js/header.js"></script>
     <script src="assets/static/js/footer.js"></script>
     <script src="assets/static/js/select-cliente-predictivo.js"></script>
+    <script src="assets/static/js/presupuestos-mapa.js"></script>
     <script src="assets/static/js/presupuestos.js"></script>
 </body>
 
