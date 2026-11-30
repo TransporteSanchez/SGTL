@@ -46,6 +46,11 @@ namespace WebApi_TransporteSanchez.Controllers
 
         public const string TipoConPlataforma = "Con_plataforma";
 
+        private const string SqlClientes = @"
+         SELECT Cliente_ID, Razon_Social, CUIT_Cliente, Cond_Fiscal, ProvID, LocID, Calle, AlturaCalle, Telefono, Email, Fecha_Alta, Usu_Alta, Fecha_Modi, Usu_Modi,
+         COALESCE(Tipo_Cliente, N'Directo') AS Tipo_Cliente, CodigoPostal
+         FROM dbo.CLIENTES";
+
         private static string ValidarCamposFormulario(string tipoCliente, string codigoPostal)
         {
             if (tipoCliente != null && tipoCliente != "Directo" && tipoCliente != "Con_plataforma")
@@ -216,78 +221,35 @@ namespace WebApi_TransporteSanchez.Controllers
 
         public IHttpActionResult Get()
         {
-            string connectionString = ConnectionStringHelper.GetConnectionString("SGTLEntities");
-
-            try
-            {
-                using (var db = new SGTLAuditContext(connectionString))
-                {
-                    var olist = db.Set<CLIENTES>().Select(c => new Cliente
-                    {
-                        Cliente_ID = c.Cliente_ID,
-                        Razon_Social = c.Razon_Social,
-                        CUIT_Cliente = c.CUIT_Cliente,
-                        Cond_Fiscal = c.Cond_Fiscal,
-                        ProvID = c.ProvID,
-                        LocID = c.LocID,
-                        Calle = c.Calle,
-                        AlturaCalle = c.AlturaCalle,
-                        Telefono = c.Telefono,
-                        Email = c.Email,
-                        Fecha_Alta = c.Fecha_Alta,
-                        Usu_Alta = c.Usu_Alta,
-                        Fecha_Modi = c.Fecha_Modi,
-                        Usu_Modi = c.Usu_Modi
-
-                    }).ToList();
-
-                    if (olist == null || !olist.Any())
-                    {
-                        return NotFound();
-                    }
-
-                    return Ok(olist);
-                }
-            }
-            catch (DbUpdateException ex)
-            {
-                return InternalServerError(new Exception("Error al acceder a la base de datos.", ex));
-            }
-            catch (DbEntityValidationException ex)
-            {
-                var validationErrors = new List<string>();
-
-                foreach (var validationResult in ex.EntityValidationErrors)
-                {
-                    foreach (var error in validationResult.ValidationErrors)
-                    {
-                        validationErrors.Add($"Property: {error.PropertyName}, Error: {error.ErrorMessage}");
-                    }
-                }
-
-                return Content(HttpStatusCode.BadRequest, validationErrors);
-            }
-            catch (Exception ex)
-            {
-                return InternalServerError(ex);
-            }
-        }
-
-        public IHttpActionResult Get(int id)
-        {
-            const string sql = @"
-         SELECT Cliente_ID, Razon_Social, CUIT_Cliente, Cond_Fiscal, ProvID, LocID, Calle, AlturaCalle, Telefono, Email, Fecha_Alta, Usu_Alta, Fecha_Modi, Usu_Modi, 
-         COALESCE(Tipo_Cliente, N'Directo') AS Tipo_Cliente, CodigoPostal
-         FROM dbo.CLIENTES
-         WHERE Cliente_ID = @id;";
-
             try
             {
                 var conexion = ConnectionStringHelper.GetConnectionString("SGTLEntities");
 
                 using (var db = new SGTLAuditContext(conexion))
                 {
-                    var cliente = db.Database.SqlQuery<ClienteFormulario>(sql,
+                    var clientes = db.Database.SqlQuery<ClienteFormulario>(SqlClientes).ToList();
+
+                    if (!clientes.Any())
+                        return NotFound();
+
+                    return Ok(clientes);
+                }
+            }
+            catch (SqlException)
+            {
+                return InternalServerError(new Exception("No se pudieron cargar los clientes."));
+            }
+        }
+
+        public IHttpActionResult Get(int id)
+        {
+            try
+            {
+                var conexion = ConnectionStringHelper.GetConnectionString("SGTLEntities");
+
+                using (var db = new SGTLAuditContext(conexion))
+                {
+                    var cliente = db.Database.SqlQuery<ClienteFormulario>(SqlClientes + " WHERE Cliente_ID = @id;",
                         new SqlParameter("@id", SqlDbType.Int) { Value = id }).SingleOrDefault();
 
                     if (cliente == null)
@@ -301,7 +263,6 @@ namespace WebApi_TransporteSanchez.Controllers
                 return InternalServerError(new Exception("No se pudieron cargar los datos del cliente."));
             }
         }
-
 
         public IHttpActionResult Post([FromBody] ClienteFormulario clienteDto)
         {
