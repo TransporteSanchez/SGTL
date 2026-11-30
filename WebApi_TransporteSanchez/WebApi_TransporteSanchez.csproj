@@ -422,7 +422,6 @@
     <Compile Include="Controllers\FacturacionConfiguracionController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\LogoutController.cs" />
-    <Compile Include="Controllers\TarifasController.cs" />
     <Compile Include="Controllers\ProformasController.cs" />
     <Compile Include="JwtConfig.cs" />
     <Compile Include="CLIENTES.cs">
@@ -442,6 +441,12 @@
     <Compile Include="Controllers\ViajesController.cs" />
     <Compile Include="Viajes\Ocupacion.cs" />
     <Compile Include="Viajes\ConsultaViajes.cs" />
+    <Compile Include="Controllers\TarifarioController.cs" />
+    <Compile Include="Controllers\MapasController.cs" />
+    <Compile Include="Tarifas\TarifarioCalculo.cs" />
+    <Compile Include="Tarifas\TarifarioImpacto.cs" />
+    <Compile Include="Tarifas\TarifarioRevisar.cs" />
+    <Compile Include="Tarifas\OrdenDelDia.cs" />
     <Compile Include="Proformas\ConsultaProformas.cs" />
     <Compile Include="Controllers\TarifasFijasController.cs" />
     <Compile Include="Controllers\TarifasKmController.cs" />

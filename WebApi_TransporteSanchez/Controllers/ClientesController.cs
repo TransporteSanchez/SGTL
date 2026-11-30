@@ -44,6 +44,8 @@ namespace WebApi_TransporteSanchez.Controllers
             public string CodigoPostal { get; set; }
         }
 
+        public const string TipoConPlataforma = "Con_plataforma";
+
         private static string ValidarCamposFormulario(string tipoCliente, string codigoPostal)
         {
             if (tipoCliente != null && tipoCliente != "Directo" && tipoCliente != "Con_plataforma")
