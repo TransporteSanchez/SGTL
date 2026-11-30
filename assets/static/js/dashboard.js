@@ -307,6 +307,176 @@
                 return fila.nombre + ' · ' + columnas[indice].largo + ': ' + (valor > 0 ? kmTotal(valor) + ' en ' + cantidadViajes(fila.viajes[indice]) : 'sin km');
             }
         };
+    }    
+    function claveProvincia(nombre) {
+        return texto(nombre).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+    }
+    var geoProvincias = null;
+    var mapaDestinos = null;
+    var tokenMapa = 0;
+    var ID_PROVINCIA = {
+        'buenos aires': 1, 'catamarca': 2, 'chaco': 3, 'chubut': 4, 'cordoba': 5,
+        'corrientes': 6, 'entre rios': 7, 'formosa': 8, 'jujuy': 9, 'la pampa': 10,
+        'la rioja': 11, 'mendoza': 12, 'misiones': 13, 'neuquen': 14, 'rio negro': 15,
+        'salta': 16, 'san juan': 17, 'san luis': 18, 'santa cruz': 19, 'santa fe': 20,
+        'santiago del estero': 21, 'tierra del fuego antartida e islas del atlantico sur': 22,
+        'tucuman': 23, 'ciudad autonoma de buenos aires': 24
+    };
+    var granoMapa = 'provincia';
+    var viajesDestino = [];
+    var provinciaElegida = 0;
+    var COORD_LOCALIDAD = {
+        41: [-31.415, -64.1791], 42: [-32.4135, -63.2483], 43: [-33.1238, -64.349],
+        48: [-31.4179, -64.494], 192: [-32.9472, -60.6332], 293: [-34.7447, -58.3929],
+        917: [-34.7726, -58.3896]
+    };
+    function calorProvincias(viajes) {
+        if (!visible('calor-provincias')) return;
+        if (!viajes.length) { aviso('calor-provincias', 'No hubo viajes finalizados en el período.'); return; }
+        viajesDestino = viajes;
+        function idDe(viaje) { return (granoMapa === 'localidad' ? viaje.LocID : viaje.ProvID) || 0; }
+        var cuenta = {};
+        viajes.forEach(function (viaje) {
+            var id = idDe(viaje);
+            var nombre = granoMapa === 'localidad' ? (texto(viaje.Localidad) || 'Sin localidad') : (texto(viaje.Provincia) || 'Sin provincia');
+            var item = cuenta[id] || (cuenta[id] = { nombre: nombre, n: 0 });
+            item.n++;
+        });
+        var maximo = 0;
+        var sinUbicacion = 0;
+        Object.keys(cuenta).forEach(function (clave) {
+            var id = +clave;
+            var entra = granoMapa === 'localidad' ? COORD_LOCALIDAD[id] : ID_PROVINCIA[Object.keys(ID_PROVINCIA).filter(function (nombre) { return ID_PROVINCIA[nombre] === id; })[0]];
+            if (granoMapa === 'provincia' && !Object.keys(ID_PROVINCIA).some(function (nombre) { return ID_PROVINCIA[nombre] === id; })) return;
+            if (granoMapa === 'localidad' && !COORD_LOCALIDAD[id]) { sinUbicacion += cuenta[id].n; return; }
+            if (cuenta[id].n > maximo) maximo = cuenta[id].n;
+        });
+        var notas = [];
+        if (granoMapa === 'provincia') {
+            Object.keys(cuenta).forEach(function (clave) {
+                var id = +clave;
+                if (Object.keys(ID_PROVINCIA).some(function (nombre) { return ID_PROVINCIA[nombre] === id; })) return;
+                notas.push(cuenta[clave].nombre + ': ' + cantidadViajes(cuenta[clave].n));
+            });
+        }
+        if (sinUbicacion) notas.push('Sin ubicación en el mapa: ' + cantidadViajes(sinUbicacion));
+        var ordenados = viajes.slice().sort(function (a, b) {
+            var fa = leerFechaApi(a.Fecha_Fin), fb = leerFechaApi(b.Fecha_Fin);
+            return (fa - fb) || (a.Viaje_ID - b.Viaje_ID);
+        });
+        var escala = '<span class="dash-escala-paso ' + CLASE_VACIO + '"></span><span>Sin viajes</span><span class="ms-2">Menos</span>';
+        for (var paso = 1; paso <= 8; paso++) escala += '<span class="dash-escala-paso dash-calor-' + paso + '"></span>';
+        if (mapaDestinos) {
+            var mapa = mapaDestinos;
+            mapaDestinos = null;
+            try { mapa.remove(); } catch (error) { }
+        }
+        nodo('calor-provincias').innerHTML = '<div class="btn-group mb-3" role="group" aria-label="Ver por">' +
+            '<input type="radio" class="btn-check" name="granoMapa" id="granoProvincia" value="provincia"' + (granoMapa === 'provincia' ? ' checked' : '') + '>' +
+            '<label class="btn btn-outline-primary" for="granoProvincia">Provincia</label>' +
+            '<input type="radio" class="btn-check" name="granoMapa" id="granoLocalidad" value="localidad"' + (granoMapa === 'localidad' ? ' checked' : '') + '>' +
+            '<label class="btn btn-outline-primary" for="granoLocalidad">Localidad</label></div>' +
+            '<div id="destinos-mapa" class="dash-mapa" role="img" aria-label="Viajes por destino"></div>' +
+            '<div class="d-flex flex-wrap align-items-center gap-1 small text-muted mt-2" aria-hidden="true">' + escala +
+            '<span>Más (hasta ' + SGTL.escapar(cantidadViajes(maximo)) + ')</span></div>' +
+            (notas.length ? '<p class="small text-muted mb-0 mt-2">' + SGTL.escapar(notas.join(' · ')) + '</p>' : '') +
+            '<p class="small text-muted mb-0 mt-2">Límites del Instituto Geográfico Nacional. Coordenadas de Georef.</p>' +
+            '<p class="small mb-2 mt-3" id="destinos-total"></p>' +
+            '<div class="table-responsive"><table class="table table-sm mb-0"><thead><tr>' +
+            '<th class="text-center">Número</th><th class="text-center">Fin</th><th>Cliente</th><th>Origen y destino</th><th class="text-center">Estado</th><th class="text-center">Acciones</th>' +
+            '</tr></thead><tbody id="destinos-lista"></tbody></table></div>';
+        nodo('calor-provincias').querySelectorAll('input[name="granoMapa"]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                if (!radio.checked || radio.value === granoMapa) return;
+                granoMapa = radio.value;
+                provinciaElegida = 0;
+                calorProvincias(viajesDestino);
+            });
+        });
+        function mostrarLista(id) {
+            var lista = ordenados;
+            var titulo = cantidadViajes(ordenados.length) + ' en el período.';
+            if (id) {
+                lista = ordenados.filter(function (viaje) { return idDe(viaje) === id; });
+                titulo = (cuenta[id] ? cuenta[id].nombre : 'Destino') + ': ' + cantidadViajes(lista.length) + '. En el período: ' + cantidadViajes(ordenados.length) + '.';
+            }
+            nodo('destinos-total').textContent = titulo;
+            nodo('destinos-lista').innerHTML = lista.map(function (viaje) {
+                var fin = leerFechaApi(viaje.Fecha_Fin);
+                return '<tr><td class="text-center text-nowrap">' + viaje.Viaje_ID + '</td><td class="text-center text-nowrap">' +
+                    SGTL.escapar(fin ? SGTL.fecha(fin) : '—') + '</td><td>' + SGTL.escapar(texto(viaje.Cliente)) + '</td><td>' +
+                    SGTL.escapar(texto(viaje.Origen) || 'Sin origen') + ' → ' + SGTL.escapar(texto(viaje.Destino) || 'Sin destino') +
+                    '</td><td class="text-center">' + SGTL.estadoViaje(viaje.Estado) + '</td><td class="text-center">' +
+                    SGTL.botonFila('ver', { deshabilitado: true, motivo: 'El detalle entra con Viajes.' }) + '</td></tr>';
+            }).join('');
+        }
+        if (provinciaElegida && !cuenta[provinciaElegida]) provinciaElegida = 0;
+        mostrarLista(provinciaElegida);
+        if (!window.L) {
+            nodo('destinos-mapa').innerHTML = '<p class="text-muted text-center py-4 mb-0">No se pudo cargar el mapa.</p>';
+            return;
+        }
+        var este = ++tokenMapa;
+        var pedidoFormas = geoProvincias ? Promise.resolve(geoProvincias) : fetch('assets/static/mapas/provincias.geojson').then(function (respuesta) {
+            if (!respuesta.ok) throw new Error('No se pudo cargar el mapa.');
+            return respuesta.json();
+        }).then(function (datos) { geoProvincias = datos; return datos; });
+        pedidoFormas.then(function (geo) {
+            if (este !== tokenMapa || !nodo('destinos-mapa')) return;
+            var contenedor = nodo('destinos-mapa');
+            if (!contenedor) return;
+            if (contenedor._leaflet_id) delete contenedor._leaflet_id;
+            mapaDestinos = L.map(contenedor, { attributionControl: false, scrollWheelZoom: false });
+            mapaDestinos.setView([-38.4, -63.6], 4);
+            var provincias = L.geoJSON(geo, {
+                style: function (feature) {
+                    var id = ID_PROVINCIA[claveProvincia(feature.properties.nombre)] || 0;
+                    var n = granoMapa === 'provincia' && cuenta[id] ? cuenta[id].n : 0;
+                    return { className: claseValor(n, maximo, n > 0, false) + (granoMapa === 'provincia' && n ? ' dash-mapa-activa' : '') };
+                },
+                onEachFeature: function (feature, capa) {
+                    if (granoMapa !== 'provincia') return;
+                    var id = ID_PROVINCIA[claveProvincia(feature.properties.nombre)] || 0;
+                    var n = cuenta[id] ? cuenta[id].n : 0;
+                    capa.bindTooltip(feature.properties.nombre + ': ' + (n ? cantidadViajes(n) : 'sin viajes'));
+                    if (!n) return;
+                    capa.on('click', function () {
+                        provinciaElegida = provinciaElegida === id ? 0 : id;
+                        mostrarLista(provinciaElegida);
+                    });
+                }
+            }).addTo(mapaDestinos);
+            var puntos = [];
+            if (granoMapa === 'localidad') {
+                Object.keys(cuenta).map(function (clave) { return +clave; })
+                    .filter(function (id) { return COORD_LOCALIDAD[id]; })
+                    .sort(function (a, b) { return cuenta[b].n - cuenta[a].n; })
+                    .forEach(function (id) {
+                        var n = cuenta[id].n;
+                        var lugar = L.latLng(COORD_LOCALIDAD[id][0], COORD_LOCALIDAD[id][1]);
+                        puntos.push(lugar);
+                        L.circleMarker(lugar, {
+                            radius: 6 + n,
+                            className: claseValor(n, maximo, true, false) + ' dash-mapa-activa'
+                        }).bindTooltip(cuenta[id].nombre + ': ' + cantidadViajes(n)).on('click', function () {
+                            provinciaElegida = provinciaElegida === id ? 0 : id;
+                            mostrarLista(provinciaElegida);
+                        }).addTo(mapaDestinos);
+                    });
+            }
+            var limites = puntos.length ? L.latLngBounds(puntos) : null;
+            if (limites && limites.isValid()) mapaDestinos.fitBounds(limites, { padding: [30, 30] });
+            else mapaDestinos.fitBounds([[-55.2, -73.6], [-21.7, -53.5]]);
+        }).catch(function (error) {
+            if (este !== tokenMapa || !nodo('calor-provincias')) return;
+            var texto = error && error.message ? error.message : 'No se pudo cargar el mapa.';
+            var avisoError = nodo('destinos-error');
+            if (!avisoError) {
+                nodo('calor-provincias').insertAdjacentHTML('beforeend', '<p id="destinos-error" class="small text-danger mb-0"></p>');
+                avisoError = nodo('destinos-error');
+            }
+            if (avisoError) avisoError.textContent = texto;
+        });
     }
     function mapasDeViajes(viajes, columnas) {
         var semana = periodo.porSemana ? 'semana' : 'mes';
@@ -834,6 +1004,21 @@
                 var comparativa = nodo('comparativa-meses');
                 if (comparativa) comparativa.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">' + texto + '</td></tr>';
                 aviso('clientes-mes', error.message);
+            });
+        }
+        if (visible('calor-provincias')) {
+            if (mapaDestinos) {
+                var mapa = mapaDestinos;
+                mapaDestinos = null;
+                try { mapa.remove(); } catch (error) { }
+            }
+            aviso('calor-provincias', 'Cargando…');
+            pedir('/tableros/destinos', fechas).then(function (datos) {
+                if (numero !== pedido) return;
+                calorProvincias(Array.isArray(datos) ? datos : []);
+            }).catch(function (error) {
+                if (numero !== pedido) return;
+                aviso('calor-provincias', error.message);
             });
         }
         if (visible('calor-facturacion') || visible('top-clientes-list')) {
