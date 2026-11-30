@@ -2,6 +2,7 @@
     'use strict';
 
     var estados = SGTL.estadosViaje();
+    var viajes = [];
 
     function porId(id) {
         return document.getElementById(id);
@@ -29,11 +30,14 @@
         return '<td class="text-end text-nowrap">' + textoKm(viaje.Distancia_KM) + '</td>';
     }
 
+    function viaje(id) {
+        return viajes.find(function (fila) { return String(fila.Viaje_ID) === String(id); });
+    }
+
     function iniciar(opciones) {
         var tamanio = 15;
         var pagina = 1;
         var pedido = 0;
-        var viajes = [];
         var orden;
 
         function filtros() {
@@ -140,12 +144,12 @@
         porId('filasViajes').addEventListener('click', function (evento) {
             var boton = evento.target.closest('[data-accion="ver"]');
             if (!boton) return;
-            SGTLDetalleViaje.abrir(viajes.find(function (viaje) { return String(viaje.Viaje_ID) === boton.dataset.id; }));
+            SGTLDetalleViaje.abrir(viaje(boton.dataset.id));
         });
         document.addEventListener('sgtl:viaje-cambiado', function () { buscar(pagina); });
         cargarClientes();
         buscar(1);
     }
 
-    window.SGTLBusquedaViajes = { iniciar: iniciar, primerasCeldas: primerasCeldas, celdaKm: celdaKm };
+    window.SGTLBusquedaViajes = { iniciar: iniciar, primerasCeldas: primerasCeldas, celdaKm: celdaKm, viaje: viaje };
 })();
