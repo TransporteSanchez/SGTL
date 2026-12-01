@@ -1073,7 +1073,10 @@
             aplicarTemas((datos && datos.TemasPermitidos) || []);
             var marcado = document.querySelector('input[name="periodo"]:checked');
             elegirPeriodo(marcado ? marcado.value : 'trimestre');
-        }).catch(function (error) { MAPAS.forEach(function (id) { aviso(id, error.message); }); });
+        }).catch(function (error) {
+            MAPAS.forEach(function (id) { aviso(id, error.message); });
+            aviso('calor-provincias', error.message);
+        });
     }
     window.SGTLDashboard = { iniciar: iniciar, alMostrar: alMostrar };
 })();
