@@ -106,6 +106,158 @@
         </div>
     </div>
 
+    <div class="modal fade" id="ModalAltaViaje" tabindex="-1" data-bs-backdrop="static"
+         aria-labelledby="tituloViaje" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-fullscreen-sm-down">
+            <form id="FormAltaViaje" class="modal-content" autocomplete="off" novalidate>
+                <div class="modal-header">
+                    <h2 class="modal-title h5 d-flex align-items-center flex-wrap gap-2"><span id="tituloViaje">Registrar viaje</span><span id="etiquetasViaje" class="d-inline-flex flex-wrap gap-1"></span></h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="alertaCompletaCampos" class="alert alert-danger d-none" role="alert"></div>
+                    <div id="avisoViajeBloqueado" class="alert py-2 d-none" role="status"></div>
+                    <div id="precioRevisarViaje"></div>
+                    <input type="hidden" id="viajeIdEdicion">
+                    <input type="hidden" id="tarifarioId">
+                    <input type="hidden" id="distanciaKm">
+                    <div class="row g-4">
+                        <div class="col-lg-7">
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Recorrido</div>
+                                <div id="fijoRecorrido" class="sgtl-dato-fijo d-none"></div>
+                                <div id="camposRecorrido" class="row g-3">
+                                    <div class="col-12">
+                                        <label for="clienteSelect" class="form-label">Cliente <span class="text-danger">*</span></label>
+                                        <select id="clienteSelect" class="form-select"></select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="origenSelect" class="form-label">Origen <span class="text-danger">*</span></label>
+                                        <div class="input-group">
+                                            <select id="origenSelect" class="form-select" disabled></select>
+                                            <button type="button" id="agregarOrigenViaje" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Registrar origen" aria-label="Registrar origen" disabled><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="destinoSelect" class="form-label">Destino <span class="text-danger">*</span></label>
+                                        <div class="input-group">
+                                            <select id="destinoSelect" class="form-select" disabled></select>
+                                            <button type="button" id="agregarDestinoViaje" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Registrar destino" aria-label="Registrar destino" disabled><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Fechas, camión y chofer</div>
+                                <div id="fijoAsignacion" class="sgtl-dato-fijo d-none"></div>
+                                <div id="camposAsignacion" class="row g-3">
+                                    <div class="col-md-6 asignacion-fecha">
+                                        <label for="fechaInicio" class="form-label">Inicio <span class="text-danger">*</span></label>
+                                        <input type="text" id="fechaInicio" class="form-control" placeholder="DD/MM/AAAA HH:MM">
+                                    </div>
+                                    <div class="col-md-6 asignacion-fecha">
+                                        <label for="fechaFin" class="form-label">Fin <span class="text-danger">*</span></label>
+                                        <input type="text" id="fechaFin" class="form-control" placeholder="DD/MM/AAAA HH:MM">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="camionSelect" class="form-label">Camión <span class="text-danger">*</span></label>
+                                        <select id="camionSelect" class="form-select"></select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="choferSelect" class="form-label">Chofer <span id="choferRequerido" class="text-danger">*</span></label>
+                                        <select id="choferSelect" class="form-select"></select>
+                                    </div>
+                                    <div id="grupoMotivoAsignacion" class="col-12 d-none">
+                                        <label for="motivoAsignacion" class="form-label">Motivo del cambio <span class="text-danger">*</span></label>
+                                        <input type="text" id="motivoAsignacion" class="form-control" maxlength="200">
+                                        <div class="form-text">Por ejemplo, que se rompió el camión. Queda en Auditoría y el precio del viaje no cambia.</div>
+                                    </div>
+                                </div>
+                                <div id="avisoWhatsApp" class="alert alert-info sgtl-aviso-whatsapp py-2 mt-3 mb-0 d-none" role="status"></div>
+                            </section>
+
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Tarifa <span id="tarifaMarca" class="text-danger">*</span></div>
+                                <div id="fijoTarifa" class="sgtl-dato-fijo d-none"></div>
+                                <div id="camposTarifa">
+                                    <div class="d-flex flex-wrap gap-3" role="radiogroup" aria-label="Tarifa">
+                                        <div class="form-check">
+                                            <input type="radio" id="tarifaTipoFija" class="form-check-input" name="tipoTarifa" value="fija" checked>
+                                            <label for="tarifaTipoFija" class="form-check-label">Fija</label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input type="radio" id="tarifaTipoKm" class="form-check-input" name="tipoTarifa" value="km">
+                                            <label for="tarifaTipoKm" class="form-check-label">Por km</label>
+                                        </div>
+                                    </div>
+                                    <div id="tarifaError" class="invalid-feedback"></div>
+                                    <div id="tarifaInfo" class="mt-2"></div>
+                                </div>
+                                <div id="vueltaLinea" class="form-text mt-2 d-none"></div>
+                                <div id="ordenDelDia" class="mt-2 d-none"></div>
+                                <div id="grupoEstadia" class="mt-3">
+                                    <div class="form-label">Adicionales</div>
+                                    <div id="listaAdicionales" class="d-flex flex-column gap-2" role="group" aria-label="Adicionales"></div>
+                                    <button type="button" id="btnAgregarAdicional" class="btn btn-outline-secondary btn-sm mt-2"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Agregar adicional</button>
+                                    <div id="estadiaAyuda" class="form-text"></div>
+                                </div>
+                            </section>
+
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Números de referencia</div>
+                                <div class="row g-3 align-items-end">
+                                    <div id="grupoNumTransporte" class="col-md-4">
+                                        <label for="numeroTransporte" class="form-label">N° transporte SAP</label>
+                                        <input type="text" id="numeroTransporte" class="form-control" maxlength="20">
+                                    </div>
+                                    <div id="grupoNumRemito" class="col-md-4">
+                                        <label for="numeroRemito" class="form-label">Número de remito <span id="remitoOpcional" class="text-muted fw-normal">(opcional)</span></label>
+                                        <input type="text" id="numeroRemito" class="form-control" maxlength="20">
+                                    </div>
+                                    <div id="grupoNumeroCarga" class="col-md-4">
+                                        <label for="numeroCarga" class="form-label">N° entrega Rukas</label>
+                                        <input type="text" id="numeroCarga" class="form-control" maxlength="20">
+                                    </div>
+                                </div>
+                                <div id="ayudaNumerosViaje" class="form-text"></div>
+                            </section>
+                        </div>
+
+                        <div class="col-lg-5">
+                            <div class="sgtl-bloque-titulo">Ruta</div>
+                            <div id="mapaViaje" class="sgtl-mapa border rounded"></div>
+                            <div class="d-flex align-items-center gap-3 mt-2">
+                                <div id="rutaKm" class="fs-5 fw-bold text-nowrap"></div>
+                                <div id="mapaViajeMsg" class="flex-grow-1 small text-muted lh-sm">Elegí origen y destino para ver la ruta y la distancia.</div>
+                                <button type="button" id="btnRecalcularRuta" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Recalcular la ruta" aria-label="Recalcular la ruta"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+                            </div>
+                            <div id="rutaAviso" class="alert alert-warning py-2 small mt-2 mb-0 d-none" role="status"></div>
+                            <div id="grupoMotivoKmManual" class="alert alert-warning mt-2 mb-0 d-none">
+                                <div id="kmManualMotivoGoogle" class="small mb-2"></div>
+                                <div class="row g-2">
+                                    <div class="col-5">
+                                        <label for="kmManual" class="form-label">Distancia (km)</label>
+                                        <input type="text" id="kmManual" class="form-control" inputmode="decimal" disabled>
+                                    </div>
+                                    <div class="col-7">
+                                        <label for="motivoKmManual" class="form-label">Motivo <span class="text-danger">*</span></label>
+                                        <input type="text" id="motivoKmManual" class="form-control" maxlength="200" disabled>
+                                    </div>
+                                </div>
+                                <div class="form-text">Queda en Auditoría con tu usuario.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="confirmarBtn" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="assets/extensions/perfect-scrollbar/perfect-scrollbar.min.js"></script>
     <script src="assets/compiled/js/app.js"></script>
     <script src="assets/static/js/components/sidebar.js"></script>
@@ -124,6 +276,10 @@
     <script src="assets/static/js/busqueda-viajes.js"></script>
     <script src="assets/static/js/google-maps.js"></script>
     <script src="assets/static/js/alta-rapida-ubicacion.js"></script>
+    <script src="assets/static/js/viaje-registro.js"></script>
+    <script src="assets/static/js/viaje-estado.js"></script>
+    <script src="assets/static/js/viaje-combos.js"></script>
+    <script src="assets/static/js/viaje-mapa.js"></script>
     <script src="assets/static/js/gestion-viajes.js"></script>
 </body>
 

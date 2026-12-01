@@ -1035,3 +1035,7 @@ body .bi::before {
     text-align: right;
     white-space: nowrap;
 }
+
+.sgtl-mapa {
+    height: 340px;
+}

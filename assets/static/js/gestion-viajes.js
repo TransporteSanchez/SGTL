@@ -77,7 +77,131 @@
             '<td class="text-center">' + acciones(viaje) + '</td></tr>';
     }
 
+    function alCambiarFecha() {
+        var cambioInicio = campoViaje('fechaInicio').value !== inicioVisto;
+        fechasVistas = fechasDelViaje();
+        inicioVisto = campoViaje('fechaInicio').value;
+        if (cambioInicio && tarifaEditable()) resolverTarifa();
+        actualizarAyudaAdicionales();
+        if (campoViaje('fechaFin').value) formularioViaje.validar('fechaFin');
+        actualizarAvisoWhatsApp();
+        revisarOcupado();
+    }
+
+    function prepararFechas() {
+        var opciones = {
+            enableTime: true,
+            time_24hr: true,
+            dateFormat: 'Y-m-d H:i',
+            altInput: true,
+            altFormat: 'd/m/Y H:i',
+            onChange: alCambiarFecha,
+            onClose: function () { if (fechasDelViaje() !== fechasVistas) alCambiarFecha(); }
+        };
+        window.fpInicio = SGTL.selectorFecha('#fechaInicio', opciones);
+        window.fpFin = SGTL.selectorFecha('#fechaFin', opciones);
+    }
+
+    function alCambiarRecorrido() {
+        conservarKmGuardado = false;
+        if (campoViaje('origenSelect').value && campoViaje('destinoSelect').value) {
+            calcularRutaViaje();
+        } else {
+            campoViaje('distanciaKm').value = '';
+            limpiarRutaViaje();
+        }
+        if (!campoViaje('distanciaKm').value) resolverTarifa();
+        actualizarAvisoWhatsApp();
+    }
+
+    function alCambiarCamion() {
+        if (tarifaEditable()) resolverTarifa();
+        revisarOcupado();
+        actualizarMotivoAsignacion();
+    }
+
+    function alCambiarChofer() {
+        if (campoViaje('choferBuscar').classList.contains('is-invalid')) formularioViaje.validar('choferBuscar');
+        actualizarAvisoWhatsApp();
+        actualizarMotivoAsignacion();
+        revisarOcupado();
+    }
+
+    function agregarUbicacion(tipo) {
+        var cliente = campoViaje('clienteSelect');
+        AltaRapidaUbicacion.abrir({
+            tipo: tipo,
+            clienteId: cliente.value,
+            clienteNombre: cliente.selectedOptions[0].text,
+            modalPadre: 'ModalAltaViaje',
+            alCrear: function (registro) {
+                var origen = tipo === 'Origen' ? registro.Origen_ID : campoViaje('origenSelect').value;
+                var destino = tipo === 'Destino' ? registro.Destino_ID : campoViaje('destinoSelect').value;
+                if (tipo === 'Origen') origenesData[registro.Origen_ID] = registro;
+                else destinosData[registro.Destino_ID] = registro;
+                filtrarOrigenDestino(cliente.value, origen, destino);
+                campoViaje(tipo.toLowerCase() + 'Select').dispatchEvent(new Event('change'));
+            }
+        });
+    }
+
+    function alCambiarAdicional(evento) {
+        if (!evento.target.matches('.adic-codigo, .adic-cantidad, .adic-porcentaje')) return;
+        ajustarFilaAdicional($(evento.target.closest('.sgtl-adicional')));
+        SGTL.limpiarError(evento.target);
+        mostrarImporte();
+    }
+
+    function quitarAdicional(evento) {
+        var boton = evento.target.closest('.adic-quitar');
+        if (!boton) return;
+        SGTL.ocultarTooltips();
+        boton.closest('.sgtl-adicional').remove();
+        mostrarImporte();
+    }
+
+    function iniciarVentana() {
+        prepararFechas();
+        SelectClientePredictivo.inicializar('clienteSelect', { placeholder: 'Seleccioná un cliente', idCampo: 'clienteBuscar' });
+        SelectClientePredictivo.inicializar('choferSelect', { placeholder: 'Seleccioná un chofer', idCampo: 'choferBuscar', textoVacio: 'No hay choferes que coincidan.' });
+        crearFormularioViaje();
+        SGTLGoogleMaps.alFallarAutenticacion(function () { rutaViajeNoDisponible('Google Maps rechazó la clave para este sitio.'); });
+        campoViaje('registrarViaje').addEventListener('click', abrirModalAltaViaje);
+        campoViaje('filasViajes').addEventListener('click', function (evento) {
+            var boton = evento.target.closest('[data-accion="editar"]');
+            if (boton) abrirModalEditarViaje(boton.dataset.id);
+        });
+        campoViaje('ModalAltaViaje').addEventListener('shown.bs.modal', alAbrirMapaViaje);
+        campoViaje('FormAltaViaje').addEventListener('submit', function (evento) {
+            evento.preventDefault();
+            guardarViaje();
+        });
+        campoViaje('clienteSelect').addEventListener('change', alCambiarCliente);
+        campoViaje('origenSelect').addEventListener('change', alCambiarRecorrido);
+        campoViaje('destinoSelect').addEventListener('change', alCambiarRecorrido);
+        campoViaje('camionSelect').addEventListener('change', alCambiarCamion);
+        campoViaje('choferSelect').addEventListener('change', alCambiarChofer);
+        campoViaje('agregarOrigenViaje').addEventListener('click', function () { agregarUbicacion('Origen'); });
+        campoViaje('agregarDestinoViaje').addEventListener('click', function () { agregarUbicacion('Destino'); });
+        campoViaje('btnRecalcularRuta').addEventListener('click', recalcularRutaViaje);
+        campoViaje('kmManual').addEventListener('change', alCambiarKmManual);
+        document.querySelectorAll('input[name="tipoTarifa"]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                limpiarErrorTarifa();
+                resolverTarifa();
+            });
+        });
+        campoViaje('btnAgregarAdicional').addEventListener('click', function () {
+            agregarFilaAdicional().find('.adic-codigo').trigger('focus');
+        });
+        campoViaje('listaAdicionales').addEventListener('change', alCambiarAdicional);
+        campoViaje('listaAdicionales').addEventListener('input', alCambiarAdicional);
+        campoViaje('listaAdicionales').addEventListener('click', quitarAdicional);
+    }
+
     SGTLBusquedaViajes.iniciar({ columnas: 8, fila: fila, cargarJunto: SGTLCambiosTarifa.cargar });
+
+    iniciarVentana();
 
     window.loadHeader().catch(function (error) { console.warn('No se pudo cargar el encabezado.', error); });
     window.loadFooter();
