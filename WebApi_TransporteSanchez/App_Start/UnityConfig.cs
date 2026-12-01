@@ -29,6 +29,7 @@ namespace WebApi_TransporteSanchez
             container.RegisterType<IGestionPerfilesEmail, GestionPerfilesEmail>();
             container.RegisterType<EmailServidorController>();
             container.RegisterType<RecuperoContrasenaController>();
+            container.RegisterType<PresupuestosController.ICalculoPresupuestos,PresupuestosController.CalculoPresupuestos>();
 
             // Configurar el contenedor como el resolvedor de dependencias predeterminado de Web API
             GlobalConfiguration.Configuration.DependencyResolver = new Unity.WebApi.UnityDependencyResolver(container);

@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
+using WebApi_TransporteSanchez.Tarifas;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
@@ -763,6 +764,80 @@ namespace WebApi_TransporteSanchez.Controllers
             return null;
         }
 
+        public sealed class CalculoPresupuestos : ICalculoPresupuestos
+        {
+            public ResultadoTarifa Calcular(
+                SGTLAuditContext db,
+                PresupuestoEntrada entrada,
+                int presupuestoId)
+            {
+                var pedido = new TarifarioCalculo.Pedido
+                {
+                    ClienteID = entrada.ClienteId,
+                    UsaTarifario = true,
+                    PorKm = entrada.TipoTarifa == "km",
+                    FechaInicio = entrada.FechaInicio.Value,
+                    CamionID = entrada.CamionId,
+                    Km = entrada.Distancia
+                };
+
+                var resultado = TarifarioCalculo.Calcular(db, pedido);
+
+                if (!resultado.Ok)
+                {
+                    return new ResultadoTarifa
+                    {
+                        Mensaje = resultado.Mensaje
+                    };
+                }
+
+                if (resultado.AplicaVuelta)
+                {
+                    var sujeto = new OrdenDelDia.Sujeto
+                    {
+                        Clase = OrdenDelDia.Presupuesto,
+                        Id = presupuestoId,
+                        ClienteID = entrada.ClienteId,
+                        OrigenID = entrada.OrigenId,
+                        DestinoID = entrada.DestinoId,
+                        Inicio = entrada.FechaInicio.Value,
+                        Estado = "Pendiente",
+                        Aplica = true,
+                        Importe = resultado.Importe
+                    };
+
+                    var plan = OrdenDelDia.Planificar(
+                        db,
+                        sujeto,
+                        null,
+                        ""
+                    );
+
+                    if (plan.Vuelta == 2)
+                    {
+                        pedido.Vuelta = 2;
+                        resultado = TarifarioCalculo.Calcular(db, pedido);
+
+                        if (!resultado.Ok)
+                        {
+                            return new ResultadoTarifa
+                            {
+                                Mensaje = resultado.Mensaje
+                            };
+                        }
+                    }
+                }
+
+                return new ResultadoTarifa
+                {
+                    TarifarioId = resultado.TarifarioID ?? 0,
+                    Importe = resultado.Importe,
+                    Detalle = resultado.TarifaDetalle,
+                    Vuelta = resultado.Vuelta
+                };
+            }
+        }
+
         private ICalculoPresupuestos ObtenerCalculador()
         {
             try
@@ -900,6 +975,14 @@ namespace WebApi_TransporteSanchez.Controllers
                         return Content(HttpStatusCode.Conflict, new
                         {
                             Message = "No hay una tarifa disponible para los datos del presupuesto."
+                        });
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(tarifa.Mensaje))
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = tarifa.Mensaje
                         });
                     }
 
@@ -1073,6 +1156,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
         public sealed class ResultadoTarifa
         {
+            public string Mensaje { get; set; }
             public int TarifarioId { get; set; }
             public decimal Importe { get; set; }
             public string Detalle { get; set; }
