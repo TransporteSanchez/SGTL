@@ -314,6 +314,8 @@
     var granoMapa = 'provincia';
     var viajesDestino = [];
     var provinciaElegida = 0;
+    var paginaDestinos = 1;
+    var tamanioDestinos = 15;
     var coordLocalidades = null;
     function pedirLocalidades() {
         if (coordLocalidades) return Promise.resolve(coordLocalidades);
@@ -326,6 +328,7 @@
         if (!visible('calor-provincias')) return;
         if (!viajes.length) { aviso('calor-provincias', 'No hubo viajes finalizados en el período.'); return; }
         viajesDestino = viajes;
+        paginaDestinos = 1;
         if (granoMapa === 'localidad' && !coordLocalidades) {
             pedirLocalidades().then(function () { calorProvincias(viajes); }).catch(function () {
                 aviso('calor-provincias', 'No se pudo cargar el mapa.');
@@ -359,7 +362,7 @@
         if (sinUbicacion) notas.push('Sin ubicación en el mapa: ' + cantidadViajes(sinUbicacion));
         var ordenados = viajes.slice().sort(function (a, b) {
             var fa = leerFechaApi(a.Fecha_Fin), fb = leerFechaApi(b.Fecha_Fin);
-            return (fa - fb) || (a.Viaje_ID - b.Viaje_ID);
+            return (fb - fa) || (b.Viaje_ID - a.Viaje_ID);
         });
         var escala = '<span class="dash-escala-paso ' + CLASE_VACIO + '"></span><span>Sin viajes</span><span class="ms-2">Menos</span>';
         for (var paso = 1; paso <= 8; paso++) escala += '<span class="dash-escala-paso dash-calor-' + paso + '"></span>';
@@ -381,7 +384,7 @@
             '<p class="small mb-2 mt-3" id="destinos-total"></p>' +
             '<div class="table-responsive"><table class="table table-sm mb-0"><thead><tr>' +
             '<th class="text-center">Número</th><th class="text-center">Fin</th><th>Cliente</th><th>Origen y destino</th><th class="text-center">Estado</th><th class="text-center">Acciones</th>' +
-            '</tr></thead><tbody id="destinos-lista"></tbody></table></div>';
+            '</tr></thead><tbody id="destinos-lista"></tbody></table></div><ul id="destinos-paginas"></ul>';
         nodo('calor-provincias').querySelectorAll('input[name="granoMapa"]').forEach(function (radio) {
             radio.addEventListener('change', function () {
                 if (!radio.checked || radio.value === granoMapa) return;
@@ -397,8 +400,12 @@
                 lista = ordenados.filter(function (viaje) { return idDe(viaje) === id; });
                 titulo = (cuenta[id] ? cuenta[id].nombre : 'Destino') + ': ' + cantidadViajes(lista.length) + '. En el período: ' + cantidadViajes(ordenados.length) + '.';
             }
+            var tamanio = tamanioDestinos || lista.length || 1;
+            var paginas = Math.max(1, Math.ceil(lista.length / tamanio));
+            if (paginaDestinos > paginas) paginaDestinos = paginas;
+            var desde = (paginaDestinos - 1) * tamanio;
             nodo('destinos-total').textContent = titulo;
-            nodo('destinos-lista').innerHTML = lista.map(function (viaje) {
+            nodo('destinos-lista').innerHTML = lista.slice(desde, desde + tamanio).map(function (viaje) {
                 var fin = leerFechaApi(viaje.Fecha_Fin);
                 return '<tr><td class="text-center text-nowrap">' + viaje.Viaje_ID + '</td><td class="text-center text-nowrap">' +
                     SGTL.escapar(fin ? SGTL.fecha(fin) : '—') + '</td><td>' + SGTL.escapar(texto(viaje.Cliente)) + '</td><td>' +
@@ -406,6 +413,13 @@
                     '</td><td class="text-center">' + SGTL.estadoViaje(viaje.Estado) + '</td><td class="text-center">' +
                     SGTL.botonFila('ver', { deshabilitado: true, motivo: 'El detalle entra con Viajes.' }) + '</td></tr>';
             }).join('');
+            SGTL.tabla.paginacion('#destinos-paginas', {
+                total: lista.length,
+                pagina: paginaDestinos,
+                tamanioPagina: tamanioDestinos,
+                alCambiarPagina: function (pagina) { paginaDestinos = pagina; mostrarLista(id); },
+                alCambiarTamanio: function (valor) { tamanioDestinos = valor; paginaDestinos = 1; mostrarLista(id); }
+            });
         }
         if (provinciaElegida && !cuenta[provinciaElegida]) provinciaElegida = 0;
         mostrarLista(provinciaElegida);
@@ -439,6 +453,7 @@
                     if (!n) return;
                     capa.on('click', function () {
                         provinciaElegida = provinciaElegida === id ? 0 : id;
+                        paginaDestinos = 1;
                         mostrarLista(provinciaElegida);
                     });
                 }
@@ -457,6 +472,7 @@
                             className: claseValor(n, maximo, true, false) + ' dash-mapa-activa'
                         }).bindTooltip(cuenta[id].nombre + ': ' + cantidadViajes(n)).on('click', function () {
                             provinciaElegida = provinciaElegida === id ? 0 : id;
+                            paginaDestinos = 1;
                             mostrarLista(provinciaElegida);
                         }).addTo(mapaDestinos);
                     });
