@@ -165,8 +165,45 @@
         if (corrigeEntrega(viajeEstado)) bloquearEntrega(antesDeLaEntrega(viajeEstado, SGTL.estadoElegido('#estadoViajeOpciones')));
     }
 
+    function eliminarViaje(id) {
+        var conChofer = SGTLBusquedaViajes.viaje(id).ChoferID > 0;
+        SGTL.ajax({ url: SGTL.api + '/Viajes/' + id + '/AlEliminar', type: 'GET' }).catch(function () { return null; }).then(function (quePasa) {
+            SGTL.confirmar({
+                titulo: '¿Eliminar el viaje #' + id + '?',
+                mensaje: ['No se puede deshacer.', conChofer ? 'Se le avisa al chofer por WhatsApp que el viaje no se hace.' : '', quePasa && quePasa.Mensaje]
+                    .filter(Boolean).join(' '),
+                verbo: 'Eliminar',
+                peligro: true,
+                accion: function () {
+                    return Promise.resolve($.ajax({ url: SGTL.api + '/Viajes/' + id, type: 'DELETE' })).then(function (respuesta) {
+                        SGTL.toastExito(SGTLOrdenDelDia.textoGuardado('Viaje #' + id + ' eliminado.', respuesta.Orden));
+                        avisarWhatsApp(respuesta.WhatsApp, {
+                            exito: 'Se le avisó al chofer por WhatsApp que el viaje no se hace.',
+                            error: 'El viaje se eliminó, pero no se pudo avisar al chofer por WhatsApp. Avisale por otro medio.'
+                        });
+                        document.dispatchEvent(new CustomEvent('sgtl:viaje-cambiado'));
+                    }, function (xhr) {
+                        throw { mensajeUsuario: parsearError(xhr) };
+                    });
+                }
+            });
+        });
+    }
+
+    function reenviarWhatsApp(id) {
+        SGTL.confirmar({
+            titulo: '¿Reenviar la hoja de ruta por WhatsApp?',
+            mensaje: 'Se le envía a ' + SGTLBusquedaViajes.viaje(id).Chofer + ' la hoja de ruta del viaje #' + id + '.',
+            verbo: 'Reenviar',
+            accion: function () {
+                return SGTL.ajax({ url: SGTL.api + '/Viajes/' + id + '/WhatsApp', type: 'POST' }, 'No se pudo reenviar el WhatsApp. Probá de nuevo.')
+                    .then(function (respuesta) { avisarWhatsApp(respuesta.WhatsApp); });
+            }
+        });
+    }
+
     function iniciarVentana() {
-        var accionesDeFila = { editar: abrirModalEditarViaje, estado: abrirModalEstadoViaje };
+        var accionesDeFila = { editar: abrirModalEditarViaje, whatsapp: reenviarWhatsApp, estado: abrirModalEstadoViaje, eliminar: eliminarViaje };
         prepararFechas();
         SelectClientePredictivo.inicializar('clienteSelect', { placeholder: 'Seleccioná un cliente', idCampo: 'clienteBuscar' });
         SelectClientePredictivo.inicializar('choferSelect', { placeholder: 'Seleccioná un chofer', idCampo: 'choferBuscar', textoVacio: 'No hay choferes que coincidan.' });
