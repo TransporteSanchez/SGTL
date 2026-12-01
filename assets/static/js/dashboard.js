@@ -793,6 +793,7 @@
             if (id === 'clientes-mes') mostrarClientesMes(graficosPendientes[id].viajes, graficosPendientes[id].columnas);
             else pintarGrafico(id, graficosPendientes[id]);
         });
+        if (mapaDestinos && nodo('destinos-mapa') && nodo('destinos-mapa').offsetWidth) calorProvincias(viajesDestino);
     }
     function baseGrafico(tipo) {
         return {
