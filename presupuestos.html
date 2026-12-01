@@ -178,18 +178,32 @@
                                 <div class="col-12 col-md-6">
                                     <label for="origenPresupuesto" class="form-label">Origen <span class="text-danger"
                                             aria-hidden="true">*</span></label>
-                                    <select id="origenPresupuesto" class="form-select" required disabled>
-                                        <option value="">Seleccioná un origen</option>
-                                    </select>
-                                    <div class="invalid-feedback"></div>
+                                    <div class="input-group has-validation">
+                                        <select id="origenPresupuesto" class="form-select" required disabled>
+                                            <option value="">Seleccioná un origen</option>
+                                        </select>
+                                        <button type="button" id="btnAltaOrigenPresupuesto"
+                                            class="btn btn-outline-primary" title="Registrar origen"
+                                            aria-label="Registrar origen" disabled>
+                                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                        </button>
+                                        <div class="invalid-feedback"></div>
+                                    </div>
                                 </div>
                                 <div class="col-12 col-md-6">
                                     <label for="destinoPresupuesto" class="form-label">Destino <span class="text-danger"
                                             aria-hidden="true">*</span></label>
-                                    <select id="destinoPresupuesto" class="form-select" required disabled>
-                                        <option value="">Seleccioná un destino</option>
-                                    </select>
-                                    <div class="invalid-feedback"></div>
+                                    <div class="input-group has-validation">
+                                        <select id="destinoPresupuesto" class="form-select" required disabled>
+                                            <option value="">Seleccioná un destino</option>
+                                        </select>
+                                        <button type="button" id="btnAltaDestinoPresupuesto"
+                                            class="btn btn-outline-primary" title="Registrar destino"
+                                            aria-label="Registrar destino" disabled>
+                                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                        </button>
+                                        <div class="invalid-feedback"></div>
+                                    </div>
                                 </div>
                             </div>
                             <h3 class="h6 mt-4 mb-3">Datos del servicio</h3>
@@ -227,7 +241,8 @@
                                     <label for="distanciaPresupuesto" class="form-label">Distancia (km)</label>
                                     <input id="distanciaPresupuesto" type="text" class="form-control" readonly
                                         aria-describedby="ayudaDistanciaPresupuesto">
-                                    <div id="ayudaDistanciaPresupuesto" class="form-text">Se calcula con el origen y el
+                                    <div id="ayudaDistanciaPresupuesto" class="form-text">Se calcula con el origen y
+                                        el
                                         destino.</div>
                                 </div>
                                 <div class="col-12 col-md-6">
@@ -299,14 +314,13 @@
                         </div>
                     </div>
                 </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btnGuardarPresupuesto" class="btn btn-primary"
+                        aria-describedby="avisoCalculoPresupuesto" disabled>Guardar</button>
+                </div>
+            </form>
         </div>
-        <div class="modal-footer">
-            <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
-            <button type="submit" id="btnGuardarPresupuesto" class="btn btn-primary"
-                aria-describedby="avisoCalculoPresupuesto" disabled>Guardar</button>
-        </div>
-        </form>
-    </div>
     </div>
     <div class="modal fade" id="modalEstadoPresupuesto" tabindex="-1" aria-labelledby="tituloEstadoPresupuesto"
         aria-hidden="true">
@@ -446,6 +460,7 @@
     <script src="assets/static/js/header.js"></script>
     <script src="assets/static/js/footer.js"></script>
     <script src="assets/static/js/select-cliente-predictivo.js"></script>
+    <script src="assets/static/js/alta-rapida-ubicacion.js"></script>
     <script src="assets/static/js/google-maps.js"></script>
     <script src="assets/static/js/presupuestos-mapa.js"></script>
     <script src="assets/static/js/presupuestos.js"></script>

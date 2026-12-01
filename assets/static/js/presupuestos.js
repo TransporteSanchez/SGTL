@@ -105,6 +105,11 @@
 
     function actualizarBotonGuardar() {
         const editando = Boolean(el('presupuestoId').value);
+        const bloquearAlta = guardandoPresupuesto ||
+            !el('clientePresupuesto').value;
+
+        el('btnAltaOrigenPresupuesto').disabled = bloquearAlta;
+        el('btnAltaDestinoPresupuesto').disabled = bloquearAlta;
 
         el('btnGuardarPresupuesto').disabled =
             guardandoPresupuesto ||
@@ -132,6 +137,54 @@
             d => d.Descripcion,
             'Seleccioná un destino'
         );
+        actualizarBotonGuardar();
+    }
+
+    function abrirAltaUbicacion(tipo) {
+        if (guardandoPresupuesto) return;
+
+        const clienteId = el('clientePresupuesto').value;
+        const cliente = catalogos.clientes.find(
+            c => String(c.Cliente_ID) === clienteId
+        );
+
+        if (!cliente) {
+            SGTL.avisoFormulario(
+                '#avisoFormPresupuesto',
+                'Seleccioná un cliente antes de registrar la ubicación.'
+            );
+            return;
+        }
+
+        const esOrigen = tipo === 'Origen';
+        const lista = esOrigen ? 'origenes' : 'destinos';
+        const campo = esOrigen
+            ? 'origenPresupuesto'
+            : 'destinoPresupuesto';
+        const clave = tipo + '_ID';
+
+        AltaRapidaUbicacion.abrir({
+            tipo: tipo,
+            clienteId: Number(clienteId),
+            clienteNombre: cliente.Razon_Social,
+            modalPadre: '#modalPresupuesto',
+            alCrear: registro => {
+                catalogos[lista] = catalogos[lista]
+                    .filter(item =>
+                        String(item[clave]) !== String(registro[clave])
+                    )
+                    .concat(registro);
+
+                if (el('clientePresupuesto').value !== clienteId) return;
+
+                actualizarRecorrido();
+                el(campo).value = String(registro[clave]);
+                el(campo).dispatchEvent(
+                    new Event('change', { bubbles: true })
+                );
+                validador.validar(campo);
+            }
+        });
     }
 
     function establecerDistancia(km, origenId, destinoId) {
@@ -1307,6 +1360,16 @@
                     );
                 }
             }
+        );
+
+        el('btnAltaOrigenPresupuesto').addEventListener(
+            'click',
+            () => abrirAltaUbicacion('Origen')
+        );
+
+        el('btnAltaDestinoPresupuesto').addEventListener(
+            'click',
+            () => abrirAltaUbicacion('Destino')
         );
 
         el('modalPresupuesto').addEventListener(
