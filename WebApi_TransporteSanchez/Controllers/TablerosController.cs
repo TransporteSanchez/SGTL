@@ -137,6 +137,7 @@ LEFT JOIN dbo.DESTINO d ON d.Destino_ID = v.DestinoID
 LEFT JOIN dbo.LOCALIDADES ld ON ld.Loc_ID = d.LocID
 LEFT JOIN dbo.PROVINCIAS pd ON pd.Prov_ID = d.ProvID
 WHERE v.Estado IN (N'Entregado', N'Listo_para_facturar', N'Facturado')
+  AND ISNULL(v.Falso_Flete, 0) = 0
   AND v.Fecha_Fin >= @desde AND v.Fecha_Fin < @hasta
 ORDER BY v.Fecha_Fin, v.Viaje_ID;";
         [HttpGet, Route("favoritos")]
