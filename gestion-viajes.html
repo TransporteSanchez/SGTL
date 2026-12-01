@@ -258,6 +258,84 @@
         </div>
     </div>
 
+    <div class="modal fade" id="ModalEstadoViaje" tabindex="-1" data-bs-backdrop="static"
+         aria-labelledby="ModalEstadoViajeLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+            <form id="formEstadoViaje" class="modal-content" autocomplete="off" novalidate>
+                <div class="modal-header">
+                    <h2 id="ModalEstadoViajeLabel" class="modal-title h5">Cambiar estado del viaje</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="alertaEstadoViaje" class="alert alert-danger d-none" role="alert"></div>
+                    <input type="hidden" id="estadoViajeId">
+                    <p id="estadoViajeResumen" class="mb-1"></p>
+                    <p class="mb-3">Estado actual: <span id="estadoViajeActual"></span></p>
+                    <div id="estadoViajeEntregaActual" class="d-none">
+                        <div class="form-label">Datos de la entrega</div>
+                        <div id="estadoViajeEntregaActualLugar" class="sgtl-opcion-estado-bloque mb-3"></div>
+                    </div>
+                    <div id="estadoViajePasaA" class="form-label">Pasa a <span id="estadoViajePasaAMarca" class="text-danger">*</span></div>
+                    <div id="estadoViajeOpciones" role="radiogroup" aria-labelledby="estadoViajePasaA"></div>
+                    <div id="estadoViajePasaAAyuda" class="form-text"></div>
+                    <div id="estadoViajeDeposito" class="d-none">
+                        <div id="estadoViajeEntrega" class="sgtl-opcion-estado-detalle">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label for="resultadoEntrega" class="form-label">Resultado de la entrega <span id="resultadoEntregaMarca" class="text-danger">*</span></label>
+                                    <select id="resultadoEntrega" class="form-select">
+                                        <option value="">Seleccioná un resultado</option>
+                                        <option value="Completa">Completa</option>
+                                        <option value="Parcial">Parcial</option>
+                                        <option value="Rechazo">Rechazo</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label for="fechaEntrega" class="form-label">Fecha de entrega <span id="fechaEntregaMarca" class="text-danger">*</span></label>
+                                    <input type="text" id="fechaEntrega" class="form-control" placeholder="DD/MM/AAAA">
+                                </div>
+                                <div class="col-12">
+                                    <label for="evidenciaArchivo" class="form-label">Evidencia de la entrega <span id="evidenciaMarca" class="text-danger">*</span></label>
+                                    <div id="evidenciaActual" class="mb-2">
+                                        <i class="bi bi-paperclip" aria-hidden="true"></i>
+                                        <a id="evidenciaVer" href="#" target="_blank" rel="noopener">Ver evidencia adjunta</a>
+                                        <button type="button" id="evidenciaQuitarBtn" class="btn btn-sm btn-link text-danger">Quitar</button>
+                                    </div>
+                                    <input type="file" id="evidenciaArchivo" class="form-control" accept="image/jpeg,image/png,image/webp,application/pdf">
+                                    <div id="evidenciaAyuda" class="form-text"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="estadoViajeSinCarga" class="sgtl-opcion-estado-detalle">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label for="fechaSinCarga" class="form-label">Fecha <span class="text-danger">*</span></label>
+                                    <input type="text" id="fechaSinCarga" class="form-control" placeholder="DD/MM/AAAA">
+                                    <div class="form-text">El día que llegó al origen.</div>
+                                </div>
+                                <div class="col-12">
+                                    <label for="observacionSinCarga" class="form-label">Observación <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <textarea id="observacionSinCarga" class="form-control" rows="2" maxlength="300"></textarea>
+                                    <div class="form-text">Por ejemplo, que la planta no tenía la carga lista. Queda en el viaje y en Auditoría.</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="estadoViajeCancelar" class="sgtl-opcion-estado-detalle">
+                            <label for="motivoCancelado" class="form-label">Motivo <span class="text-danger">*</span></label>
+                            <textarea id="motivoCancelado" class="form-control" rows="2" maxlength="300"></textarea>
+                            <div class="form-text">Por ejemplo, que el cliente reprogramó la entrega. Queda en el viaje y en Auditoría.</div>
+                            <div id="cancelarQuePasa" class="alert alert-info py-2 mt-3 mb-0 d-none" role="status"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="guardarEstadoBtn" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="assets/extensions/perfect-scrollbar/perfect-scrollbar.min.js"></script>
     <script src="assets/compiled/js/app.js"></script>
     <script src="assets/static/js/components/sidebar.js"></script>

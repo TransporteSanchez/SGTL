@@ -160,7 +160,13 @@
         mostrarImporte();
     }
 
+    function alCambiarEstadoNuevo() {
+        SGTL.avisoFormulario('#alertaEstadoViaje', '');
+        if (corrigeEntrega(viajeEstado)) bloquearEntrega(antesDeLaEntrega(viajeEstado, SGTL.estadoElegido('#estadoViajeOpciones')));
+    }
+
     function iniciarVentana() {
+        var accionesDeFila = { editar: abrirModalEditarViaje, estado: abrirModalEstadoViaje };
         prepararFechas();
         SelectClientePredictivo.inicializar('clienteSelect', { placeholder: 'Seleccioná un cliente', idCampo: 'clienteBuscar' });
         SelectClientePredictivo.inicializar('choferSelect', { placeholder: 'Seleccioná un chofer', idCampo: 'choferBuscar', textoVacio: 'No hay choferes que coincidan.' });
@@ -168,8 +174,8 @@
         SGTLGoogleMaps.alFallarAutenticacion(function () { rutaViajeNoDisponible('Google Maps rechazó la clave para este sitio.'); });
         campoViaje('registrarViaje').addEventListener('click', abrirModalAltaViaje);
         campoViaje('filasViajes').addEventListener('click', function (evento) {
-            var boton = evento.target.closest('[data-accion="editar"]');
-            if (boton) abrirModalEditarViaje(boton.dataset.id);
+            var boton = evento.target.closest('[data-accion]');
+            if (boton && accionesDeFila[boton.dataset.accion]) accionesDeFila[boton.dataset.accion](boton.dataset.id);
         });
         campoViaje('ModalAltaViaje').addEventListener('shown.bs.modal', alAbrirMapaViaje);
         campoViaje('FormAltaViaje').addEventListener('submit', function (evento) {
@@ -199,9 +205,19 @@
         campoViaje('listaAdicionales').addEventListener('click', quitarAdicional);
     }
 
+    function iniciarVentanaEstado() {
+        var opciones = { dateFormat: 'Y-m-d', altInput: true, altFormat: 'd/m/Y', onDayCreate: diaEntrega };
+        window.fpEntrega = SGTL.selectorFecha('#fechaEntrega', opciones);
+        window.fpSinCarga = SGTL.selectorFecha('#fechaSinCarga', opciones);
+        campoViaje('formEstadoViaje').addEventListener('submit', confirmarEstadoViaje);
+        campoViaje('estadoViajeOpciones').addEventListener('change', alCambiarEstadoNuevo);
+        campoViaje('evidenciaQuitarBtn').addEventListener('click', quitarEvidenciaViaje);
+    }
+
     SGTLBusquedaViajes.iniciar({ columnas: 8, fila: fila, cargarJunto: SGTLCambiosTarifa.cargar });
 
     iniciarVentana();
+    iniciarVentanaEstado();
 
     window.loadHeader().catch(function (error) { console.warn('No se pudo cargar el encabezado.', error); });
     window.loadFooter();

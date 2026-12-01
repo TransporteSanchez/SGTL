@@ -74,7 +74,6 @@
     function textoCancelado(viaje) {
         var motivo = String(viaje.Cancelado_Motivo || '').trim();
         var segunda = motivo.charAt(1);
-        // Minúscula después de los dos puntos, salvo una sigla ("YPF suspendió…").
         if (segunda !== segunda.toUpperCase()) motivo = motivo.charAt(0).toLowerCase() + motivo.slice(1);
         if (motivo && !/[.!?]$/.test(motivo)) motivo += '.';
         var usuario = String(viaje.Cancelado_Usuario || '').trim();

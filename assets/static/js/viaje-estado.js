@@ -57,7 +57,7 @@ function abrirModalEstadoViaje(id) {
     $('#estadoViajeId').val(id);
     $('#ModalEstadoViajeLabel').text('Cambiar estado del viaje #' + v.Viaje_ID);
     $('#estadoViajeResumen').text((v.Cliente || '') + ' · ' + (v.Origen || '') + ' → ' + (v.Destino || '') +
-        (esDirecto(v) ? '' : ' · Transporte ' + textoRef(v.Num_Transporte)) + ' · Remito ' + textoRef(v.Num_Remito));
+        (esDirecto(v) ? '' : ' · Transporte ' + (limpio(v.Num_Transporte) || '—')) + ' · Remito ' + (limpio(v.Num_Remito) || '—'));
     $('#estadoViajeActual').html(SGTL.estadoViaje(v.Estado));
 
     $('#estadoViajeDeposito').append($('#estadoViajeEntrega')).append($('#estadoViajeSinCarga')).append($('#estadoViajeCancelar'));
@@ -156,8 +156,9 @@ function quitarEvidenciaViaje() {
             return SGTL.ajax({ url: SGTL.api + '/Viajes/' + id + '/Evidencia?usuario=' + encodeURIComponent(usuarioActual()), type: 'DELETE' },
                 'No se pudo quitar la evidencia. Probá de nuevo.')
                 .then(function () {
-                            $('#evidenciaActual').hide();
-                    if (viajeEstado) pedirEntrega(esDirecto(viajeEstado));
+                    $('#evidenciaActual').hide();
+                    viajeEstado.Tiene_Evidencia = false;
+                    pedirEntrega(esDirecto(viajeEstado));
                     document.dispatchEvent(new CustomEvent('sgtl:viaje-cambiado'));
                     SGTL.toastExito('Evidencia quitada.');
                 });

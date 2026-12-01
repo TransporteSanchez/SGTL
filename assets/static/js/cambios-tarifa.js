@@ -159,7 +159,6 @@
         opciones = opciones || {};
         filas = filas || [];
         contenedor.innerHTML = filas.map(function (fila) { return aviso(fila, opciones); }).join('');
-        // onclick y no addEventListener: al volver a dibujar reemplaza al anterior.
         contenedor.onclick = function (evento) {
             var elegido = evento.target.closest('[data-sgtl-precio]');
             var fila = elegido && filas.find(function (f) { return String(f.Revisar_ID) === elegido.getAttribute('data-revisar'); });
