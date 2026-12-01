@@ -308,20 +308,9 @@
             }
         };
     }    
-    function claveProvincia(nombre) {
-        return texto(nombre).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
-    }
     var geoProvincias = null;
     var mapaDestinos = null;
-    var tokenMapa = 0;
-    var ID_PROVINCIA = {
-        'buenos aires': 1, 'catamarca': 2, 'chaco': 3, 'chubut': 4, 'cordoba': 5,
-        'corrientes': 6, 'entre rios': 7, 'formosa': 8, 'jujuy': 9, 'la pampa': 10,
-        'la rioja': 11, 'mendoza': 12, 'misiones': 13, 'neuquen': 14, 'rio negro': 15,
-        'salta': 16, 'san juan': 17, 'san luis': 18, 'santa cruz': 19, 'santa fe': 20,
-        'santiago del estero': 21, 'tierra del fuego antartida e islas del atlantico sur': 22,
-        'tucuman': 23, 'ciudad autonoma de buenos aires': 24
-    };
+    var tokenMapa = 0;    
     var granoMapa = 'provincia';
     var viajesDestino = [];
     var provinciaElegida = 0;
@@ -355,8 +344,7 @@
         var sinUbicacion = 0;
         Object.keys(cuenta).forEach(function (clave) {
             var id = +clave;
-            var entra = granoMapa === 'localidad' ? coordLocalidades[id] : ID_PROVINCIA[Object.keys(ID_PROVINCIA).filter(function (nombre) { return ID_PROVINCIA[nombre] === id; })[0]];
-            if (granoMapa === 'provincia' && !Object.keys(ID_PROVINCIA).some(function (nombre) { return ID_PROVINCIA[nombre] === id; })) return;
+            if (granoMapa === 'provincia' && !(id > 0)) return;
             if (granoMapa === 'localidad' && !coordLocalidades[id]) { sinUbicacion += cuenta[id].n; return; }
             if (cuenta[id].n > maximo) maximo = cuenta[id].n;
         });
@@ -364,7 +352,7 @@
         if (granoMapa === 'provincia') {
             Object.keys(cuenta).forEach(function (clave) {
                 var id = +clave;
-                if (Object.keys(ID_PROVINCIA).some(function (nombre) { return ID_PROVINCIA[nombre] === id; })) return;
+                if (id > 0) return;
                 notas.push(cuenta[clave].nombre + ': ' + cantidadViajes(cuenta[clave].n));
             });
         }
@@ -426,7 +414,7 @@
             return;
         }
         var este = ++tokenMapa;
-        var pedidoFormas = geoProvincias ? Promise.resolve(geoProvincias) : fetch('assets/static/mapas/provincias.geojson').then(function (respuesta) {
+        var pedidoFormas = geoProvincias ? Promise.resolve(geoProvincias) : fetch('assets/static/mapas/provincias.json').then(function (respuesta) {
             if (!respuesta.ok) throw new Error('No se pudo cargar el mapa.');
             return respuesta.json();
         }).then(function (datos) { geoProvincias = datos; return datos; });
@@ -439,13 +427,13 @@
             mapaDestinos.setView([-38.4, -63.6], 4);
             var provincias = L.geoJSON(geo, {
                 style: function (feature) {
-                    var id = ID_PROVINCIA[claveProvincia(feature.properties.nombre)] || 0;
+                    var id = feature.properties.prov_id;
                     var n = granoMapa === 'provincia' && cuenta[id] ? cuenta[id].n : 0;
                     return { className: claseValor(n, maximo, n > 0, false) + (granoMapa === 'provincia' && n ? ' dash-mapa-activa' : '') };
                 },
                 onEachFeature: function (feature, capa) {
                     if (granoMapa !== 'provincia') return;
-                    var id = ID_PROVINCIA[claveProvincia(feature.properties.nombre)] || 0;
+                    var id = feature.properties.prov_id;
                     var n = cuenta[id] ? cuenta[id].n : 0;
                     capa.bindTooltip(feature.properties.nombre + ': ' + (n ? cantidadViajes(n) : 'sin viajes'));
                     if (!n) return;
