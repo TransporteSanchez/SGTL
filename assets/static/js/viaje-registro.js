@@ -177,7 +177,7 @@ function tarifarioVigente(fecha) {
 function actualizarAyudaAdicionales() {
     tarifarioVigente(fechaInicioViaje()).then(function (t) {
         $('#estadiaAyuda').text(t ? 'Módulo de ' + t.Estadia_Horas_Modulo + ' hs: ' + SGTL.monto(t.Estadia_Modulo) + '. La espera corre después de '
-            + t.Estadia_Desde_Horas + ' hs de iniciado el servicio (' + t.Estadia_Desde_Horas_Larga + ' hs si son más de ' + t.Km_Banda3
+            + t.Estadia_Desde_Horas + ' hs desde la citación (' + t.Estadia_Desde_Horas_Larga + ' hs si son más de ' + t.Km_Banda3
             + ' km). La vuelta vacía es un porcentaje del flete.' : 'La vuelta vacía es un porcentaje del flete.');
     });
 }

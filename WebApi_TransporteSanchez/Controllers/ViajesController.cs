@@ -554,7 +554,7 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             var errores = new List<object>();
             if (v.ChoferID <= 0 && !EsConPlataforma(TipoCliente(db, v.ClienteID)))
-                errores.Add(new { PropertyName = "ChoferID", ErrorMessage = "Debe seleccionar un chofer para los viajes de clientes directos." });
+                errores.Add(new { PropertyName = "ChoferID", ErrorMessage = "Seleccioná un chofer: es obligatorio en los viajes de clientes directos." });
             return errores;
         }
 
@@ -1501,13 +1501,13 @@ SELECT CAST(CASE WHEN EXISTS (
             var errores = new List<object>();
 
             if (v.ClienteID <= 0)
-                errores.Add(new { PropertyName = "ClienteID", ErrorMessage = "Debe seleccionar un cliente." });
+                errores.Add(new { PropertyName = "ClienteID", ErrorMessage = "Seleccioná un cliente." });
 
             if (v.OrigenID <= 0)
-                errores.Add(new { PropertyName = "OrigenID", ErrorMessage = "Debe seleccionar un origen." });
+                errores.Add(new { PropertyName = "OrigenID", ErrorMessage = "Seleccioná un origen." });
 
             if (v.DestinoID <= 0)
-                errores.Add(new { PropertyName = "DestinoID", ErrorMessage = "Debe seleccionar un destino." });
+                errores.Add(new { PropertyName = "DestinoID", ErrorMessage = "Seleccioná un destino." });
 
             if (v.Fecha_Fin < v.Fecha_Inicio)
                 errores.Add(new { PropertyName = "Fecha_Fin", ErrorMessage = "La fecha de fin no puede ser anterior a la fecha de inicio." });

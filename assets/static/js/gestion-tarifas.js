@@ -140,7 +140,7 @@
             if (!partes) return;
             $(this).attr('aria-label', TIPOS_VEHICULO[Number(partes[2])] + ', ' + (partes[1] === '1' ? nuevo : anterior) + ', ' + campos[partes[3]]);
         });
-        $('#trEstadiaDesdeAyuda').text('De iniciado el servicio, hasta ' + km(b3));
+        $('#trEstadiaDesdeAyuda').text('Desde la citación, hasta ' + km(b3));
     }
 
     function estadoTarifario(t) {

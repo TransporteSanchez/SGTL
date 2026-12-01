@@ -447,8 +447,6 @@
     <Compile Include="Tarifas\TarifarioRevisar.cs" />
     <Compile Include="Tarifas\OrdenDelDia.cs" />
     <Compile Include="Proformas\ConsultaProformas.cs" />
-    <Compile Include="Controllers\TarifasFijasController.cs" />
-    <Compile Include="Controllers\TarifasKmController.cs" />
     <Compile Include="Controllers\RecuperoContrasenaController.cs" />
     <Compile Include="DESTINO.cs">
       <DependentUpon>SGTL.tt</DependentUpon>
