@@ -364,8 +364,14 @@
             var fa = leerFechaApi(a.Fecha_Fin), fb = leerFechaApi(b.Fecha_Fin);
             return (fb - fa) || (b.Viaje_ID - a.Viaje_ID);
         });
-        var escala = '<span class="dash-escala-paso ' + CLASE_VACIO + '"></span><span>Sin viajes</span><span class="ms-2">Menos</span>';
-        for (var paso = 1; paso <= 8; paso++) escala += '<span class="dash-escala-paso dash-calor-' + paso + '"></span>';
+        var escala;
+        if (granoMapa === 'localidad') {
+            escala = '<p class="small text-muted mb-0 mt-2">El tamaño del círculo indica la cantidad de viajes (hasta ' + SGTL.escapar(formatoEntero.format(maximo)) + ').</p>';
+        } else {
+            escala = '<div class="d-flex flex-wrap align-items-center gap-1 small text-muted mt-2" aria-hidden="true"><span class="dash-escala-paso ' + CLASE_VACIO + '"></span><span>Sin viajes</span><span class="ms-2">Menos</span>';
+            for (var paso = 1; paso <= 8; paso++) escala += '<span class="dash-escala-paso dash-calor-' + paso + '"></span>';
+            escala += '<span>Más (hasta ' + SGTL.escapar(cantidadViajes(maximo)) + ')</span></div>';
+        }
         if (mapaDestinos) {
             var mapa = mapaDestinos;
             mapaDestinos = null;
@@ -377,8 +383,7 @@
             '<input type="radio" class="btn-check" name="granoMapa" id="granoLocalidad" value="localidad"' + (granoMapa === 'localidad' ? ' checked' : '') + '>' +
             '<label class="btn btn-outline-primary" for="granoLocalidad">Localidad</label></div>' +
             '<div id="destinos-mapa" class="dash-mapa" role="img" aria-label="Viajes por destino"></div>' +
-            '<div class="d-flex flex-wrap align-items-center gap-1 small text-muted mt-2" aria-hidden="true">' + escala +
-            '<span>Más (hasta ' + SGTL.escapar(cantidadViajes(maximo)) + ')</span></div>' +
+            escala +
             (notas.length ? '<p class="small text-muted mb-0 mt-2">' + SGTL.escapar(notas.join(' · ')) + '</p>' : '') +
             '<p class="small text-muted mb-0 mt-2">Límites del Instituto Geográfico Nacional. Coordenadas de Georef.</p>' +
             '<p class="small mb-2 mt-3" id="destinos-total"></p>' +
@@ -469,7 +474,7 @@
                         puntos.push(lugar);
                         L.circleMarker(lugar, {
                             radius: 6 + 10 * n / maximo,
-                            className: claseValor(n, maximo, true, false) + ' dash-mapa-activa'
+                            className: 'dash-calor-6 dash-mapa-activa'
                         }).bindTooltip(cuenta[id].nombre + ': ' + cantidadViajes(n)).on('click', function () {
                             provinciaElegida = provinciaElegida === id ? 0 : id;
                             paginaDestinos = 1;
