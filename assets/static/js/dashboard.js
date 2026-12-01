@@ -325,15 +325,24 @@
     var granoMapa = 'provincia';
     var viajesDestino = [];
     var provinciaElegida = 0;
-    var COORD_LOCALIDAD = {
-        41: [-31.415, -64.1791], 42: [-32.4135, -63.2483], 43: [-33.1238, -64.349],
-        48: [-31.4179, -64.494], 192: [-32.9472, -60.6332], 293: [-34.7447, -58.3929],
-        917: [-34.7726, -58.3896]
-    };
+    var coordLocalidades = null;
+    function pedirLocalidades() {
+        if (coordLocalidades) return Promise.resolve(coordLocalidades);
+        return fetch('assets/static/mapas/localidades.json').then(function (respuesta) {
+            if (!respuesta.ok) throw new Error('No se pudo cargar el mapa.');
+            return respuesta.json();
+        }).then(function (datos) { coordLocalidades = datos; return datos; });
+    }
     function calorProvincias(viajes) {
         if (!visible('calor-provincias')) return;
         if (!viajes.length) { aviso('calor-provincias', 'No hubo viajes finalizados en el período.'); return; }
         viajesDestino = viajes;
+        if (granoMapa === 'localidad' && !coordLocalidades) {
+            pedirLocalidades().then(function () { calorProvincias(viajes); }).catch(function () {
+                aviso('calor-provincias', 'No se pudo cargar el mapa.');
+            });
+            return;
+        }
         function idDe(viaje) { return (granoMapa === 'localidad' ? viaje.LocID : viaje.ProvID) || 0; }
         var cuenta = {};
         viajes.forEach(function (viaje) {
@@ -346,9 +355,9 @@
         var sinUbicacion = 0;
         Object.keys(cuenta).forEach(function (clave) {
             var id = +clave;
-            var entra = granoMapa === 'localidad' ? COORD_LOCALIDAD[id] : ID_PROVINCIA[Object.keys(ID_PROVINCIA).filter(function (nombre) { return ID_PROVINCIA[nombre] === id; })[0]];
+            var entra = granoMapa === 'localidad' ? coordLocalidades[id] : ID_PROVINCIA[Object.keys(ID_PROVINCIA).filter(function (nombre) { return ID_PROVINCIA[nombre] === id; })[0]];
             if (granoMapa === 'provincia' && !Object.keys(ID_PROVINCIA).some(function (nombre) { return ID_PROVINCIA[nombre] === id; })) return;
-            if (granoMapa === 'localidad' && !COORD_LOCALIDAD[id]) { sinUbicacion += cuenta[id].n; return; }
+            if (granoMapa === 'localidad' && !coordLocalidades[id]) { sinUbicacion += cuenta[id].n; return; }
             if (cuenta[id].n > maximo) maximo = cuenta[id].n;
         });
         var notas = [];
@@ -449,11 +458,11 @@
             var puntos = [];
             if (granoMapa === 'localidad') {
                 Object.keys(cuenta).map(function (clave) { return +clave; })
-                    .filter(function (id) { return COORD_LOCALIDAD[id]; })
+                    .filter(function (id) { return coordLocalidades[id]; })
                     .sort(function (a, b) { return cuenta[b].n - cuenta[a].n; })
                     .forEach(function (id) {
                         var n = cuenta[id].n;
-                        var lugar = L.latLng(COORD_LOCALIDAD[id][0], COORD_LOCALIDAD[id][1]);
+                        var lugar = L.latLng(coordLocalidades[id][0], coordLocalidades[id][1]);
                         puntos.push(lugar);
                         L.circleMarker(lugar, {
                             radius: 6 + n,
