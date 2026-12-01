@@ -2,7 +2,6 @@
     'use strict';
 
     let carga;
-    let intento = 0;
     let ClaseMapa;
     let mapa;
     let lineas = [];
@@ -28,68 +27,9 @@
             .finally(() => clearTimeout(temporizador));
     }
 
-    function cargarGoogle() {
-        if (window.google &&
-            window.google.maps &&
-            window.google.maps.importLibrary) {
-            return Promise.resolve(window.google.maps);
-        }
-
-        const configuracion = document.querySelector(
-            'meta[name="sgtl-maps-key"]'
-        );
-
-        const clave = configuracion &&
-            configuracion.content.trim();
-
-        if (!clave) {
-            return Promise.reject(errorMapa(
-                'El mapa no está disponible. Revisá su configuración.'
-            ));
-        }
-
-        return conPlazo(new Promise((resolver, rechazar) => {
-            const callback =
-                '__presupuestosGoogleListo' + (++intento);
-
-            const script = document.createElement('script');
-            const url = new URL(
-                'https://maps.googleapis.com/maps/api/js'
-            );
-
-            url.search = new URLSearchParams({
-                key: clave,
-                callback: callback,
-                loading: 'async',
-                v: 'weekly',
-                language: 'es',
-                region: 'AR'
-            }).toString();
-
-            window[callback] = () => {
-                delete window[callback];
-                resolver(window.google.maps);
-            };
-
-            script.async = true;
-            script.src = url.toString();
-
-            script.onerror = () => {
-                delete window[callback];
-                script.remove();
-
-                rechazar(errorMapa(
-                    'No se pudo cargar el mapa. Probá de nuevo.'
-                ));
-            };
-
-            document.body.appendChild(script);
-        }));
-    }
-
     function cargar() {
         if (!carga) {
-            carga = cargarGoogle()
+            carga = conPlazo(SGTLGoogleMaps.cargar())
                 .then(api => Promise.all([
                     api.importLibrary('maps'),
                     api.importLibrary('routes')
