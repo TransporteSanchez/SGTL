@@ -453,7 +453,7 @@
                         var lugar = L.latLng(coordLocalidades[id][0], coordLocalidades[id][1]);
                         puntos.push(lugar);
                         L.circleMarker(lugar, {
-                            radius: 6 + n,
+                            radius: 6 + 10 * n / maximo,
                             className: claseValor(n, maximo, true, false) + ' dash-mapa-activa'
                         }).bindTooltip(cuenta[id].nombre + ': ' + cantidadViajes(n)).on('click', function () {
                             provinciaElegida = provinciaElegida === id ? 0 : id;
