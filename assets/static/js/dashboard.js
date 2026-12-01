@@ -464,15 +464,9 @@
             var limites = puntos.length ? L.latLngBounds(puntos) : null;
             if (limites && limites.isValid()) mapaDestinos.fitBounds(limites, { padding: [30, 30] });
             else mapaDestinos.fitBounds([[-55.2, -73.6], [-21.7, -53.5]]);
-        }).catch(function (error) {
-            if (este !== tokenMapa || !nodo('calor-provincias')) return;
-            var texto = error && error.message ? error.message : 'No se pudo cargar el mapa.';
-            var avisoError = nodo('destinos-error');
-            if (!avisoError) {
-                nodo('calor-provincias').insertAdjacentHTML('beforeend', '<p id="destinos-error" class="small text-danger mb-0"></p>');
-                avisoError = nodo('destinos-error');
-            }
-            if (avisoError) avisoError.textContent = texto;
+        }).catch(function () {
+            if (este !== tokenMapa || !nodo('destinos-mapa')) return;
+            nodo('destinos-mapa').innerHTML = '<p class="text-muted text-center py-4 mb-0">No se pudo cargar el mapa.</p>';
         });
     }
     function mapasDeViajes(viajes, columnas) {
