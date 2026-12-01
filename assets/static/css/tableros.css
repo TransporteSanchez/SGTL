@@ -170,6 +170,7 @@
     max-width: 28rem;
     height: 32rem;
     background: transparent;
+    isolation: isolate;
 }
 
 .dash-mapa path {
