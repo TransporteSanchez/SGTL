@@ -46,6 +46,9 @@
     let ordenListado;
     let presupuestoCambioEstado = null;
     let guardandoCambioEstado = false;
+    let presupuestoParaViaje = null;
+    let generandoViajePresupuesto = false;
+    let validadorGenerarViaje;
 
     const el = id => document.getElementById(id);
 
@@ -1171,18 +1174,237 @@
         }
     }
 
-    function abrirViaje(p) {
-        SGTL.reiniciarFormulario('#formGenerarViaje', '#avisoGenerarViaje');
+    async function abrirViaje(p, boton) {
+        if (abriendoDetalle ||
+            abriendoEdicion ||
+            guardandoPresupuesto ||
+            guardandoCambioEstado ||
+            generandoViajePresupuesto ||
+            document.querySelector('.modal.show')) return;
 
-        el('resumenGenerarViaje').textContent = resumen(p);
-        el('choferGenerarViaje').value = p.choferId ? String(p.choferId) : '';
+        abriendoDetalle = true;
+        presupuestoParaViaje = null;
+        el('btnGenerarViaje').disabled = true;
 
-        SGTL.avisoFormulario(
-            '#avisoGenerarViaje',
-            'La generación del viaje todavía no está disponible.'
-        );
+        const listo = SGTL.procesando(boton);
 
-        SGTL.modal('#modalGenerarViaje', 'show');
+        try {
+            const [detalle, datosCatalogos] = await Promise.all([
+                SGTL.ajax({
+                    url: SGTL.api + '/Presupuestos/' +
+                        encodeURIComponent(p.id),
+                    type: 'GET',
+                    cache: false
+                }, 'No se pudo abrir el presupuesto para generar el viaje. Probá de nuevo.'),
+
+                SGTL.ajax({
+                    url: SGTL.api + '/Presupuestos/Catalogos',
+                    type: 'GET',
+                    cache: false
+                }, 'No se pudieron cargar los choferes. Probá de nuevo.')
+            ]);
+
+            if (document.querySelector('.modal.show')) return;
+
+            const actual = detalle && detalle.Presupuesto;
+
+            if (!actual ||
+                String(actual.id) !== String(p.id) ||
+                typeof detalle.Version !== 'string' ||
+                !detalle.Version.trim() ||
+                !datosCatalogos ||
+                !Array.isArray(datosCatalogos.choferes)) {
+
+                throw new Error('Respuesta de generación incompleta.');
+            }
+
+            if (actual.estado !== 'Aceptado') {
+                SGTL.toastError(
+                    'El presupuesto debe estar aceptado para generar un viaje.'
+                );
+
+                await cargarListado();
+                return;
+            }
+
+            if (actual.viajeId &&
+                actual.viajeEstado !== 'Cancelado') {
+
+                SGTL.toastError(
+                    'El presupuesto ya tiene un viaje vigente.'
+                );
+
+                await cargarListado();
+                return;
+            }
+
+            SGTL.reiniciarFormulario(
+                '#formGenerarViaje',
+                '#avisoGenerarViaje'
+            );
+
+            validadorGenerarViaje.reiniciar();
+
+            el('resumenGenerarViaje').textContent = resumen(actual);
+
+            const choferes = datosCatalogos.choferes.filter(
+                chofer => chofer.EstadoChofer === 'Activo'
+            );
+
+            completarSelect(
+                'choferGenerarViaje',
+                choferes,
+                'Chofer_ID',
+                chofer => chofer.Apellido + ', ' + chofer.Nombre,
+                'Seleccioná un chofer'
+            );
+
+            el('choferGenerarViaje').value = actual.choferId
+                ? String(actual.choferId)
+                : '';
+
+            presupuestoParaViaje = {
+                id: actual.id,
+                version: detalle.Version,
+                viajeActualId: actual.viajeId || null
+            };
+
+            el('btnGenerarViaje').disabled = !choferes.length;
+
+            if (!choferes.length) {
+                SGTL.avisoFormulario(
+                    '#avisoGenerarViaje',
+                    'No hay choferes activos para generar el viaje.'
+                );
+            }
+
+            SGTL.modal('#modalGenerarViaje', 'show');
+        } catch (error) {
+            SGTL.toastError(
+                error.mensajeUsuario ||
+                'No se pudo preparar la generación del viaje. Probá de nuevo.'
+            );
+        } finally {
+            listo();
+            abriendoDetalle = false;
+        }
+    }
+
+    async function generarViajePresupuesto(evento) {
+        evento.preventDefault();
+
+        if (generandoViajePresupuesto) return;
+
+        if (!presupuestoParaViaje) {
+            SGTL.avisoFormulario(
+                '#avisoGenerarViaje',
+                'Cerrá esta ventana y volvé a abrir Generar viaje.'
+            );
+            return;
+        }
+
+        const campoChofer = el('choferGenerarViaje');
+
+        if (campoChofer.disabled) {
+            SGTL.avisoFormulario(
+                '#avisoGenerarViaje',
+                'No hay choferes activos disponibles.'
+            );
+            return;
+        }
+
+        validadorGenerarViaje.validarTodo();
+
+        if (!SGTL.revisarFormulario(
+            '#formGenerarViaje',
+            '#avisoGenerarViaje'
+        )) return;
+
+        const presupuesto = presupuestoParaViaje;
+        const choferId = Number(campoChofer.value);
+        const estabaDeshabilitado = campoChofer.disabled;
+
+        generandoViajePresupuesto = true;
+
+        const listo = SGTL.procesando('#btnGenerarViaje');
+
+        campoChofer.disabled = true;
+
+        SGTL.avisoFormulario('#avisoGenerarViaje', '');
+
+        let respuesta;
+        let generado = false;
+        let recargarListado = false;
+
+        try {
+            respuesta = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' +
+                    encodeURIComponent(presupuesto.id) +
+                    '/Viaje',
+                type: 'POST',
+                contentType: 'application/json; charset=utf-8',
+                processData: false,
+                data: JSON.stringify({
+                    ChoferId: choferId,
+                    Version: presupuesto.version,
+                    ViajeActualId: presupuesto.viajeActualId
+                })
+            }, 'No se pudo generar el viaje. Revisá los datos y probá de nuevo.');
+
+            generado = true;
+            recargarListado = true;
+        } catch (error) {
+            const estadoHttp = error.xhr && error.xhr.status;
+
+            const requiereReabrir =
+                estadoHttp === 404 || estadoHttp === 409;
+
+            if (requiereReabrir) {
+                presupuestoParaViaje = null;
+                recargarListado = true;
+            }
+
+            const mensaje = estadoHttp === 404
+                ? 'El presupuesto ya no está disponible.'
+                : error.mensajeUsuario ||
+                'No se pudo generar el viaje. Probá de nuevo.';
+
+            SGTL.avisoFormulario(
+                '#avisoGenerarViaje',
+                mensaje + (requiereReabrir
+                    ? ' Cerrá esta ventana y volvé a abrir Generar viaje cuando hayas revisado el presupuesto.'
+                    : '')
+            );
+        } finally {
+            listo();
+            generandoViajePresupuesto = false;
+            campoChofer.disabled = estabaDeshabilitado;
+
+            el('btnGenerarViaje').disabled =
+                !presupuestoParaViaje || campoChofer.disabled;
+        }
+
+        if (generado) {
+            SGTL.modal('#modalGenerarViaje', 'hide');
+
+            SGTL.toastExito(
+                respuesta && respuesta.Message ||
+                'Viaje generado.'
+            );
+
+            if (respuesta &&
+                respuesta.WhatsApp &&
+                respuesta.WhatsApp.Sent === false) {
+
+                SGTL.toastError(
+                    'El viaje se generó, pero no se pudo enviar el WhatsApp al chofer. Revisalo en Gestionar viajes.'
+                );
+            }
+        }
+
+        if (recargarListado) {
+            await cargarListado();
+        }
     }
 
     function abrirEnvio(p) {
@@ -1613,12 +1835,36 @@
             }
         );
 
+        validadorGenerarViaje = SGTL.validador([
+            {
+                id: 'choferGenerarViaje',
+                requerido: 'Seleccioná un chofer.',
+                validar: valor => {
+                    const id = Number(valor);
+
+                    return Number.isInteger(id) && id > 0
+                        ? ''
+                        : 'Seleccioná un chofer válido.';
+                }
+            }
+        ]);
+
+        el('formGenerarViaje').addEventListener(
+            'submit',
+            generarViajePresupuesto
+        );
+
+        el('modalGenerarViaje').addEventListener(
+            'hidden.bs.modal',
+            evento => {
+                if (evento.target !== el('modalGenerarViaje')) return;
+
+                presupuestoParaViaje = null;
+                el('btnGenerarViaje').disabled = true;
+            }
+        );
+
         const pendientes = [
-            [
-                'formGenerarViaje',
-                'avisoGenerarViaje',
-                'La generación del viaje todavía no está disponible.'
-            ],
             [
                 'formEnviarPresupuesto',
                 'avisoEnviarPresupuesto',
@@ -1670,7 +1916,7 @@
             } else if (boton.dataset.accion === 'siguiente' &&
                 p.estado === 'Aceptado' &&
                 (!p.viajeId || p.viajeEstado === 'Cancelado')) {
-                abrirViaje(p);
+                abrirViaje(p, boton);
             } else if (boton.dataset.accion === 'enviar') {
                 abrirEnvio(p);
             }

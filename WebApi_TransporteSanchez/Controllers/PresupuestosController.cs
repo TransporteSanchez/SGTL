@@ -16,6 +16,7 @@ using System.Security.Cryptography;
 using System.Text;
 using WebApi_TransporteSanchez.Tarifas;
 using WebApi_TransporteSanchez.Viajes;
+using WebApi_TransporteSanchez.Services.WhatsApp;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
@@ -764,6 +765,447 @@ namespace WebApi_TransporteSanchez.Controllers
             };
 
             return null;
+        }
+
+        public sealed class GenerarViajeEntrada
+        {
+            public int ChoferId { get; set; }
+            public string Version { get; set; }
+            public int? ViajeActualId { get; set; }
+        }
+
+        [HttpPost, Route("{id:int}/Viaje")]
+        public IHttpActionResult GenerarViaje(
+            int id,
+            [FromBody] GenerarViajeEntrada entrada)
+        {
+            return Ejecutar(db =>
+            {
+                if (id <= 0)
+                {
+                    return BadRequest("Indicá un presupuesto válido.");
+                }
+
+                if (entrada == null || entrada.ChoferId <= 0)
+                {
+                    return BadRequest(
+                        "Seleccioná un chofer para generar el viaje."
+                    );
+                }
+
+                if (string.IsNullOrWhiteSpace(entrada.Version)
+                    || (entrada.ViajeActualId.HasValue
+                        && entrada.ViajeActualId.Value <= 0))
+                {
+                    return BadRequest(
+                        "Volvé a abrir el presupuesto antes de generar el viaje."
+                    );
+                }
+
+                VIAJES viaje;
+                object orden;
+                string mensajeOrden;
+
+                using (var tx = db.Database.BeginTransaction(
+                    IsolationLevel.Serializable))
+                {
+                    var fila = db.Database.SqlQuery<FilaDetalle>(
+                        @"SELECT
+                p.Presupuesto_ID AS Id,
+                p.Datos,
+                p.Estado,
+                p.ViajeID,
+                v.Estado AS ViajeEstado,
+                p.FechaAlta,
+                p.FechaModificacion
+                FROM dbo.PRESUPUESTOS p WITH (UPDLOCK, HOLDLOCK)
+                LEFT JOIN dbo.VIAJES v WITH (UPDLOCK, HOLDLOCK)
+                    ON v.Viaje_ID = p.ViajeID
+                WHERE p.Presupuesto_ID = @id",
+                        new SqlParameter("@id", id)
+                    ).SingleOrDefault();
+
+                    if (fila == null)
+                    {
+                        return NotFound();
+                    }
+
+                    if (fila.Estado != "Aceptado")
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El presupuesto debe estar aceptado para generar un viaje."
+                        });
+                    }
+
+                    if (fila.ViajeID.HasValue
+                        && fila.ViajeEstado != "Cancelado")
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "Este presupuesto ya tiene un viaje vigente."
+                        });
+                    }
+
+                    if (fila.ViajeID != entrada.ViajeActualId
+                        || !string.Equals(
+                            entrada.Version,
+                            VersionDatos(fila.Datos),
+                            StringComparison.Ordinal))
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El presupuesto cambió. Actualizá el listado y volvé a abrir Generar viaje."
+                        });
+                    }
+
+                    bool precioParaRevisar = db.Database.SqlQuery<int>(
+                        @"SELECT COUNT(*)
+                FROM dbo.TARIFARIO_REVISAR r
+                INNER JOIN dbo.TARIFARIO_CAMBIOS c
+                    ON c.Cambio_ID = r.Cambio_ID
+                WHERE c.Tipo = N'Orden del día'
+                  AND r.Tipo = N'Presupuesto'
+                  AND r.Presupuesto_ID = @id
+                  AND r.Resuelto_Fecha IS NULL
+                  AND r.Vuelta_Nueva IS NOT NULL",
+                        new SqlParameter("@id", id)
+                    ).Single() > 0;
+
+                    if (precioParaRevisar)
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El precio del presupuesto está para revisar. Volvé a pendiente y revisalo antes de generar el viaje."
+                        });
+                    }
+
+                    JObject datos;
+                    PresupuestoEntrada pedido;
+
+                    try
+                    {
+                        datos = JObject.Parse(fila.Datos);
+                        pedido = datos.ToObject<PresupuestoEntrada>();
+                    }
+                    catch (JsonException)
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "Volvé a pendiente y revisá los datos del presupuesto antes de generar el viaje."
+                        });
+                    }
+
+                    if (pedido == null)
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El presupuesto no tiene los datos necesarios para generar el viaje."
+                        });
+                    }
+
+                    pedido.ChoferId = entrada.ChoferId;
+
+                    var errores = new List<ValidationResult>();
+
+                    if (!Validator.TryValidateObject(
+                            pedido,
+                            new ValidationContext(pedido),
+                            errores,
+                            true)
+                        || pedido.FechaInicio.Value.Year < 1753
+                        || pedido.FechaFin.Value.Year < 1753)
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "Volvé a pendiente y completá los datos del presupuesto antes de generar el viaje."
+                        });
+                    }
+
+                    decimal importe;
+                    int tarifarioId;
+
+                    if (!decimal.TryParse(
+                            (string)datos["importe"],
+                            NumberStyles.Number,
+                            CultureInfo.InvariantCulture,
+                            out importe)
+                        || importe < 0
+                        || !int.TryParse(
+                            (string)datos["tarifarioId"],
+                            out tarifarioId)
+                        || tarifarioId <= 0
+                        || string.IsNullOrWhiteSpace(
+                            (string)datos["tarifaDetalle"]))
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "Revisá la tarifa del presupuesto antes de generar el viaje."
+                        });
+                    }
+
+                    int? vuelta = null;
+                    string textoVuelta = (string)datos["vuelta"];
+
+                    if (!string.IsNullOrWhiteSpace(textoVuelta))
+                    {
+                        int numeroVuelta;
+
+                        if (!int.TryParse(textoVuelta, out numeroVuelta)
+                            || (numeroVuelta != 1 && numeroVuelta != 2)
+                            || pedido.TipoTarifa != "fija")
+                        {
+                            return Content(HttpStatusCode.Conflict, new
+                            {
+                                Message = "Revisá la vuelta y la tarifa del presupuesto antes de generar el viaje."
+                            });
+                        }
+
+                        vuelta = numeroVuelta;
+                    }
+
+                    bool existeTarifario = db.Database.SqlQuery<int>(
+                        @"SELECT COUNT(*)
+                FROM dbo.TARIFARIOS
+                WHERE Tarifario_ID = @id",
+                        new SqlParameter("@id", tarifarioId)
+                    ).Single() > 0;
+
+                    if (!existeTarifario)
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "La tarifa del presupuesto ya no está disponible. Volvé a pendiente y revisala."
+                        });
+                    }
+
+                    JObject comprobacion;
+
+                    string error = PrepararDatos(
+                        db,
+                        pedido,
+                        out comprobacion
+                    );
+
+                    if (error != null)
+                    {
+                        return BadRequest(error);
+                    }
+
+                    var ocupados = Ocupacion.Errores(
+                        db,
+                        pedido.CamionId,
+                        entrada.ChoferId,
+                        pedido.FechaInicio.Value,
+                        pedido.FechaFin.Value,
+                        0,
+                        id
+                    );
+
+                    if (ocupados.Any())
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "No se puede generar el viaje. "
+                                + string.Join(
+                                    " ",
+                                    ocupados.Select(e => e.ErrorMessage)
+                                )
+                        });
+                    }
+
+                    var antes = OrdenDelDia.SujetoDePresupuesto(db, id);
+
+                    var ahora = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(
+                        DateTime.UtcNow,
+                        "Argentina Standard Time"
+                    );
+
+                    viaje = new VIAJES
+                    {
+                        ClienteID = pedido.ClienteId,
+                        OrigenID = pedido.OrigenId,
+                        DestinoID = pedido.DestinoId,
+                        CamionID = pedido.CamionId,
+                        ChoferID = entrada.ChoferId,
+                        Fecha_Inicio = pedido.FechaInicio.Value,
+                        Fecha_Fin = pedido.FechaFin.Value,
+                        Distancia_KM = pedido.Distancia.Value.ToString(
+                            CultureInfo.InvariantCulture
+                        ),
+                        Num_Remito = "",
+                        Num_de_Carga = "",
+                        Fecha_Alta = ahora,
+                        Fecha_Modi = ahora,
+                        Usu_Alta = db.UsuarioAuditoria,
+                        Usu_Modi = db.UsuarioAuditoria
+                    };
+
+                    db.Set<VIAJES>().Add(viaje);
+                    db.SaveChanges();
+
+                    db.Database.ExecuteSqlCommand(
+                        @"UPDATE dbo.VIAJES
+                SET Estado = 'Registrado',
+                    TarifarioID = @tarifario,
+                    Tarifa_Modo = @modo,
+                    Vuelta = @vuelta,
+                    Estadia_Modulos = 0,
+                    Falso_Flete = 0,
+                    Adicionales = NULL,
+                    Vuelta_Vacia_Porcentaje = NULL,
+                    Importe_Base = @importe,
+                    Importe = @importe,
+                    Tarifa_Detalle = @detalle,
+                    Importe_Detalle = @detalleImporte
+                WHERE Viaje_ID = @id",
+                        new SqlParameter("@tarifario", tarifarioId),
+                        new SqlParameter(
+                            "@modo",
+                            pedido.TipoTarifa == "km" ? "Km" : "Fija"
+                        ),
+                        new SqlParameter("@vuelta", SqlDbType.Int)
+                        {
+                            Value = (object)vuelta ?? DBNull.Value
+                        },
+                        new SqlParameter("@importe", importe),
+                        new SqlParameter("@detalle", "Presupuesto #" + id),
+                        new SqlParameter(
+                            "@detalleImporte",
+                            "Presupuesto #" + id
+                                + " · " + TarifarioCalculo.Pesos(importe)
+                        ),
+                        new SqlParameter("@id", viaje.Viaje_ID)
+                    );
+
+                    int vinculados = db.Database.ExecuteSqlCommand(
+                        @"UPDATE dbo.PRESUPUESTOS
+                SET ViajeID = @viaje,
+                    FechaModificacion = GETDATE()
+                WHERE Presupuesto_ID = @id
+                  AND Estado = 'Aceptado'
+                  AND (
+                    ViajeID = @anterior
+                    OR (ViajeID IS NULL AND @anterior IS NULL)
+                  )",
+                        new SqlParameter("@viaje", viaje.Viaje_ID),
+                        new SqlParameter("@id", id),
+                        new SqlParameter("@anterior", SqlDbType.Int)
+                        {
+                            Value = (object)fila.ViajeID ?? DBNull.Value
+                        }
+                    );
+
+                    if (vinculados != 1)
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El presupuesto cambió. Volvé a abrir Generar viaje."
+                        });
+                    }
+
+                    var despues = OrdenDelDia.SujetoDeViaje(
+                        db,
+                        viaje.Viaje_ID
+                    );
+
+                    if (despues == null)
+                    {
+                        throw new InvalidOperationException(
+                            "No se pudo recuperar el viaje generado."
+                        );
+                    }
+
+                    var plan = OrdenDelDia.Planificar(
+                        db,
+                        despues,
+                        antes,
+                        "se generó el viaje del presupuesto #" + id
+                    );
+
+                    OrdenDelDia.Aplicar(
+                        db,
+                        plan,
+                        db.UsuarioAuditoria,
+                        ConnectionStringHelper.GetConnectionString(
+                            "SGTLEntities"
+                        )
+                    );
+
+                    orden = TarifarioController.OrdenParaPantalla(
+                        plan,
+                        false
+                    );
+
+                    mensajeOrden = OrdenDelDia.QuePasa(plan);
+
+                    db.Database.ExecuteSqlCommand(
+                        @"INSERT INTO dbo.AUDITORIA
+                (Fecha, Usuario, Accion, Entidad, Clave,
+                 Valores_Anteriores, Valores_Nuevos, Origen)
+                VALUES
+                (GETDATE(), @usuario, N'UPDATE', N'PRESUPUESTOS',
+                 @clave, @antes, @despues, N'Presupuestos')",
+                        new SqlParameter("@usuario", db.UsuarioAuditoria),
+                        new SqlParameter(
+                            "@clave",
+                            "Presupuesto_ID="
+                                + id.ToString(CultureInfo.InvariantCulture)
+                        ),
+                        new SqlParameter("@antes", SqlDbType.NVarChar, -1)
+                        {
+                            Value = JsonConvert.SerializeObject(new
+                            {
+                                Estado = fila.Estado,
+                                ViajeID = fila.ViajeID
+                            })
+                        },
+                        new SqlParameter("@despues", SqlDbType.NVarChar, -1)
+                        {
+                            Value = JsonConvert.SerializeObject(new
+                            {
+                                Estado = fila.Estado,
+                                ViajeID = viaje.Viaje_ID
+                            })
+                        }
+                    );
+
+                    tx.Commit();
+                }
+
+                WhatsAppNotifyResult whatsApp;
+
+                try
+                {
+                    whatsApp = new ViajeWhatsAppDispatcher()
+                        .TryNotifyViajeAsignado(db, viaje);
+                }
+                catch (Exception ex)
+                {
+                    Trace.TraceError(
+                        "Presupuestos, WhatsApp del viaje {0}: {1}",
+                        viaje.Viaje_ID,
+                        ex
+                    );
+
+                    whatsApp = WhatsAppNotifyResult.Fallo(
+                        "exception",
+                        "El viaje se generó, pero no se pudo enviar el WhatsApp.",
+                        null
+                    );
+                }
+
+                return Ok(new
+                {
+                    ViajeID = viaje.Viaje_ID,
+                    Orden = orden,
+                    WhatsApp = whatsApp,
+                    Message = "Viaje #" + viaje.Viaje_ID + " generado."
+                        + (string.IsNullOrWhiteSpace(mensajeOrden)
+                            ? ""
+                            : " " + mensajeOrden)
+                });
+            });
         }
 
         public sealed class CalculoPresupuestos : ICalculoPresupuestos
