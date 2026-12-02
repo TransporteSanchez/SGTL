@@ -62,6 +62,20 @@ namespace WebApi_TransporteSanchez.Viajes
             public DateTime Fecha_Alta { get; set; }
             public string Usu_Modi { get; set; }
             public DateTime Fecha_Modi { get; set; }
+            public int ClienteID { get; set; }
+            public int OrigenID { get; set; }
+            public int DestinoID { get; set; }
+            public int ChoferID { get; set; }
+            public int CamionID { get; set; }
+            public int? TarifarioID { get; set; }
+            public string Tarifa_Modo { get; set; }
+            public int? Vuelta { get; set; }
+            public int Estadia_Modulos { get; set; }
+            public decimal? Vuelta_Vacia_Porcentaje { get; set; }
+            public decimal? Importe_Base { get; set; }
+            public string Tarifa_Detalle { get; set; }
+            public string EnProforma_Estado { get; set; }
+            public bool Facturada { get; set; }
         }
 
         public class Pagina
@@ -92,7 +106,18 @@ SELECT v.Viaje_ID, v.Fecha_Inicio, v.Fecha_Fin, v.Estado,
        v.Sin_Carga_Observacion, v.Cancelado_Motivo, v.Cancelado_Fecha, v.Cancelado_Usuario, v.Cancelado_Presupuesto_ID,
        (SELECT MAX(p.Presupuesto_ID) FROM dbo.PRESUPUESTOS p WHERE p.ViajeID = v.Viaje_ID) AS Presupuesto_ID,
        pf.Proforma_ID AS EnProforma_ID, pf.Numero AS EnProforma_Numero,
-       v.Usu_Alta, v.Fecha_Alta, v.Usu_Modi, v.Fecha_Modi
+       v.Usu_Alta, v.Fecha_Alta, v.Usu_Modi, v.Fecha_Modi,
+        v.ClienteID, v.OrigenID, v.DestinoID, v.ChoferID, v.CamionID,
+        v.TarifarioID, v.Tarifa_Modo, v.Vuelta, v.Estadia_Modulos, v.Vuelta_Vacia_Porcentaje, v.Importe_Base, v.Tarifa_Detalle,
+        pf.Estado AS EnProforma_Estado,
+        CAST(CASE WHEN EXISTS (
+            SELECT 1 FROM dbo.COMPROBANTES_PROFORMAS cp
+            JOIN dbo.COMPROBANTES co ON co.Comprobante_ID = cp.ComprobanteID
+            WHERE cp.Vigente = 1 AND co.Impacto = 'D' AND co.Estado = 'EMITIDO'
+            AND (EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv WHERE pv.ProformaID = cp.ProformaID AND pv.ViajeID = v.Viaje_ID)
+            OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE de WHERE de.Proforma_ID = cp.ProformaID
+                       AND LTRIM(RTRIM(de.Codigo)) = CONCAT('V', v.Viaje_ID)))
+        ) THEN 1 ELSE 0 END AS bit) AS Facturada
 FROM dbo.VIAJES v
 LEFT JOIN dbo.CLIENTES c ON c.Cliente_ID = v.ClienteID
 LEFT JOIN dbo.CHOFERES ch ON ch.Chofer_ID = v.ChoferID
@@ -104,7 +129,7 @@ LEFT JOIN dbo.DESTINO d ON d.Destino_ID = v.DestinoID
 LEFT JOIN dbo.LOCALIDADES ld ON ld.Loc_ID = d.LocID
 LEFT JOIN dbo.PROVINCIAS pd ON pd.Prov_ID = d.ProvID
 OUTER APPLY (
-    SELECT TOP (1) p.Proforma_ID, p.Numero
+    SELECT TOP (1) p.Proforma_ID, p.Numero, p.Estado
     FROM dbo.PROFORMAS p
     WHERE p.Estado <> 'Anulada'
       AND (EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv WHERE pv.ProformaID = p.Proforma_ID AND pv.ViajeID = v.Viaje_ID)
@@ -119,6 +144,9 @@ OUTER APPLY (
             { "cliente", "c.Razon_Social" },
             { "fechaInicio", "v.Fecha_Inicio" },
             { "origen", "o.Descripcion" },
+            { "fechaFin", "v.Fecha_Fin" },
+            { "destino", "d.Descripcion" },
+            { "numeroRemito", "v.Num_Remito" },
             { "km", "TRY_CONVERT(decimal(9, 1), REPLACE(RTRIM(v.Distancia_KM), ',', '.'))" }
         };
 

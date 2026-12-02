@@ -209,6 +209,16 @@ body .bi::before {
     height: 100%;
 }
 
+.sgtl-tabla-tarjeta {
+    border: 1px solid var(--sgtl-borde);
+    border-radius: var(--sgtl-radio-chico);
+    overflow: hidden;
+}
+
+.sgtl-tabla-tarjeta .table {
+    margin-bottom: 0;
+}
+
 .sgtl-confirmar-lista {
     max-height: 18rem;
     overflow-y: auto;
@@ -1024,4 +1034,8 @@ body .bi::before {
 .sgtl-dia-precio {
     text-align: right;
     white-space: nowrap;
+}
+
+.sgtl-mapa {
+    height: 340px;
 }

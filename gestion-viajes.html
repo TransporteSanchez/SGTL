@@ -4,309 +4,335 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Transporte Sanchez - Sistema de gestión de viajes</title>
-
-    <style>
-        #app {
-            display: none;
-        }
-
-        #loading-message {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            z-index: 9999;
-        }
-
-        .table-responsive {
-            width: 100%;
-        }
-
-        #tablaViajes {
-            width: 100%;
-            text-align: center;
-        }
-
-        #tablaViajes th,
-        #tablaViajes td {
-            text-align: center;
-            vertical-align: middle;
-        }
-
-        #tablaViajes th {
-            width: auto;
-            white-space: nowrap;
-        }
-
-        .pagination {
-            justify-content: center;
-        }
-    </style>
-
-
-    <link rel="shortcut icon" href="./assets/static/images/logo/sgtl-icono.png" type="image/png">
-    <link rel="shortcut icon"
-        href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAiCAYAAADRcLDBAAAEs2lUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQiPz4KPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iWE1QIENvcmUgNS41LjAiPgogPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4KICA8cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0iIgogICAgeG1sbnM6ZXhpZj0iaHR0cDovL25zLmFkb2JlLmNvbS9leGlmLzEuMC8iCiAgICB4bWxuczp0aWZmPSJodHRwOi8vbnMuYWRvYmUuY29tL3RpZmYvMS4wLyIKICAgIHhtbG5zOnBob3Rvc2hvcD0iaHR0cDovL25zLmFkb2JlLmNvbS9waG90b3Nob3AvMS4wLyIKICAgIHhtbG5zOnhtcD0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLyIKICAgIHhtbG5zOnhtcE1NPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvbW0vIgogICAgeG1sbnM6c3RFdnQ9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZUV2ZW50IyIKICAgZXhpZjpQaXhlbFhEaW1lbnNpb249IjMzIgogICBleGlmOlBpeGVsWURpbWVuc2lvbj0iMzQiCiAgIGV4aWY6Q29sb3JTcGFjZT0iMSIKICAgdGlmZjpJbWFnZVdpZHRoPSIzMyIKICAgdGlmZjpJbWFnZUxlbmd0aD0iMzQiCiAgIHRpZmY6UmVzb2x1dGlvblVuaXQ9IjIiCiAgIHRpZmY6WFJlc29sdXRpb249Ijk2LjAiCiAgIHRpZmY6WVJlc29sdXRpb249Ijk2LjAiCiAgIHBob3Rvc2hvcDpDb2xvck1vZGU9IjMiCiAgIHBob3Rvc2hvcDpJQ0NQcm9maWxlPSJzUkdCIElFQzYxOTY2LTIuMSIKICAgeG1wOk1vZGlmeURhdGU9IjIwMjItMDMtMzFUMTA6NTA6MjMrMDI6MDAiCiAgIHhtcDpNZXRhZGF0YURhdGU9IjIwMjItMDMtMzFUMTA6NTA6MjMrMDI6MDAiPgogICA8eG1wTU06SGlzdG9yeT4KICAgIDxyZGY6U2VxPgogICAgIDxyZGY6bGkKICAgICAgc3RFdnQ6YWN0aW9uPSJwcm9kdWNlZCIKICAgICAgc3RFdnQ6c29mdHdhcmVBZ2VudD0iQWZmaW5pdHkgRGVzaWduZXIgMS4xMC4xIgogICAgICBzdEV2dDp3aGVuPSIyMDIyLTAzLTMxVDEwOjUwOjIzKzAyOjAwIi8+CiAgICA8L3JkZjpTZXE+CiAgIDwveG1wTU06SGlzdG9yeT4KICA8L3JkZjpEZXNjcmlwdGlvbj4KIDwvcmRmOlJERj4KPC94OnhtcG1ldGE+Cjw/eHBhY2tldCBlbmQ9InIiPz5V57uAAAABgmlDQ1BzUkdCIElFQzYxOTY2LTIuMQAAKJF1kc8rRFEUxz9maORHo1hYKC9hISNGTWwsRn4VFmOUX5uZZ36oeTOv954kW2WrKLHxa8FfwFZZK0WkZClrYoOe87ypmWTO7dzzud97z+nec8ETzaiaWd4NWtYyIiNhZWZ2TvE946WZSjqoj6mmPjE1HKWkfdxR5sSbgFOr9Ll/rXoxYapQVik8oOqGJTwqPL5i6Q5vCzeo6dii8KlwpyEXFL519LjLLw6nXP5y2IhGBsFTJ6ykijhexGra0ITl5bRqmWU1fx/nJTWJ7PSUxBbxJkwijBBGYYwhBgnRQ7/MIQIE6ZIVJfK7f/MnyUmuKrPOKgZLpEhj0SnqslRPSEyKnpCRYdXp/9++msneoFu9JgwVT7b91ga+LfjetO3PQ9v+PgLvI1xkC/m5A+h7F32zoLXug38dzi4LWnwHzjeg8UGPGbFfySvuSSbh9QRqZ6H+Gqrm3Z7l9zm+h+iafNUV7O5Bu5z3L/wAdthn7QIme0YAAAAJcEhZcwAADsQAAA7EAZUrDhsAAAJTSURBVFiF7Zi9axRBGIefEw2IdxFBRQsLWUTBaywSK4ubdSGVIY1Y6HZql8ZKCGIqwX/AYLmCgVQKfiDn7jZeEQMWfsSAHAiKqPiB5mIgELWYOW5vzc3O7niHhT/YZvY37/swM/vOzJbIqVq9uQ04CYwCI8AhYAlYAB4Dc7HnrOSJWcoJcBS4ARzQ2F4BZ2LPmTeNuykHwEWgkQGAet9QfiMZjUSt3hwD7psGTWgs9pwH1hC1enMYeA7sKwDxBqjGnvNdZzKZjqmCAKh+U1kmEwi3IEBbIsugnY5avTkEtIAtFhBrQCX2nLVehqyRqFoCAAwBh3WGLAhbgCRIYYinwLolwLqKUwwi9pxV4KUlxKKKUwxC6ZElRCPLYAJxGfhSEOCz6m8HEXvOB2CyIMSk6m8HoXQTmMkJcA2YNTHm3congOvATo3tE3A29pxbpnFzQSiQPcB55IFmFNgFfEQeahaAGZMpsIJIAZWAHcDX2HN+2cT6r39GxmvC9aPNwH5gO1BOPFuBVWAZue0vA9+A12EgjPadnhCuH1WAE8ivYAQ4ohKaagV4gvxi5oG7YSA2vApsCOH60WngKrA3R9IsvQUuhIGY00K4flQG7gHH/mLytB4C42EgfrQb0mV7us8AAMeBS8mGNMR4nwHamtBB7B4QRNdaS0M8GxDEog7iyoAguvJ0QYSBuAOcAt71Kfl7wA8DcTvZ2KtOlJEr+ByyQtqqhTyHTIeB+ONeqi3brh+VgIN0fohUgWGggizZFTplu12yW8iy/YLOGWMpDMTPXnl+Az9vj2HERYqPAAAAAElFTkSuQmCC"
-        type="image/png">
-
-
-
-    <link rel="stylesheet" href="./assets/compiled/css/app.css">
-    <link rel="stylesheet" href="./assets/compiled/css/iconly.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.css" />
+    <title>Transporte Sánchez - Gestionar viajes</title>
+    <link rel="shortcut icon" href="assets/static/images/logo/sgtl-icono.png" type="image/png">
+    <link rel="stylesheet" href="assets/compiled/css/app.css">
+    <link rel="stylesheet" href="assets/compiled/css/iconly.css">
     <link rel="stylesheet" href="assets/extensions/flatpickr/flatpickr.min.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="assets/static/css/sgtl.css">
 </head>
 
 <body>
-    <script src="assets/static/js/initTheme.js"></script>
-
-    <div id="loading-message" style="display: none;">
-        <div class="spinner-border" role="status" style="width: 50px; height: 50px;">
-            <span class="visually-hidden">Cargando...</span>
-        </div>
-    </div>
-
     <div id="app">
         <div id="sidebar"></div>
-
-        <div id="main" class='layout-navbar navbar-fixed'>
+        <div id="main" class="layout-navbar navbar-fixed">
             <header>
-
                 <nav class="navbar navbar-expand navbar-light navbar-top">
                     <div class="container-fluid">
-                        <a href="#" class="burger-btn d-block">
-                            <i class="bi bi-justify fs-3"></i>
+                        <a href="#" class="burger-btn d-block" aria-label="Abrir menú">
+                            <i class="bi bi-justify fs-3" aria-hidden="true"></i>
                         </a>
-
-                        <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
-                            data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent"
-                            aria-expanded="false" aria-label="Toggle navigation">
-                            <span class="navbar-toggler-icon"></span>
-                        </button>
-
                         <div id="header-container"></div>
-
-                        <script src="./assets/static/js/header.js"></script>
-
                     </div>
                 </nav>
             </header>
 
-            <div class="page-heading">
-
-                <section class="section">
-                    <div class="card rounded me-4 ms-4 mt-4">
-                        <div class="card-header">
-
-                            <div class="position-fixed top-0 end-0 p-3" style="z-index: 1050;">
-                                <div class="toast align-items-center text-white bg-success border-0" role="alert"
-                                    id="alert-success" aria-live="assertive" aria-atomic="true" style="display: none;">
-                                    <div class="d-flex">
-                                        <div class="toast-body">
-                                        </div>
-                                        <button type="button" class="btn-close btn-close-white me-2 m-auto"
-                                            data-bs-dismiss="toast" aria-label="Close"></button>
-                                    </div>
-                                </div>
+            <main class="page-heading">
+                <section class="section mx-3 mx-md-4 mt-4" aria-labelledby="tituloViajes">
+                    <div class="card rounded">
+                        <div class="card-header d-flex align-items-center justify-content-between gap-2">
+                            <div>
+                                <h1 id="tituloViajes" class="card-title h5 mb-1"><i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Gestionar viajes</h1>
+                                <p class="text-muted mb-0">Registro, estado y entrega de cada viaje.</p>
                             </div>
-
-
-                            <h5 class="card-title">
-                                Gestionar viajes
-                            </h5>
+                            <button type="button" id="exportarViajes" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Exportar" aria-label="Exportar">
+                                <i class="bi bi-download" aria-hidden="true"></i>
+                            </button>
                         </div>
-
                         <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <fieldset class="border p-4">
-                                        <form id="busquedaViajeForm" class="form">
-                                            <div class="row mb-3">
-                                                <div class="col-md-6">
-                                                    <label for="idviajeinput">Número de viaje</label>
-                                                    <input type="number" class="form-control" id="idviajeinput"
-                                                        placeholder="123">
-                                                </div>
-                                                <div class="col-md-6">
-                                                    <label for="fechaRangoInicioViaje">Fecha de inicio</label>
-                                                    <input type="text" class="form-control" id="fechaRangoInicioViaje"
-                                                        placeholder="Desde y hasta">
-                                                </div>
-                                            </div>
-                                            <div class="row mb-3">
-                                                <div class="col-md-6">
-                                                    <label for="fechaRangoFinViaje">Fecha de fin</label>
-                                                    <input type="text" class="form-control" id="fechaRangoFinViaje"
-                                                        placeholder="Desde y hasta">
-                                                </div>
-                                                <div class="col-md-6 d-flex justify-content-end align-items-end">
-                                                    <button type="button" class="btn btn-light"
-                                                        onclick="buscarViajes()">Buscar</button>
-                                                </div>
-                                            </div>
-                                        </form>
-                                    </fieldset>
+                            <form id="busquedaViajes" class="row g-3 align-items-end mb-4" novalidate>
+                                <div class="col-12 col-sm-6 col-lg-3">
+                                    <label for="viajeNumero" class="form-label">Número</label>
+                                    <input type="text" id="viajeNumero" class="form-control" inputmode="numeric" maxlength="9" autocomplete="off">
                                 </div>
-
-                                <div class="col-md-6 text-end">
-                                    <button type="button" class="btn btn-success" onclick="abrirModalAltaViaje()"
-                                        data-bs-toggle="tooltip" data-bs-placement="top" title="Registrar viaje">
-                                        <i class="bi bi-calendar-check"></i>
-                                        <i class="bi bi-plus"></i>
-                                    </button>
-                                    <label>&nbsp;</label>
-                                    <button type="button" class="btn btn-secondary" onclick="generarReporteCSV()"
-                                        data-bs-toggle="tooltip" data-bs-placement="top" title="Generar reporte">
-                                        <i class="bi bi-download"></i>
-                                    </button>
+                                <div class="col-12 col-sm-6 col-lg-3">
+                                    <label for="viajeCliente" class="form-label">Cliente</label>
+                                    <select id="viajeCliente" class="form-select">
+                                        <option value="">Todos los clientes</option>
+                                    </select>
                                 </div>
-
-                                <div class="table-responsive mt-4">
-                                    <table class="table table-striped" id="tablaViajes">
-                                        <thead>
-                                            <tr>
-                                                <th>Número de viaje</th>
-                                                <th>Fecha de inicio</th>
-                                                <th>Fecha de fin</th>
-                                                <th>Origen</th>
-                                                <th>Destino</th>
-                                                <th>Número de remito</th>
-                                                <th>Cantidad de KM</th>
-                                                <th>Acciones</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                        </tbody>
-                                    </table>
+                                <div class="col-12 col-sm-6 col-lg-3">
+                                    <label for="viajeInicio" class="form-label">Fecha de inicio</label>
+                                    <input type="text" id="viajeInicio" class="form-control" placeholder="Desde y hasta">
                                 </div>
+                                <div class="col-12 col-sm-6 col-lg-3">
+                                    <label for="viajeFin" class="form-label">Fecha de fin</label>
+                                    <input type="text" id="viajeFin" class="form-control" placeholder="Desde y hasta">
+                                </div>
+                                <div class="col-12 col-sm-6 col-lg-3">
+                                    <label for="viajeEstado" class="form-label">Estado</label>
+                                    <select id="viajeEstado" class="form-select">
+                                        <option value="">Todos</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 col-sm-6 col-lg-3">
+                                    <label for="viajeReferencia" class="form-label">Remito, transporte o entrega</label>
+                                    <input type="text" id="viajeReferencia" class="form-control" maxlength="20" autocomplete="off">
+                                </div>
+                                <div class="col-12 col-lg-6 d-flex justify-content-end gap-2">
+                                    <button type="submit" class="btn btn-light"><i class="bi bi-search me-1" aria-hidden="true"></i>Buscar</button>
+                                    <button type="button" id="registrarViaje" class="btn btn-success"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar viaje</button>
+                                </div>
+                            </form>
 
-                                <nav>
-                                    <ul class="pagination justify-content-end" id="pagination">
-                                    </ul>
-                                </nav>
+                            <div class="table-responsive">
+                                <table id="tablaViajes" class="table table-sm sgtl-tabla-compacta table-striped table-hover align-middle mb-0" aria-labelledby="tituloViajes">
+                                    <thead class="text-nowrap">
+                                        <tr>
+                                            <th scope="col"><button type="button" class="sgtl-orden-boton" data-sgtl-orden="numeroViaje">Número<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i></button></th>
+                                            <th scope="col"><button type="button" class="sgtl-orden-boton" data-sgtl-orden="cliente">Cliente<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i></button></th>
+                                            <th scope="col" class="text-center"><button type="button" class="sgtl-orden-boton" data-sgtl-orden="fechaInicio">Fecha<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i></button></th>
+                                            <th scope="col"><button type="button" class="sgtl-orden-boton" data-sgtl-orden="origen">Recorrido<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i></button></th>
+                                            <th scope="col"><button type="button" class="sgtl-orden-boton" data-sgtl-orden="numeroRemito">Remito<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i></button></th>
+                                            <th scope="col" class="text-end"><button type="button" class="sgtl-orden-boton" data-sgtl-orden="km">Km<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i></button></th>
+                                            <th scope="col" class="text-center">Estado</th>
+                                            <th scope="col" class="text-center">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="filasViajes"></tbody>
+                                </table>
                             </div>
+                            <nav aria-label="Paginación de viajes">
+                                <ul id="paginacionViajes" class="pagination justify-content-end"></ul>
+                            </nav>
                         </div>
-
                     </div>
                 </section>
-            </div>
+            </main>
 
             <footer>
                 <div id="footer-container"></div>
-                <script src="./assets/static/js/footer.js"></script>
             </footer>
         </div>
-
     </div>
 
-    <div class="modal fade text-left" id="ModalAltaViaje" tabindex="-1" role="dialog"
-        aria-labelledby="ModalAltaViajelabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-xl" role="document">
-            <div class="modal-content">
+    <div class="modal fade" id="ModalAltaViaje" tabindex="-1" data-bs-backdrop="static"
+         aria-labelledby="tituloViaje" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-fullscreen-sm-down">
+            <form id="FormAltaViaje" class="modal-content" autocomplete="off" novalidate>
                 <div class="modal-header">
-                    <h4 class="modal-title" id="ModalAltaViajelabel">Alta de viaje</h4>
-                    <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
-                        <i data-feather="x"></i>
-                    </button>
+                    <h2 class="modal-title h5 d-flex align-items-center flex-wrap gap-2"><span id="tituloViaje">Registrar viaje</span><span id="etiquetasViaje" class="d-inline-flex flex-wrap gap-1"></span></h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <div id="alertaCompletaCampos" class="alert alert-light-danger color-danger" style="display: none;"
-                        role="alert">
-                    </div>
-                    <form class="form" id="FormAltaViaje">
-                        <input type="hidden" id="viajeIdEdicion" value="">
-                        <input type="hidden" id="choferSelectId" value="">
-                        <input type="hidden" id="tarifaFijaId" value="">
-                        <input type="hidden" id="tarifaKmId" value="">
-                        <div class="row">
-                            <!-- Columna izquierda: formulario -->
-                            <div class="col-lg-7">
-                                <div class="mb-3">
-                                    <label for="clienteSelect" class="form-label">Cliente <span class="text-danger">*</span></label>
-                                    <select class="form-select" id="clienteSelect"><option value="">Seleccione un cliente</option></select>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-6 mb-3">
+                    <div id="alertaCompletaCampos" class="alert alert-danger d-none" role="alert"></div>
+                    <div id="avisoViajeBloqueado" class="alert py-2 d-none" role="status"></div>
+                    <div id="precioRevisarViaje"></div>
+                    <input type="hidden" id="viajeIdEdicion">
+                    <input type="hidden" id="tarifarioId">
+                    <input type="hidden" id="distanciaKm">
+                    <div class="row g-4">
+                        <div class="col-lg-7">
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Recorrido</div>
+                                <div id="fijoRecorrido" class="sgtl-dato-fijo d-none"></div>
+                                <div id="camposRecorrido" class="row g-3">
+                                    <div class="col-12">
+                                        <label for="clienteSelect" class="form-label">Cliente <span class="text-danger">*</span></label>
+                                        <select id="clienteSelect" class="form-select"></select>
+                                    </div>
+                                    <div class="col-md-6">
                                         <label for="origenSelect" class="form-label">Origen <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="origenSelect" disabled><option value="">Primero seleccione un cliente</option></select>
+                                        <div class="input-group">
+                                            <select id="origenSelect" class="form-select" disabled></select>
+                                            <button type="button" id="agregarOrigenViaje" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Registrar origen" aria-label="Registrar origen" disabled><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                                        </div>
                                     </div>
-                                    <div class="col-md-6 mb-3">
+                                    <div class="col-md-6">
                                         <label for="destinoSelect" class="form-label">Destino <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="destinoSelect" disabled><option value="">Primero seleccione un cliente</option></select>
+                                        <div class="input-group">
+                                            <select id="destinoSelect" class="form-select" disabled></select>
+                                            <button type="button" id="agregarDestinoViaje" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Registrar destino" aria-label="Registrar destino" disabled><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="row">
-                                    <div class="col-md-6 mb-3">
-                                        <label for="fechaInicio" class="form-label">Fecha y hora de inicio <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="fechaInicio" placeholder="AAAA-MM-DD HH:MM" autocomplete="off">
+                            </section>
+
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Fechas, camión y chofer</div>
+                                <div id="fijoAsignacion" class="sgtl-dato-fijo d-none"></div>
+                                <div id="camposAsignacion" class="row g-3">
+                                    <div class="col-md-6 asignacion-fecha">
+                                        <label for="fechaInicio" class="form-label">Inicio <span class="text-danger">*</span></label>
+                                        <input type="text" id="fechaInicio" class="form-control" placeholder="DD/MM/AAAA HH:MM">
                                     </div>
-                                    <div class="col-md-6 mb-3">
-                                        <label for="fechaFin" class="form-label">Fecha y hora de fin <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="fechaFin" placeholder="AAAA-MM-DD HH:MM" autocomplete="off">
+                                    <div class="col-md-6 asignacion-fecha">
+                                        <label for="fechaFin" class="form-label">Fin <span class="text-danger">*</span></label>
+                                        <input type="text" id="fechaFin" class="form-control" placeholder="DD/MM/AAAA HH:MM">
                                     </div>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-6 mb-3">
-                                        <label for="camionSelect" class="form-label">Cami&oacute;n <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="camionSelect"><option value="">Seleccione un cami&oacute;n</option></select>
+                                    <div class="col-md-6">
+                                        <label for="camionSelect" class="form-label">Camión <span class="text-danger">*</span></label>
+                                        <select id="camionSelect" class="form-select"></select>
                                     </div>
-                                    <div class="col-md-6 mb-3">
-                                        <label for="distanciaKm" class="form-label">Distancia (KM)</label>
-                                        <input type="number" min="0" step="0.01" class="form-control" id="distanciaKm" readonly placeholder="Se calcula con el mapa">
+                                    <div class="col-md-6">
+                                        <label for="choferSelect" class="form-label">Chofer <span id="choferRequerido" class="text-danger">*</span></label>
+                                        <select id="choferSelect" class="form-select"></select>
                                     </div>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label d-block">Tipo de tarifa <span class="text-danger">*</span></label>
-                                    <div class="form-check form-check-inline">
-                                        <input class="form-check-input" type="radio" name="tipoTarifa" id="tarifaTipoFija" value="fija">
-                                        <label class="form-check-label" for="tarifaTipoFija">Tarifa fija</label>
-                                    </div>
-                                    <div class="form-check form-check-inline">
-                                        <input class="form-check-input" type="radio" name="tipoTarifa" id="tarifaTipoKm" value="km">
-                                        <label class="form-check-label" for="tarifaTipoKm">Tarifa por km</label>
-                                    </div>
-                                    <small id="tarifaInfo" class="text-muted d-block mt-1">Complet&aacute; cliente, origen y destino para cargar o calcular la tarifa.</small>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-6 mb-3">
-                                        <label for="numeroRemito" class="form-label">N&uacute;mero de remito</label>
-                                        <input type="text" class="form-control" id="numeroRemito">
-                                    </div>
-                                    <div class="col-md-6 mb-3">
-                                        <label for="numeroCarga" class="form-label">N&uacute;mero de carga</label>
-                                        <input type="text" class="form-control" id="numeroCarga">
+                                    <div id="grupoMotivoAsignacion" class="col-12 d-none">
+                                        <label for="motivoAsignacion" class="form-label">Motivo del cambio <span class="text-danger">*</span></label>
+                                        <input type="text" id="motivoAsignacion" class="form-control" maxlength="200">
+                                        <div class="form-text">Por ejemplo, que se rompió el camión. Queda en Auditoría y el precio del viaje no cambia.</div>
                                     </div>
                                 </div>
-                                <div class="mb-3 position-relative">
-                                    <label for="choferBuscar" class="form-label">Chofer asignado <span class="text-muted">(opcional)</span></label>
-                                    <input type="text" class="form-control" id="choferBuscar" placeholder="Busc&aacute; por nombre, apellido o DNI..." autocomplete="off">
-                                    <div id="choferResultados" class="list-group position-absolute w-100" style="z-index:1080; display:none; max-height:200px; overflow:auto;"></div>
+                                <div id="avisoWhatsApp" class="alert alert-info sgtl-aviso-whatsapp py-2 mt-3 mb-0 d-none" role="status"></div>
+                            </section>
+
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Tarifa <span id="tarifaMarca" class="text-danger">*</span></div>
+                                <div id="fijoTarifa" class="sgtl-dato-fijo d-none"></div>
+                                <div id="camposTarifa">
+                                    <div class="d-flex flex-wrap gap-3" role="radiogroup" aria-label="Tarifa">
+                                        <div class="form-check">
+                                            <input type="radio" id="tarifaTipoFija" class="form-check-input" name="tipoTarifa" value="fija" checked>
+                                            <label for="tarifaTipoFija" class="form-check-label">Fija</label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input type="radio" id="tarifaTipoKm" class="form-check-input" name="tipoTarifa" value="km">
+                                            <label for="tarifaTipoKm" class="form-check-label">Por km</label>
+                                        </div>
+                                    </div>
+                                    <div id="tarifaError" class="invalid-feedback"></div>
+                                    <div id="tarifaInfo" class="mt-2"></div>
                                 </div>
+                                <div id="vueltaLinea" class="form-text mt-2 d-none"></div>
+                                <div id="ordenDelDia" class="mt-2 d-none"></div>
+                                <div id="grupoEstadia" class="mt-3">
+                                    <div class="form-label">Adicionales</div>
+                                    <div id="listaAdicionales" class="d-flex flex-column gap-2" role="group" aria-label="Adicionales"></div>
+                                    <button type="button" id="btnAgregarAdicional" class="btn btn-outline-secondary btn-sm mt-2"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Agregar adicional</button>
+                                    <div id="estadiaAyuda" class="form-text"></div>
+                                </div>
+                            </section>
+
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Números de referencia</div>
+                                <div class="row g-3 align-items-end">
+                                    <div id="grupoNumTransporte" class="col-md-4">
+                                        <label for="numeroTransporte" class="form-label">N° transporte SAP</label>
+                                        <input type="text" id="numeroTransporte" class="form-control" maxlength="20">
+                                    </div>
+                                    <div id="grupoNumRemito" class="col-md-4">
+                                        <label for="numeroRemito" class="form-label">Número de remito <span id="remitoOpcional" class="text-muted fw-normal">(opcional)</span></label>
+                                        <input type="text" id="numeroRemito" class="form-control" maxlength="20">
+                                    </div>
+                                    <div id="grupoNumeroCarga" class="col-md-4">
+                                        <label for="numeroCarga" class="form-label">N° entrega Rukas</label>
+                                        <input type="text" id="numeroCarga" class="form-control" maxlength="20">
+                                    </div>
+                                </div>
+                                <div id="ayudaNumerosViaje" class="form-text"></div>
+                            </section>
+                        </div>
+
+                        <div class="col-lg-5">
+                            <div class="sgtl-bloque-titulo">Ruta</div>
+                            <div id="mapaViaje" class="sgtl-mapa border rounded"></div>
+                            <div class="d-flex align-items-center gap-3 mt-2">
+                                <div id="rutaKm" class="fs-5 fw-bold text-nowrap"></div>
+                                <div id="mapaViajeMsg" class="flex-grow-1 small text-muted lh-sm">Elegí origen y destino para ver la ruta y la distancia.</div>
+                                <button type="button" id="btnRecalcularRuta" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Recalcular la ruta" aria-label="Recalcular la ruta"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
                             </div>
-                            <div class="col-lg-5">
-                                <label class="form-label">Ruta y distancia</label>
-                                <div id="mapaViaje" style="height: 430px; width: 100%; border-radius: 6px; border: 1px solid #dee2e6;"></div>
-                                <div class="d-flex justify-content-between align-items-center mt-2">
-                                    <small id="mapaViajeMsg" class="text-muted">Seleccion&aacute; origen y destino para calcular la distancia.</small>
-                                    <button type="button" class="btn btn-sm btn-light" onclick="calcularRutaViaje()">Recalcular</button>
+                            <div id="rutaAviso" class="alert alert-warning py-2 small mt-2 mb-0 d-none" role="status"></div>
+                            <div id="grupoMotivoKmManual" class="alert alert-warning mt-2 mb-0 d-none">
+                                <div id="kmManualMotivoGoogle" class="small mb-2"></div>
+                                <div class="row g-2">
+                                    <div class="col-5">
+                                        <label for="kmManual" class="form-label">Distancia (km)</label>
+                                        <input type="text" id="kmManual" class="form-control" inputmode="decimal" disabled>
+                                    </div>
+                                    <div class="col-7">
+                                        <label for="motivoKmManual" class="form-label">Motivo <span class="text-danger">*</span></label>
+                                        <input type="text" id="motivoKmManual" class="form-control" maxlength="200" disabled>
+                                    </div>
+                                </div>
+                                <div class="form-text">Queda en Auditoría con tu usuario.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="confirmarBtn" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="ModalEstadoViaje" tabindex="-1" data-bs-backdrop="static"
+         aria-labelledby="ModalEstadoViajeLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+            <form id="formEstadoViaje" class="modal-content" autocomplete="off" novalidate>
+                <div class="modal-header">
+                    <h2 id="ModalEstadoViajeLabel" class="modal-title h5">Cambiar estado del viaje</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="alertaEstadoViaje" class="alert alert-danger d-none" role="alert"></div>
+                    <input type="hidden" id="estadoViajeId">
+                    <p id="estadoViajeResumen" class="mb-1"></p>
+                    <p class="mb-3">Estado actual: <span id="estadoViajeActual"></span></p>
+                    <div id="estadoViajeEntregaActual" class="d-none">
+                        <div class="form-label">Datos de la entrega</div>
+                        <div id="estadoViajeEntregaActualLugar" class="sgtl-opcion-estado-bloque mb-3"></div>
+                    </div>
+                    <div id="estadoViajePasaA" class="form-label">Pasa a <span id="estadoViajePasaAMarca" class="text-danger">*</span></div>
+                    <div id="estadoViajeOpciones" role="radiogroup" aria-labelledby="estadoViajePasaA"></div>
+                    <div id="estadoViajePasaAAyuda" class="form-text"></div>
+                    <div id="estadoViajeDeposito" class="d-none">
+                        <div id="estadoViajeEntrega" class="sgtl-opcion-estado-detalle">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label for="resultadoEntrega" class="form-label">Resultado de la entrega <span id="resultadoEntregaMarca" class="text-danger">*</span></label>
+                                    <select id="resultadoEntrega" class="form-select">
+                                        <option value="">Seleccioná un resultado</option>
+                                        <option value="Completa">Completa</option>
+                                        <option value="Parcial">Parcial</option>
+                                        <option value="Rechazo">Rechazo</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label for="fechaEntrega" class="form-label">Fecha de entrega <span id="fechaEntregaMarca" class="text-danger">*</span></label>
+                                    <input type="text" id="fechaEntrega" class="form-control" placeholder="DD/MM/AAAA">
+                                </div>
+                                <div class="col-12">
+                                    <label for="evidenciaArchivo" class="form-label">Evidencia de la entrega <span id="evidenciaMarca" class="text-danger">*</span></label>
+                                    <div id="evidenciaActual" class="mb-2">
+                                        <i class="bi bi-paperclip" aria-hidden="true"></i>
+                                        <a id="evidenciaVer" href="#" target="_blank" rel="noopener">Ver evidencia adjunta</a>
+                                        <button type="button" id="evidenciaQuitarBtn" class="btn btn-sm btn-link text-danger">Quitar</button>
+                                    </div>
+                                    <input type="file" id="evidenciaArchivo" class="form-control" accept="image/jpeg,image/png,image/webp,application/pdf">
+                                    <div id="evidenciaAyuda" class="form-text"></div>
                                 </div>
                             </div>
                         </div>
-                    </form>
+                        <div id="estadoViajeSinCarga" class="sgtl-opcion-estado-detalle">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label for="fechaSinCarga" class="form-label">Fecha <span class="text-danger">*</span></label>
+                                    <input type="text" id="fechaSinCarga" class="form-control" placeholder="DD/MM/AAAA">
+                                    <div class="form-text">El día que llegó al origen.</div>
+                                </div>
+                                <div class="col-12">
+                                    <label for="observacionSinCarga" class="form-label">Observación <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <textarea id="observacionSinCarga" class="form-control" rows="2" maxlength="300"></textarea>
+                                    <div class="form-text">Por ejemplo, que la planta no tenía la carga lista. Queda en el viaje y en Auditoría.</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="estadoViajeCancelar" class="sgtl-opcion-estado-detalle">
+                            <label for="motivoCancelado" class="form-label">Motivo <span class="text-danger">*</span></label>
+                            <textarea id="motivoCancelado" class="form-control" rows="2" maxlength="300"></textarea>
+                            <div class="form-text">Por ejemplo, que el cliente reprogramó la entrega. Queda en el viaje y en Auditoría.</div>
+                            <div id="cancelarQuePasa" class="alert alert-info py-2 mt-3 mb-0 d-none" role="status"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">
-                        <i class="bx bx-x d-block d-sm-none"></i>
-                        <span class="d-none d-sm-block">Cancelar</span>
-                    </button>
-                    <button type="submit" class="btn btn-primary ms-1" id="confirmarBtn">
-                        <i class="bx bx-check d-block d-sm-none"></i>
-                        <span class="d-none d-sm-block">Confirmar</span>
-                    </button>
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="guardarEstadoBtn" class="btn btn-primary">Guardar</button>
                 </div>
-            </div>
+            </form>
         </div>
     </div>
 
@@ -314,629 +340,25 @@
     <script src="assets/compiled/js/app.js"></script>
     <script src="assets/static/js/components/sidebar.js"></script>
     <script src="assets/static/js/sidebar-loader.js"></script>
-    <script src="assets/extensions/simple-datatables/umd/simple-datatables.js"></script>
-    <script src="assets/static/js/pages/simple-datatables.js"></script>
     <script src="assets/extensions/jquery/jqueryajax.js"></script>
-    <script src="https://cdn.jsdelivr.net/momentjs/latest/moment.min.js"></script>
-    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
     <script src="assets/extensions/flatpickr/flatpickr.min.js"></script>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="./assets/static/gestionContenido.js"></script>
-
-    <script>
-        window.onload = function () {
-            const loadingMessage = document.getElementById('loading-message');
-            loadingMessage.style.display = 'block';
-            document.getElementById('app').style.display = 'none';
-
-            window.loadHeader();
-            window.loadFooter();
-
-            loadSettings()
-                .then(() => {
-                    adjustVisibilityBasedOnRole();
-                    loadingMessage.style.display = 'none';
-                    document.getElementById('app').style.display = 'block';
-                    if (typeof window.loadSidebar === 'function') { window.loadSidebar(); }
-                })
-                .catch((error) => {
-                    console.error('Error al cargar el header, footer o los datos:', error);
-                    loadingMessage.innerText = 'Error al cargar el header, footer o los datos.';
-                });
-        };
-
-        function adjustVisibilityBasedOnRole() {
-            const userRole = localStorage.getItem('userRole');
-            const gestionarContenidoBtn = document.getElementById('gestionarContenidoBtn');
-
-            if (userRole && userRole.toLowerCase() === 'admin') {
-                gestionarContenidoBtn.style.display = 'block';
-            } else {
-                gestionarContenidoBtn.style.display = 'none';
-            }
-        }
-
-        async function loadSettings() {
-            return new Promise((resolve, reject) => {
-                const xhr = new XMLHttpRequest();
-                xhr.open('GET', 'http://localhost:50222/api/GestionContenido/1', true);
-
-                xhr.onload = function () {
-                    if (xhr.status >= 200 && xhr.status < 300) {
-                        const data = JSON.parse(xhr.responseText);
-                        if (data) {
-                            const { Logo: logoUrl, ColorFondo: colorFondo, ColorBotonesMenu: colorBotonesMenu, ContenidoPiePagina: contenidoPiePagina } = data;
-
-                            applyStyles(logoUrl, colorFondo, colorBotonesMenu, contenidoPiePagina);
-                            resolve();
-                        } else {
-                            console.error('La respuesta de la API no contiene los datos esperados.');
-                            reject(new Error('Datos vacíos o inexistentes en la respuesta de la API'));
-                        }
-                    } else {
-                        console.error('Error en la petición:', xhr.statusText);
-                        reject(new Error('Error en la carga de la API'));
-                    }
-                };
-
-                xhr.onerror = function () {
-                    console.error('Error al cargar la configuración de la API.');
-                    reject(new Error('Error de red'));
-                };
-
-                xhr.send();
-            });
-        }
-
-    </script>
-
-    <script>
-        $(document).ready(function () {
-            $('[data-bs-toggle="tooltip"]').tooltip();
-
-            $(document).on('mouseenter', '[data-bs-toggle="tooltip"]', function () {
-                $(this).tooltip('show');
-            });
-
-            $(document).on('mouseleave', '[data-bs-toggle="tooltip"]', function () {
-                $(this).tooltip('hide');
-            });
-
-            $(document).on('mouseenter', 'span[data-bs-toggle="tooltip"]', function () {
-                $(this).tooltip('show');
-            });
-
-            $(document).on('mouseleave', 'span[data-bs-toggle="tooltip"]', function () {
-                $(this).tooltip('hide');
-            });
-        });
-
-    </script>
-
-    <script>
-        const pageSize = 6;
-        let currentPage = 1;
-
-        $('#fechaRangoInicioViaje').daterangepicker({
-            autoUpdateInput: false,
-            locale: {
-                cancelLabel: 'Borrar',
-                format: 'DD/MM/YYYY',
-                applyLabel: 'Aplicar',
-                cancelLabel: 'Cancelar',
-                daysOfWeek: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa'],
-                monthNames: [
-                    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-                    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-                ]
-            }
-        });
-
-        $('#fechaRangoInicioViaje').on('apply.daterangepicker', function (ev, picker) {
-            $(this).val(picker.startDate.format('DD/MM/YYYY') + ' - ' + picker.endDate.format('DD/MM/YYYY'));
-            $(this).data('start', picker.startDate.format('YYYY-MM-DD'));
-            $(this).data('end', picker.endDate.format('YYYY-MM-DD'));
-        });
-
-        $('#fechaRangoInicioViaje').on('cancel.daterangepicker input', function () {
-            $(this).val('');
-            $(this).removeData('start').removeData('end');
-            buscarViajes(currentPage);
-        });
-
-        $('#fechaRangoFinViaje').daterangepicker({
-            autoUpdateInput: false,
-            locale: {
-                cancelLabel: 'Borrar',
-                format: 'DD/MM/YYYY',
-                applyLabel: 'Aplicar',
-                cancelLabel: 'Cancelar',
-                daysOfWeek: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa'],
-                monthNames: [
-                    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-                    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-                ]
-            }
-        });
-
-        $('#fechaRangoFinViaje').on('apply.daterangepicker', function (ev, picker) {
-            $(this).val(picker.startDate.format('DD/MM/YYYY') + ' - ' + picker.endDate.format('DD/MM/YYYY'));
-            $(this).data('start', picker.startDate.format('YYYY-MM-DD'));
-            $(this).data('end', picker.endDate.format('YYYY-MM-DD'));
-        });
-
-        $('#fechaRangoFinViaje').on('cancel.daterangepicker input', function () {
-            $(this).val('');
-            $(this).removeData('start').removeData('end');
-            buscarViajes(currentPage);
-        });
-
-
-        function formatearFecha(fecha) {
-            if (!fecha) return '';
-            const fechaObj = new Date(fecha);
-            const dia = String(fechaObj.getDate()).padStart(2, '0');
-            const mes = String(fechaObj.getMonth() + 1).padStart(2, '0');
-            const anio = fechaObj.getFullYear();
-            return `${dia}/${mes}/${anio}`;
-        }
-
-        function buscarViajes(page = 1) {
-            const idViaje = $('#idviajeinput').val().trim();
-            const fechaDesde = $('#fechaRangoInicioViaje').data('start') || null;
-            const fechaHasta = $('#fechaRangoInicioViaje').data('end') || null;
-
-            const requestData = {
-                idViaje: idViaje || null,
-                fechaDesde,
-                fechaHasta,
-                page,
-                pageSize
-            };
-
-            $.ajax({
-                url: 'http://localhost:50222/api/Viajes/Buscar',
-                type: 'GET',
-                data: requestData,
-                success: function (data) {
-                    const tbody = $('#tablaViajes tbody');
-                    tbody.empty();
-
-                    if (data.Results.length === 0) {
-                        tbody.html('<tr><td colspan="8" class="text-center">No se encontraron registros</td></tr>');
-                    } else {
-                        data.Results.forEach(function (viaje) {
-                            const row = `
-                                <tr>
-                                    <td>${viaje.Viaje_ID}</td>
-                                    <td>${formatearFecha(viaje.Fecha_Inicio)}</td>
-                                    <td>${formatearFecha(viaje.Fecha_Fin)}</td>
-                                    <td>${viaje.Origen}</td>
-                                    <td>${viaje.Destino}</td>
-                                    <td>${viaje.Num_Remito}</td>
-                                    <td>${viaje.Distancia_KM}</td>
-                                    <td>
-                <button class="btn btn-primary btn-sm"
-                    data-bs-toggle="tooltip"
-                    data-bs-placement="top"
-                    title="Editar"
-                    onclick="abrirModalEditarViaje('${viaje.Viaje_ID}')">
-                    <i class="bi bi-pencil"></i>
-                </button>
-
-                <span data-bs-toggle="tooltip" data-bs-placement="top"
-                      title="${viaje.Estado === 'Activo' ? 'No se puede eliminar un viaje activo' : 'Eliminar'}">
-                    <button class="btn btn-danger btn-sm ms-1 ${viaje.Estado === 'Activo' ? 'disabled' : ''}"
-                        onclick="abrirModalEliminarViaje('${viaje.Viaje_ID}', '${viaje.Estado}')">
-                        <i class="bi bi-trash"></i>
-                    </button>
-                </span>
-
-                <button class="btn btn-light btn-sm ms-1"
-                    data-bs-toggle="tooltip"
-                    data-bs-placement="top"
-                    title="${viaje.Estado === 'Activo' ? 'Inactivar' : 'Activar'}"
-                    onclick="abrirModalEstadoViaje('${viaje.Viaje_ID}', '${viaje.Estado}')">
-                    <i class="bi bi-arrow-repeat"></i>
-                </button>
-            </td>
-                                </tr>
-                            `;
-                            tbody.append(row);
-                        });
-                    }
-
-                    renderPagination(data.TotalRecords, pageSize, page);
-                },
-                error: function (xhr) {
-                    console.error('Error al buscar viajes:', xhr);
-                }
-            });
-        }
-
-        function renderPagination(totalRecords, pageSize, currentPage) {
-            const totalPages = Math.ceil(totalRecords / pageSize);
-            const paginationContainer = $('#pagination');
-            paginationContainer.empty();
-
-            const prevDisabled = currentPage === 1 ? 'disabled' : '';
-            const nextDisabled = currentPage === totalPages ? 'disabled' : '';
-
-            paginationContainer.append(`
-                <li class="page-item ${prevDisabled}">
-                    <a class="page-link" href="#" onclick="buscarViajes(${currentPage - 1})">
-                        <i class="bi bi-chevron-left"></i>
-                    </a>
-                </li>
-            `);
-
-            for (let i = 1; i <= totalPages; i++) {
-                const activeClass = currentPage === i ? 'active' : '';
-                paginationContainer.append(`
-                    <li class="page-item ${activeClass}">
-                        <a class="page-link" href="#" onclick="buscarViajes(${i})">${i}</a>
-                    </li>
-                `);
-            }
-
-            paginationContainer.append(`
-                <li class="page-item ${nextDisabled}">
-                    <a class="page-link" href="#" onclick="buscarViajes(${currentPage + 1})">
-                        <i class="bi bi-chevron-right"></i>
-                    </a>
-                </li>
-            `);
-        }
-
-        $(document).ready(function () {
-            buscarViajes(currentPage);
-        });
-
-    </script>
-
-    <div class="modal fade text-left" id="confirmarEliminarViajeModal" tabindex="-1" role="dialog"
-        aria-labelledby="confirmarEliminarViajeLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="confirmarEliminarViajeLabel">Confirmar eliminaci&oacute;n</h5>
-                    <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
-                        <i data-feather="x"></i>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    &iquest;Est&aacute; seguro que desea eliminar este viaje? Esta acci&oacute;n no se puede deshacer.
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-danger ms-1" onclick="confirmarEliminarViaje()">Eliminar</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        const API_VIAJES = 'http://localhost:50222/api';
-        let viajeIdEliminar = null;
-
-        var origenesAll = [], destinosAll = [];
-        var origenesData = {}, destinosData = {};
-        var mapaViaje = null, rutaViajeLayer = null, marcadoresViaje = [];
-        var choferSearchTimer = null;
-
-        function usuarioActual() { return localStorage.getItem('username') || 'sistema'; }
-        function formatearParaInput(f) { return f ? String(f).substring(0, 16) : ''; }
-
-        function parsearError(xhr) {
-            try {
-                var r = xhr.responseJSON;
-                if (!r && xhr.responseText) { r = JSON.parse(xhr.responseText); }
-                if (Array.isArray(r)) { return r.map(function (e) { return e.ErrorMessage || e; }).join(' '); }
-                if (r && r.Message) { return r.Message; }
-                if (r && r.ExceptionMessage) { return r.ExceptionMessage; }
-            } catch (e) { }
-            return 'Ocurrió un error. Revise los datos e intente nuevamente.';
-        }
-        function mostrarAlertaModal(msg) { $('#alertaCompletaCampos').html(msg).show(); }
-        function setTarifaInfo(txt, tipo) {
-            $('#tarifaInfo').removeClass('text-muted text-success text-danger')
-                .addClass(tipo === 'ok' ? 'text-success' : (tipo === 'error' ? 'text-danger' : 'text-muted'))
-                .text(txt);
-        }
-
-        function initMapaViaje() {
-            if (mapaViaje || typeof L === 'undefined') return;
-            mapaViaje = L.map('mapaViaje').setView([-34.6, -58.4], 5);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(mapaViaje);
-        }
-        function limpiarRutaViaje() {
-            if (mapaViaje && rutaViajeLayer) { mapaViaje.removeLayer(rutaViajeLayer); rutaViajeLayer = null; }
-            if (mapaViaje) { marcadoresViaje.forEach(function (m) { mapaViaje.removeLayer(m); }); }
-            marcadoresViaje = [];
-            msgMapa('Seleccioná origen y destino para calcular la distancia.');
-        }
-        function construirDireccion(o) {
-            if (!o) return '';
-            var partes = [];
-            var ca = ((o.Calle || '').trim() + ' ' + (o.AlturaCalle || '').trim()).trim();
-            if (ca) partes.push(ca);
-            if (o.NombreLocalidad) partes.push((o.NombreLocalidad || '').trim());
-            if (o.NombreProvincia) partes.push((o.NombreProvincia || '').trim());
-            partes.push('Argentina');
-            return partes.join(', ');
-        }
-        function geocodificar(direccion) {
-            return $.ajax({ url: 'https://nominatim.openstreetmap.org/search', type: 'GET', data: { q: direccion, format: 'json', limit: 1, countrycodes: 'ar' } });
-        }
-        function msgMapa(txt, tipo) {
-            $('#mapaViajeMsg').removeClass('text-danger text-success text-muted')
-                .addClass(tipo === 'error' ? 'text-danger' : (tipo === 'ok' ? 'text-success' : 'text-muted')).text(txt);
-        }
-        function calcularRutaViaje() {
-            var oId = $('#origenSelect').val(), dId = $('#destinoSelect').val();
-            if (!oId || !dId) { msgMapa('Seleccioná origen y destino para calcular la distancia.'); return; }
-            var dirO = construirDireccion(origenesData[oId]), dirD = construirDireccion(destinosData[dId]);
-            initMapaViaje();
-            if (mapaViaje) { setTimeout(function () { mapaViaje.invalidateSize(); }, 50); }
-            msgMapa('Buscando ubicaciones...');
-            $.when(geocodificar(dirO), geocodificar(dirD)).done(function (r1, r2) {
-                var a = r1[0], b = r2[0];
-                if (!a || !a.length || !b || !b.length) { msgMapa('No se pudo ubicar el origen o el destino. Revisá las direcciones.', 'error'); return; }
-                var lat1 = parseFloat(a[0].lat), lon1 = parseFloat(a[0].lon), lat2 = parseFloat(b[0].lat), lon2 = parseFloat(b[0].lon);
-                msgMapa('Calculando ruta...');
-                $.ajax({ url: 'https://router.project-osrm.org/route/v1/driving/' + lon1 + ',' + lat1 + ';' + lon2 + ',' + lat2, type: 'GET', data: { overview: 'full', geometries: 'geojson' } })
-                    .done(function (rr) {
-                        if (!rr || rr.code !== 'Ok' || !rr.routes || !rr.routes.length) { msgMapa('No se pudo calcular la ruta entre esos puntos.', 'error'); return; }
-                        var route = rr.routes[0], km = (route.distance / 1000).toFixed(1);
-                        $('#distanciaKm').val(km);
-                        var coords = route.geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
-                        if (rutaViajeLayer) mapaViaje.removeLayer(rutaViajeLayer);
-                        marcadoresViaje.forEach(function (m) { mapaViaje.removeLayer(m); });
-                        rutaViajeLayer = L.polyline(coords, { color: '#435ebe', weight: 5 }).addTo(mapaViaje);
-                        var m1 = L.marker([lat1, lon1]).addTo(mapaViaje).bindPopup('Origen');
-                        var m2 = L.marker([lat2, lon2]).addTo(mapaViaje).bindPopup('Destino');
-                        marcadoresViaje = [m1, m2];
-                        mapaViaje.fitBounds(rutaViajeLayer.getBounds(), { padding: [20, 20] });
-                        msgMapa('Distancia: ' + km + ' km (cargada en el campo Distancia).', 'ok');
-                        if ($('input[name="tipoTarifa"]:checked').val() === 'km') { resolverTarifaKm(); }
-                    })
-                    .fail(function () { msgMapa('No se pudo calcular la ruta (servicio de routing no disponible).', 'error'); });
-            }).fail(function () { msgMapa('No se pudo geocodificar las direcciones.', 'error'); });
-        }
-
-        function cargarClientesViaje() {
-            var d = $.Deferred();
-            $.ajax({ url: API_VIAJES + '/Clientes', type: 'GET' })
-                .done(function (data) {
-                    var s = $('#clienteSelect').empty().append('<option value="">Seleccione un cliente</option>');
-                    (data || []).forEach(function (c) { s.append('<option value="' + c.Cliente_ID + '">' + c.Razon_Social + '</option>'); });
-                })
-                .always(function () { d.resolve(); });
-            return d.promise();
-        }
-        function cargarCamionesViaje() {
-            var d = $.Deferred();
-            $.ajax({ url: API_VIAJES + '/Camiones', type: 'GET' })
-                .done(function (data) {
-                    var s = $('#camionSelect').empty().append('<option value="">Seleccione un camión</option>');
-                    (data || []).forEach(function (cm) { s.append('<option value="' + cm.Camion_ID + '">' + (cm.Dominio || '').trim() + '</option>'); });
-                })
-                .always(function () { d.resolve(); });
-            return d.promise();
-        }
-        function cargarOrigenesDestinos() {
-            var d = $.Deferred();
-            var p1 = $.ajax({ url: API_VIAJES + '/Origen', type: 'GET' }).done(function (data) { origenesAll = data || []; origenesData = {}; origenesAll.forEach(function (o) { origenesData[o.Origen_ID] = o; }); }).fail(function () { origenesAll = []; });
-            var p2 = $.ajax({ url: API_VIAJES + '/Destino', type: 'GET' }).done(function (data) { destinosAll = data || []; destinosData = {}; destinosAll.forEach(function (o) { destinosData[o.Destino_ID] = o; }); }).fail(function () { destinosAll = []; });
-            $.when(p1, p2).always(function () { d.resolve(); });
-            return d.promise();
-        }
-        function filtrarOrigenDestino(clienteId, origenSel, destinoSel) {
-            var so = $('#origenSelect'), sd = $('#destinoSelect');
-            if (!clienteId) {
-                so.prop('disabled', true).html('<option value="">Primero seleccione un cliente</option>');
-                sd.prop('disabled', true).html('<option value="">Primero seleccione un cliente</option>');
-                return;
-            }
-            so.prop('disabled', false).empty().append('<option value="">Seleccione un origen</option>');
-            origenesAll.filter(function (o) { return o.ClienteID === clienteId; }).forEach(function (o) { so.append('<option value="' + o.Origen_ID + '">' + o.Descripcion + '</option>'); });
-            sd.prop('disabled', false).empty().append('<option value="">Seleccione un destino</option>');
-            destinosAll.filter(function (o) { return o.ClienteID === clienteId; }).forEach(function (o) { sd.append('<option value="' + o.Destino_ID + '">' + o.Descripcion + '</option>'); });
-            if (origenSel) so.val(origenSel);
-            if (destinoSel) sd.val(destinoSel);
-        }
-        function onClienteChangeViaje() {
-            var cid = parseInt($('#clienteSelect').val()) || 0;
-            filtrarOrigenDestino(cid, null, null);
-            $('#distanciaKm').val(''); $('#tarifaFijaId').val(''); $('#tarifaKmId').val('');
-            limpiarRutaViaje();
-            setTarifaInfo('Completá cliente, origen y destino para cargar o calcular la tarifa.');
-        }
-
-        function resolverTarifa() {
-            var tipo = $('input[name="tipoTarifa"]:checked').val();
-            if (tipo === 'fija') { resolverTarifaFija(); }
-            else if (tipo === 'km') { resolverTarifaKm(); }
-        }
-        function resolverTarifaFija() {
-            var c = $('#clienteSelect').val(), o = $('#origenSelect').val(), d = $('#destinoSelect').val();
-            $('#tarifaKmId').val('');
-            if (!c || !o || !d) { $('#tarifaFijaId').val(''); setTarifaInfo('Para la tarifa fija: elegí cliente, origen y destino.'); return; }
-            setTarifaInfo('Buscando tarifa fija...');
-            $.ajax({ url: API_VIAJES + '/TarifasFijas/PorRuta', type: 'GET', data: { clienteId: c, origenId: o, destinoId: d } })
-                .done(function (r) { $('#tarifaFijaId').val(r.TarifaFija_ID); setTarifaInfo('Tarifa fija #' + r.TarifaFija_ID + ' — Valor neto: $' + r.ValorFijoNeto, 'ok'); })
-                .fail(function () { $('#tarifaFijaId').val(''); setTarifaInfo('No hay tarifa fija cargada para esa ruta (cliente/origen/destino).', 'error'); });
-        }
-        function resolverTarifaKm() {
-            var fi = $('#fechaInicio').val(), ff = $('#fechaFin').val(), km = $('#distanciaKm').val();
-            $('#tarifaFijaId').val('');
-            if (!fi || !ff) { $('#tarifaKmId').val(''); setTarifaInfo('Para la tarifa por km: completá las fechas de inicio y fin.'); return; }
-            if (!km || parseFloat(km) <= 0) { $('#tarifaKmId').val(''); setTarifaInfo('Para la tarifa por km: elegí origen y destino para calcular la distancia.'); return; }
-            setTarifaInfo('Calculando tarifa por km...');
-            $.ajax({ url: API_VIAJES + '/TarifasKm/Calcular', type: 'GET', data: { fechaInicio: fi, fechaFin: ff, km: km } })
-                .done(function (r) { $('#tarifaKmId').val(r.TarifaKm_ID); setTarifaInfo('Tarifa por km #' + r.TarifaKm_ID + ' — $' + r.ValorKm + '/km · Monto: $' + r.MontoCalculado, 'ok'); })
-                .fail(function (xhr) { $('#tarifaKmId').val(''); setTarifaInfo('No hay tarifa por km para ese período y distancia. ' + parsearError(xhr), 'error'); });
-        }
-
-        function buscarChoferInput() {
-            var q = $('#choferBuscar').val().trim();
-            $('#choferSelectId').val('');
-            clearTimeout(choferSearchTimer);
-            if (q.length < 2) { $('#choferResultados').hide().empty(); return; }
-            choferSearchTimer = setTimeout(function () {
-                $.ajax({ url: API_VIAJES + '/Choferes/Buscar', type: 'GET', data: { busqueda: q, estadoChofer: 'Activo', page: 1, pageSize: 8 } })
-                    .done(function (data) {
-                        var res = (data && data.Results) || [];
-                        var box = $('#choferResultados').empty();
-                        if (!res.length) { box.append('<span class="list-group-item">Sin resultados</span>').show(); return; }
-                        res.forEach(function (ch) {
-                            var texto = ch.Apellido + ', ' + ch.Nombre + ' (DNI ' + (ch.DNI || '').trim() + ')';
-                            $('<button type="button" class="list-group-item list-group-item-action"></button>')
-                                .text(texto).on('click', function () { seleccionarChofer(ch.Chofer_ID, texto); }).appendTo(box);
-                        });
-                        box.show();
-                    })
-                    .fail(function () { $('#choferResultados').hide().empty(); });
-            }, 300);
-        }
-        function seleccionarChofer(id, texto) { $('#choferSelectId').val(id); $('#choferBuscar').val(texto); $('#choferResultados').hide().empty(); }
-
-        function resetFormViaje() {
-            document.getElementById('FormAltaViaje').reset();
-            if (window.fpInicio) fpInicio.clear();
-            if (window.fpFin) fpFin.clear();
-            $('#viajeIdEdicion').val(''); $('#choferSelectId').val(''); $('#tarifaFijaId').val(''); $('#tarifaKmId').val('');
-            $('#choferBuscar').val(''); $('#choferResultados').hide().empty();
-            $('input[name="tipoTarifa"]').prop('checked', false);
-            $('#origenSelect').prop('disabled', true).html('<option value="">Primero seleccione un cliente</option>');
-            $('#destinoSelect').prop('disabled', true).html('<option value="">Primero seleccione un cliente</option>');
-            $('#alertaCompletaCampos').hide().empty();
-            $('#distanciaKm').val('');
-            setTarifaInfo('Completá cliente, origen y destino para cargar o calcular la tarifa.');
-            limpiarRutaViaje();
-        }
-
-        function abrirModalAltaViaje() {
-            resetFormViaje();
-            $('#ModalAltaViajelabel').text('Registrar viaje');
-            cargarClientesViaje();
-            cargarCamionesViaje();
-            cargarOrigenesDestinos();
-            $('#ModalAltaViaje').modal('show');
-        }
-
-        function abrirModalEditarViaje(id) {
-            resetFormViaje();
-            $('#viajeIdEdicion').val(id);
-            $('#ModalAltaViajelabel').text('Editar viaje');
-            $.when(cargarClientesViaje(), cargarCamionesViaje(), cargarOrigenesDestinos()).always(function () {
-                $.ajax({ url: API_VIAJES + '/Viajes/' + id, type: 'GET' })
-                    .done(function (v) {
-                        $('#clienteSelect').val(v.ClienteID);
-                        filtrarOrigenDestino(v.ClienteID, v.OrigenID, v.DestinoID);
-                        $('#camionSelect').val(v.CamionID);
-                        $('#distanciaKm').val((v.Distancia_KM || '').toString().trim());
-                        $('#numeroRemito').val(v.Num_Remito);
-                        $('#numeroCarga').val(v.Num_de_Carga);
-                        if (window.fpInicio) fpInicio.setDate(v.Fecha_Inicio, true); else $('#fechaInicio').val(formatearParaInput(v.Fecha_Inicio));
-                        if (window.fpFin) fpFin.setDate(v.Fecha_Fin, true); else $('#fechaFin').val(formatearParaInput(v.Fecha_Fin));
-                        if (v.TarifaFijaID && v.TarifaFijaID > 0) {
-                            $('#tarifaTipoFija').prop('checked', true); $('#tarifaFijaId').val(v.TarifaFijaID);
-                            setTarifaInfo('Tarifa fija asignada #' + v.TarifaFijaID + '.', 'ok');
-                        } else if (v.TarifaKmID && v.TarifaKmID > 0) {
-                            $('#tarifaTipoKm').prop('checked', true); $('#tarifaKmId').val(v.TarifaKmID);
-                            setTarifaInfo('Tarifa por km asignada #' + v.TarifaKmID + '.', 'ok');
-                        }
-                        if (v.ChoferID && v.ChoferID > 0) {
-                            $.ajax({ url: API_VIAJES + '/Choferes/' + v.ChoferID, type: 'GET' })
-                                .done(function (ch) { $('#choferSelectId').val(ch.Chofer_ID); $('#choferBuscar').val(ch.Apellido + ', ' + ch.Nombre + ' (DNI ' + (ch.DNI || '').trim() + ')'); })
-                                .fail(function () { });
-                        }
-                        $('#ModalAltaViaje').modal('show');
-                    })
-                    .fail(function () { alert('No se pudo cargar el viaje seleccionado.'); });
-            });
-        }
-
-        function construirViajeDto() {
-            var tipo = $('input[name="tipoTarifa"]:checked').val();
-            return {
-                OrigenID: parseInt($('#origenSelect').val()) || 0,
-                DestinoID: parseInt($('#destinoSelect').val()) || 0,
-                Distancia_KM: ($('#distanciaKm').val() || '').toString().trim(),
-                Num_Remito: ($('#numeroRemito').val() || '').trim(),
-                Num_de_Carga: ($('#numeroCarga').val() || '').trim(),
-                Fecha_Inicio: $('#fechaInicio').val(),
-                Fecha_Fin: $('#fechaFin').val(),
-                ChoferID: parseInt($('#choferSelectId').val()) || 0,
-                CamionID: parseInt($('#camionSelect').val()) || 0,
-                TarifaFijaID: tipo === 'fija' ? (parseInt($('#tarifaFijaId').val()) || 0) : 0,
-                TarifaKmID: tipo === 'km' ? (parseInt($('#tarifaKmId').val()) || 0) : 0,
-                ClienteID: parseInt($('#clienteSelect').val()) || 0,
-                Usu_Alta: usuarioActual(),
-                Usu_Modi: usuarioActual()
-            };
-        }
-        function guardarViaje() {
-            var dto = construirViajeDto();
-            var tipo = $('input[name="tipoTarifa"]:checked').val();
-            var falt = [];
-            if (!dto.ClienteID) falt.push('Cliente');
-            if (!dto.OrigenID) falt.push('Origen');
-            if (!dto.DestinoID) falt.push('Destino');
-            if (!dto.CamionID) falt.push('Camión');
-            if (!dto.Fecha_Inicio) falt.push('Fecha de inicio');
-            if (!dto.Fecha_Fin) falt.push('Fecha de fin');
-            if (!tipo) falt.push('Tipo de tarifa');
-            else if (tipo === 'fija' && !dto.TarifaFijaID) falt.push('Tarifa fija (no se encontró para esa ruta)');
-            else if (tipo === 'km' && !dto.TarifaKmID) falt.push('Tarifa por km (no se pudo calcular)');
-            if (falt.length) { mostrarAlertaModal('Complete/revise: ' + falt.join(', ') + '.'); return; }
-
-            var id = $('#viajeIdEdicion').val();
-            var esEdicion = id !== '' && id != null;
-            $.ajax({
-                url: esEdicion ? (API_VIAJES + '/Viajes/' + id) : (API_VIAJES + '/Viajes'),
-                type: esEdicion ? 'PUT' : 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify(dto),
-                success: function () {
-                    $('#ModalAltaViaje').modal('hide');
-                    alert(esEdicion ? 'Viaje actualizado correctamente.' : 'Viaje registrado correctamente.');
-                    buscarViajes(1);
-                },
-                error: function (xhr) { mostrarAlertaModal(parsearError(xhr)); }
-            });
-        }
-
-        function abrirModalEliminarViaje(id, estado) { viajeIdEliminar = id; $('#confirmarEliminarViajeModal').modal('show'); }
-        function confirmarEliminarViaje() {
-            if (!viajeIdEliminar) return;
-            $.ajax({ url: API_VIAJES + '/Viajes/' + viajeIdEliminar, type: 'DELETE' })
-                .done(function () { $('#confirmarEliminarViajeModal').modal('hide'); alert('Viaje eliminado correctamente.'); viajeIdEliminar = null; buscarViajes(1); })
-                .fail(function (xhr) { $('#confirmarEliminarViajeModal').modal('hide'); alert('No se pudo eliminar el viaje. ' + parsearError(xhr)); });
-        }
-        function abrirModalEstadoViaje(id, estado) { alert('La activación/inactivación de viajes no está disponible en esta versión.'); }
-
-        $(document).ready(function () {
-            if (window.flatpickr) {
-                window.fpInicio = flatpickr('#fechaInicio', { enableTime: true, time_24hr: true, dateFormat: 'Y-m-d H:i', allowInput: true, onChange: function () { if ($('input[name="tipoTarifa"]:checked').val() === 'km') resolverTarifaKm(); } });
-                window.fpFin = flatpickr('#fechaFin', { enableTime: true, time_24hr: true, dateFormat: 'Y-m-d H:i', allowInput: true, onChange: function () { if ($('input[name="tipoTarifa"]:checked').val() === 'km') resolverTarifaKm(); } });
-            }
-            $('#ModalAltaViaje').on('shown.bs.modal', function () { initMapaViaje(); if (mapaViaje) { setTimeout(function () { mapaViaje.invalidateSize(); }, 150); } });
-            $('#clienteSelect').on('change', onClienteChangeViaje);
-            $('#origenSelect, #destinoSelect').on('change', function () {
-                if ($('#origenSelect').val() && $('#destinoSelect').val()) { calcularRutaViaje(); }
-                if ($('input[name="tipoTarifa"]:checked').val() === 'fija') { resolverTarifaFija(); }
-            });
-            $('input[name="tipoTarifa"]').on('change', resolverTarifa);
-            $('#choferBuscar').on('input', buscarChoferInput);
-            $(document).on('click', function (e) { if (!$(e.target).closest('#choferBuscar, #choferResultados').length) { $('#choferResultados').hide(); } });
-            $('#confirmarBtn').on('click', function (e) { e.preventDefault(); guardarViaje(); });
-        });
-
-    </script>
-
+    <script src="assets/extensions/flatpickr/l10n/es.js"></script>
+    <script src="assets/static/gestionContenido.js"></script>
+    <script src="assets/static/js/sgtl-ui.js"></script>
+    <script src="assets/static/js/header.js"></script>
+    <script src="assets/static/js/footer.js"></script>
+    <script src="assets/static/js/select-cliente-predictivo.js"></script>
+    <script src="assets/static/js/orden-del-dia.js"></script>
+    <script src="assets/static/js/cambios-tarifa.js"></script>
+    <script src="assets/static/js/viaje-detalle.js"></script>
+    <script src="assets/static/js/busqueda-viajes.js"></script>
+    <script src="assets/static/js/google-maps.js"></script>
+    <script src="assets/static/js/alta-rapida-ubicacion.js"></script>
+    <script src="assets/static/js/viaje-registro.js"></script>
+    <script src="assets/static/js/viaje-estado.js"></script>
+    <script src="assets/static/js/viaje-combos.js"></script>
+    <script src="assets/static/js/viaje-mapa.js"></script>
+    <script src="assets/static/js/gestion-viajes.js"></script>
 </body>
-
 
 </html>
