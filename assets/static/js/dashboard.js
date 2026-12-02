@@ -308,6 +308,33 @@
             }
         };
     }
+    function calorEstadoCliente(viajes) {
+        if (!visible('calor-estadocliente')) return;
+        if (!viajes.length) { aviso('calor-estadocliente', 'No hay viajes en el período.'); return; }
+        var columnas = [
+            { clave: 'pendiente', corto: 'Pendiente', largo: 'Pendiente' },
+            { clave: 'entregado', corto: 'Entregado', largo: 'Entregado' },
+            { clave: 'facturar', corto: 'Por facturar', largo: 'Por facturar' },
+            { clave: 'sinCarga', corto: 'Sin carga', largo: 'Sin carga' }
+        ];
+        var indice = { pendiente: 0, entregado: 1, facturar: 2, sinCarga: 3 };
+        var clientes = ranking(viajes, clienteDe);
+        var filas = clientes.nombres.map(function (nombre) { return { nombre: nombre, valores: ceros(columnas.length) }; });
+        viajes.forEach(function (viaje) {
+            var estado = viaje.Estado || 'Registrado';
+            var clave = (estado === 'Registrado' || estado === 'En_viaje') ? 'pendiente'
+                : (estado === 'Sin_carga' || (estado === 'Facturado' && viaje.Falso_Flete)) ? 'sinCarga'
+                : estado === 'Listo_para_facturar' ? 'facturar' : 'entregado';
+            filas[clientes.lugar(viaje)].valores[indice[clave]]++;
+        });
+        mapaCalor(nodo('calor-estadocliente'), {
+            encabezado: 'Cliente', esquina: 'Cliente ↓ · estado →', columnas: columnas, filas: filas,
+            sinDato: 'Sin viajes', unidad: ' viajes', formato: kmTexto, total: cantidadViajes,
+            globo: function (fila, columna, valor) {
+                return fila.nombre + ' · ' + columnas[columna].largo + ': ' + (valor ? cantidadViajes(valor) : 'sin viajes');
+            }
+        });
+    }
     var geoProvincias = null;
     var mapaDestinos = null;
     var tokenMapa = 0;
@@ -500,6 +527,7 @@
             return isFinite(importe) ? importe : null;
         }, function (viaje) { return viaje.CamionID; }, dominioDe, 'Sin camión');
         calorRecorridos(viajes);
+        calorEstadoCliente(viajes);
         calorRechazos(viajes);
         dibujar('calor-camiones', 'titulo-kmcamionmes', 'Km por camión y por ' + semana, camiones, Object.assign(opcionesKm('Camión', columnas, camiones.filas), { vacio: 'No hay km cargados en el período.' }));
         dibujar('calor-choferes', 'titulo-kmchofermes', 'Km por chofer y por ' + semana, choferes, Object.assign(opcionesKm('Chofer', columnas, choferes.filas), { vacio: 'No hay km cargados en el período.' }));
@@ -988,7 +1016,7 @@
         var fechasAnteriores = { fechaDesde: SGTL.fechaISO(desdeAnterior), fechaHasta: SGTL.fechaISO(hastaAnterior) };
         var hayNumeros = nodo('kpi-viajes') || nodo('kpi-km') || nodo('costo-promedio-texto');
         MAPAS.forEach(function (id) { if (visible(id)) aviso(id, 'Cargando…'); });
-        if (MAPAS.slice(0, 5).some(visible) || hayNumeros) {
+        if (MAPAS.slice(0, 5).some(visible) || hayNumeros || visible('calor-estadocliente')) {
             Promise.all([pedir('/tableros/viajes', fechas), pedir('/tableros/viajes', fechasAnteriores)]).then(function (respuestas) {
                 if (numero !== pedido) return;
                 var viajes = viajesDe(respuestas[0]);
@@ -1017,6 +1045,7 @@
                 var comparativa = nodo('comparativa-meses');
                 if (comparativa) comparativa.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">' + texto + '</td></tr>';
                 aviso('clientes-mes', error.message);
+                aviso('calor-estadocliente', error.message);
             });
         }
         if (visible('calor-provincias')) {
