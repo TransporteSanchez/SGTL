@@ -307,10 +307,10 @@
                 return fila.nombre + ' · ' + columnas[indice].largo + ': ' + (valor > 0 ? kmTotal(valor) + ' en ' + cantidadViajes(fila.viajes[indice]) : 'sin km');
             }
         };
-    }    
+    }
     var geoProvincias = null;
     var mapaDestinos = null;
-    var tokenMapa = 0;    
+    var tokenMapa = 0;
     var granoMapa = 'provincia';
     var viajesDestino = [];
     var provinciaElegida = 0;

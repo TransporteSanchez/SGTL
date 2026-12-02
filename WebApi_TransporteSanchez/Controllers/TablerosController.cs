@@ -107,7 +107,6 @@ SELECT v.Viaje_ID,
        COALESCE(NULLIF(LTRIM(RTRIM(cl.Razon_Social)), N''), N'Sin nombre') AS Cliente,
        COALESCE(LTRIM(RTRIM(o.Descripcion)), N'') AS Origen,
        COALESCE(LTRIM(RTRIM(d.Descripcion)), N'') AS Destino,
-       COALESCE(NULLIF(LTRIM(RTRIM(pd.Nombre_Provincia)), N''), N'') AS ProvinciaDestino,
        CAST(v.Importe AS decimal(18,2)) AS Importe
 FROM dbo.VIAJES v
 LEFT JOIN dbo.CLIENTES cl ON cl.Cliente_ID = v.ClienteID
@@ -115,11 +114,10 @@ LEFT JOIN dbo.CHOFERES ch ON ch.Chofer_ID = v.ChoferID
 LEFT JOIN dbo.CAMIONES ca ON ca.Camion_ID = v.CamionID
 LEFT JOIN dbo.ORIGEN o ON o.Origen_ID = v.OrigenID
 LEFT JOIN dbo.DESTINO d ON d.Destino_ID = v.DestinoID
-LEFT JOIN dbo.PROVINCIAS pd ON pd.Prov_ID = d.ProvID
 WHERE v.Estado <> N'Cancelado'
   AND v.Fecha_Inicio >= @desde AND v.Fecha_Inicio < @hasta
 ORDER BY v.Fecha_Inicio, v.Viaje_ID;";
-                private const string SqlDestinosPeriodo = @"
+        private const string SqlDestinosPeriodo = @"
 SELECT v.Viaje_ID,
        v.Fecha_Fin,
        v.Estado,
@@ -428,7 +426,6 @@ ORDER BY v.Fecha_Fin, v.Viaje_ID;";
         public string Cliente { get; set; }
         public string Origen { get; set; }
         public string Destino { get; set; }
-        public string ProvinciaDestino { get; set; }
         public decimal? Importe { get; set; }
     }
     public sealed class ViajeDestino

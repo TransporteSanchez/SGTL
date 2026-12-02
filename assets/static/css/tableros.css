@@ -178,13 +178,11 @@
     stroke-width: 1.5px;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
+    fill-opacity: 1;
 }
 
 .dash-mapa path:hover {
     stroke: var(--sgtl-texto);
-}
-.dash-mapa path {
-    fill-opacity: 1;
 }
 
 .dash-mapa-activa {
@@ -194,7 +192,4 @@
 .leaflet-container {
     background: transparent;
     font-family: inherit;
-}
-.dash-mapa path[data-provincia] {
-    cursor: pointer;
 }
