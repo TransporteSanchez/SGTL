@@ -44,6 +44,8 @@
     let minutosRuta = null;
     let solicitudRuta = 0;
     let ordenListado;
+    let presupuestoCambioEstado = null;
+    let guardandoCambioEstado = false;
 
     const el = id => document.getElementById(id);
 
@@ -954,33 +956,219 @@
             (p.origen || '') + ' → ' + (p.destino || '');
     }
 
-    function abrirEstado(p) {
-        SGTL.reiniciarFormulario(
-            '#formEstadoPresupuesto',
-            '#avisoEstadoPresupuesto'
+    async function abrirEstado(p, boton) {
+        if (abriendoDetalle ||
+            abriendoEdicion ||
+            guardandoPresupuesto ||
+            guardandoCambioEstado ||
+            document.querySelector('.modal.show')) return;
+
+        abriendoDetalle = true;
+        presupuestoCambioEstado = null;
+        el('btnGuardarEstadoPresupuesto').disabled = true;
+
+        const listo = SGTL.procesando(boton);
+
+        try {
+            const detalle = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' +
+                    encodeURIComponent(p.id),
+                type: 'GET',
+                cache: false
+            }, 'No se pudo abrir el presupuesto para cambiar el estado. Probá de nuevo.');
+
+            if (document.querySelector('.modal.show')) return;
+
+            const actual = detalle && detalle.Presupuesto;
+
+            if (!actual ||
+                String(actual.id) !== String(p.id) ||
+                typeof detalle.Version !== 'string' ||
+                !detalle.Version.trim() ||
+                !Object.keys(ESTADOS).includes(actual.estado)) {
+
+                throw new Error('Respuesta de detalle incompleta.');
+            }
+
+            if (actual.viajeId) {
+                SGTL.toastError(
+                    'El presupuesto ya tiene un viaje generado y no permite cambiar el estado.'
+                );
+
+                await cargarListado();
+                return;
+            }
+
+            SGTL.reiniciarFormulario(
+                '#formEstadoPresupuesto',
+                '#avisoEstadoPresupuesto'
+            );
+
+            el('resumenEstadoPresupuesto').textContent = resumen(actual);
+
+            el('estadoActualPresupuesto').innerHTML =
+                etiquetaEstado(actual);
+
+            SGTL.opcionesEstado(
+                '#opcionesEstadoPresupuesto',
+                'estadoPresupuestoNuevo',
+                Object.keys(ESTADOS)
+                    .filter(estado => estado !== actual.estado)
+                    .map(estado => ({
+                        valor: estado,
+                        etiqueta: SGTL.estado(
+                            estado,
+                            estado,
+                            ESTADOS[estado].color
+                        ),
+                        texto: ESTADOS[estado].texto
+                    }))
+            );
+
+            presupuestoCambioEstado = {
+                id: actual.id,
+                estado: actual.estado,
+                version: detalle.Version
+            };
+
+            el('btnGuardarEstadoPresupuesto').disabled = false;
+
+            SGTL.modal('#modalEstadoPresupuesto', 'show');
+        } catch (error) {
+            const noExiste = error.xhr &&
+                error.xhr.status === 404;
+
+            SGTL.toastError(noExiste
+                ? 'El presupuesto ya no está disponible.'
+                : error.mensajeUsuario ||
+                'No se pudo abrir el presupuesto para cambiar el estado. Probá de nuevo.');
+
+            if (noExiste) await cargarListado();
+        } finally {
+            listo();
+            abriendoDetalle = false;
+        }
+    }
+
+    async function guardarEstadoPresupuesto(evento) {
+        evento.preventDefault();
+
+        if (guardandoCambioEstado) return;
+
+        if (!presupuestoCambioEstado) {
+            SGTL.avisoFormulario(
+                '#avisoEstadoPresupuesto',
+                'Cerrá esta ventana y volvé a abrir Cambiar estado.'
+            );
+            return;
+        }
+
+        const nuevoEstado = SGTL.estadoElegido(
+            '#opcionesEstadoPresupuesto'
         );
 
-        el('resumenEstadoPresupuesto').textContent = resumen(p);
-        el('estadoActualPresupuesto').innerHTML = etiquetaEstado(p);
+        if (!Object.keys(ESTADOS).includes(nuevoEstado) ||
+            nuevoEstado === presupuestoCambioEstado.estado) {
 
-        SGTL.opcionesEstado(
-            '#opcionesEstadoPresupuesto',
-            'estadoPresupuestoNuevo',
-            Object.keys(ESTADOS)
-                .filter(estado => estado !== p.estado)
-                .map(estado => ({
-                    valor: estado,
-                    etiqueta: SGTL.estado(estado, estado, ESTADOS[estado].color),
-                    texto: ESTADOS[estado].texto
-                }))
+            SGTL.avisoFormulario(
+                '#avisoEstadoPresupuesto',
+                'Seleccioná un estado nuevo.'
+            );
+
+            const primeraOpcion = el('opcionesEstadoPresupuesto')
+                .querySelector('input[type="radio"]');
+
+            if (primeraOpcion) primeraOpcion.focus();
+
+            return;
+        }
+
+        const presupuesto = presupuestoCambioEstado;
+
+        const opciones = Array.from(
+            el('opcionesEstadoPresupuesto')
+                .querySelectorAll('input[type="radio"]')
         );
 
-        SGTL.avisoFormulario(
-            '#avisoEstadoPresupuesto',
-            'El cambio de estado todavía no está disponible.'
+        guardandoCambioEstado = true;
+
+        const listo = SGTL.procesando(
+            '#btnGuardarEstadoPresupuesto'
         );
 
-        SGTL.modal('#modalEstadoPresupuesto', 'show');
+        opciones.forEach(opcion => {
+            opcion.disabled = true;
+        });
+
+        SGTL.avisoFormulario('#avisoEstadoPresupuesto', '');
+
+        let respuesta;
+        let guardado = false;
+        let recargarListado = false;
+
+        try {
+            respuesta = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' +
+                    encodeURIComponent(presupuesto.id) +
+                    '/Estado',
+                type: 'PUT',
+                contentType: 'application/json; charset=utf-8',
+                processData: false,
+                data: JSON.stringify({
+                    Estado: nuevoEstado,
+                    EstadoActual: presupuesto.estado,
+                    Version: presupuesto.version
+                })
+            }, 'No se pudo cambiar el estado del presupuesto. Probá de nuevo.');
+
+            guardado = true;
+            recargarListado = true;
+        } catch (error) {
+            const estadoHttp = error.xhr && error.xhr.status;
+
+            const requiereReabrir =
+                estadoHttp === 404 || estadoHttp === 409;
+
+            if (requiereReabrir) {
+                presupuestoCambioEstado = null;
+                recargarListado = true;
+            }
+
+            const mensaje = estadoHttp === 404
+                ? 'El presupuesto ya no está disponible.'
+                : error.mensajeUsuario ||
+                'No se pudo cambiar el estado del presupuesto. Probá de nuevo.';
+
+            SGTL.avisoFormulario(
+                '#avisoEstadoPresupuesto',
+                mensaje + (requiereReabrir
+                    ? ' Cerrá esta ventana y volvé a abrir Cambiar estado.'
+                    : '')
+            );
+        } finally {
+            listo();
+            guardandoCambioEstado = false;
+
+            opciones.forEach(opcion => {
+                opcion.disabled = false;
+            });
+
+            el('btnGuardarEstadoPresupuesto').disabled =
+                !presupuestoCambioEstado;
+        }
+
+        if (guardado) {
+            SGTL.modal('#modalEstadoPresupuesto', 'hide');
+
+            SGTL.toastExito(
+                respuesta && respuesta.Message ||
+                'Estado del presupuesto actualizado.'
+            );
+        }
+
+        if (recargarListado) {
+            await cargarListado();
+        }
     }
 
     function abrirViaje(p) {
@@ -1410,12 +1598,22 @@
             guardarPresupuesto
         );
 
+        el('formEstadoPresupuesto').addEventListener(
+            'submit',
+            guardarEstadoPresupuesto
+        );
+
+        el('modalEstadoPresupuesto').addEventListener(
+            'hidden.bs.modal',
+            evento => {
+                if (evento.target !== el('modalEstadoPresupuesto')) return;
+
+                presupuestoCambioEstado = null;
+                el('btnGuardarEstadoPresupuesto').disabled = true;
+            }
+        );
+
         const pendientes = [
-            [
-                'formEstadoPresupuesto',
-                'avisoEstadoPresupuesto',
-                'El cambio de estado todavía no está disponible.'
-            ],
             [
                 'formGenerarViaje',
                 'avisoGenerarViaje',
@@ -1468,7 +1666,7 @@
                 p.estado === 'Pendiente' && !p.viajeId) {
                 abrirEdicion(p, boton);
             } else if (boton.dataset.accion === 'estado' && !p.viajeId) {
-                abrirEstado(p);
+                abrirEstado(p, boton);
             } else if (boton.dataset.accion === 'siguiente' &&
                 p.estado === 'Aceptado' &&
                 (!p.viajeId || p.viajeEstado === 'Cancelado')) {

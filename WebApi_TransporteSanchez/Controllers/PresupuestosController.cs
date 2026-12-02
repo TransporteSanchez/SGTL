@@ -15,6 +15,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
 using WebApi_TransporteSanchez.Tarifas;
+using WebApi_TransporteSanchez.Viajes;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
@@ -180,6 +181,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 return Ok(new
                 {
                     Presupuesto = datos,
+                    Version = VersionDatos(fila.Datos),
                     FechaAlta = fila.FechaAlta,
                     FechaModificacion = fila.FechaModificacion
                 });
@@ -1144,6 +1146,378 @@ namespace WebApi_TransporteSanchez.Controllers
             }
 
             return Guardar(id, entrada);
+        }
+
+        public sealed class CambioEstadoEntrada
+        {
+            public string Estado { get; set; }
+            public string EstadoActual { get; set; }
+            public string Version { get; set; }
+        }
+
+        [HttpPut, Route("{id:int}/Estado")]
+        public IHttpActionResult CambiarEstado(
+            int id,
+            [FromBody] CambioEstadoEntrada entrada)
+        {
+            return Ejecutar(db =>
+            {
+                if (id <= 0)
+                {
+                    return BadRequest("Indicá un presupuesto válido.");
+                }
+
+                var estados = new[]
+                {
+            "Pendiente",
+            "Aceptado",
+            "Rechazado"
+        };
+
+                if (entrada == null || !estados.Contains(entrada.Estado))
+                {
+                    return BadRequest("Seleccioná un estado válido.");
+                }
+
+                if (!estados.Contains(entrada.EstadoActual)
+                    || string.IsNullOrWhiteSpace(entrada.Version))
+                {
+                    return BadRequest(
+                        "Volvé a abrir el presupuesto antes de cambiar el estado."
+                    );
+                }
+
+                using (var tx = db.Database.BeginTransaction(
+                    IsolationLevel.Serializable))
+                {
+                    var fila = db.Database.SqlQuery<FilaEdicion>(
+                        @"SELECT
+                Presupuesto_ID AS Id,
+                Datos,
+                Estado,
+                ViajeID,
+                FechaAlta
+                FROM dbo.PRESUPUESTOS WITH (UPDLOCK, HOLDLOCK)
+                WHERE Presupuesto_ID = @id",
+                        new SqlParameter("@id", id)
+                    ).SingleOrDefault();
+
+                    if (fila == null)
+                    {
+                        return NotFound();
+                    }
+
+                    if (fila.ViajeID.HasValue)
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "No se puede cambiar el estado de un presupuesto que ya tiene un viaje generado."
+                        });
+                    }
+
+                    if (fila.Estado != entrada.EstadoActual
+                        || !string.Equals(
+                            entrada.Version,
+                            VersionDatos(fila.Datos),
+                            StringComparison.Ordinal))
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El presupuesto cambió. Actualizá el listado y volvé a abrirlo."
+                        });
+                    }
+
+                    if (fila.Estado == entrada.Estado)
+                    {
+                        return BadRequest(
+                            "Seleccioná un estado diferente al actual."
+                        );
+                    }
+
+                    if (entrada.Estado == "Aceptado")
+                    {
+                        JObject datos;
+                        PresupuestoEntrada pedido;
+
+                        try
+                        {
+                            datos = JObject.Parse(fila.Datos);
+                            pedido = datos.ToObject<PresupuestoEntrada>();
+                        }
+                        catch (JsonException)
+                        {
+                            return Content(HttpStatusCode.Conflict, new
+                            {
+                                Message = "Revisá y guardá los datos del presupuesto antes de aceptarlo."
+                            });
+                        }
+
+                        var errores = new List<ValidationResult>();
+
+                        if (pedido == null
+                            || !Validator.TryValidateObject(
+                                pedido,
+                                new ValidationContext(pedido),
+                                errores,
+                                true))
+                        {
+                            return Content(HttpStatusCode.Conflict, new
+                            {
+                                Message = "Completá y guardá los datos del presupuesto antes de aceptarlo."
+                            });
+                        }
+
+                        if (pedido.FechaInicio.Value.Year < 1753
+                            || pedido.FechaFin.Value.Year < 1753)
+                        {
+                            return BadRequest(
+                                "Revisá las fechas del presupuesto."
+                            );
+                        }
+
+                        decimal importe;
+                        int tarifarioId;
+                        int vuelta;
+
+                        string textoVuelta = (string)datos["vuelta"];
+
+                        if (!decimal.TryParse(
+                                (string)datos["importe"],
+                                NumberStyles.Number,
+                                CultureInfo.InvariantCulture,
+                                out importe)
+                            || importe < 0
+                            || !int.TryParse(
+                                (string)datos["tarifarioId"],
+                                out tarifarioId)
+                            || tarifarioId <= 0
+                            || string.IsNullOrWhiteSpace(
+                                (string)datos["tarifaDetalle"])
+                            || (!string.IsNullOrWhiteSpace(textoVuelta)
+                                && (!int.TryParse(textoVuelta, out vuelta)
+                                    || (vuelta != 1 && vuelta != 2))))
+                        {
+                            return Content(HttpStatusCode.Conflict, new
+                            {
+                                Message = "Revisá y guardá la tarifa del presupuesto antes de aceptarlo."
+                            });
+                        }
+
+                        bool existeTarifario = db.Database.SqlQuery<int>(
+                            @"SELECT COUNT(*)
+                    FROM dbo.TARIFARIOS
+                    WHERE Tarifario_ID = @id",
+                            new SqlParameter("@id", tarifarioId)
+                        ).Single() > 0;
+
+                        if (!existeTarifario)
+                        {
+                            return Content(HttpStatusCode.Conflict, new
+                            {
+                                Message = "La tarifa del presupuesto ya no está disponible. Volvé a pendiente y guardalo de nuevo."
+                            });
+                        }
+
+                        JObject comprobacion;
+
+                        string error = PrepararDatos(
+                            db,
+                            pedido,
+                            out comprobacion
+                        );
+
+                        if (error != null)
+                        {
+                            return BadRequest(error);
+                        }
+
+                        var ocupados = Ocupacion.Errores(
+                            db,
+                            pedido.CamionId,
+                            pedido.ChoferId ?? 0,
+                            pedido.FechaInicio.Value,
+                            pedido.FechaFin.Value,
+                            0,
+                            id
+                        );
+
+                        if (ocupados.Any())
+                        {
+                            return Content(HttpStatusCode.Conflict, new
+                            {
+                                Message = "No se puede aceptar el presupuesto. "
+                                    + string.Join(
+                                        " ",
+                                        ocupados.Select(e => e.ErrorMessage)
+                                    )
+                            });
+                        }
+                    }
+
+                    var sujeto = OrdenDelDia.SujetoDePresupuesto(db, id);
+                    OrdenDelDia.Plan plan = null;
+
+                    if (sujeto != null && sujeto.Aplica)
+                    {
+                        if (entrada.Estado == "Aceptado")
+                        {
+                            sujeto.Estado = "Aceptado";
+
+                            plan = OrdenDelDia.Planificar(
+                                db,
+                                sujeto,
+                                null,
+                                "se aceptó el presupuesto #" + id
+                            );
+                        }
+                        else if (fila.Estado == "Aceptado")
+                        {
+                            plan = OrdenDelDia.Planificar(
+                                db,
+                                null,
+                                sujeto,
+                                "el presupuesto #" + id
+                                    + " pasó a " + entrada.Estado
+                            );
+                        }
+                    }
+
+                    int actualizados = db.Database.ExecuteSqlCommand(
+                        @"UPDATE dbo.PRESUPUESTOS
+                SET Estado = @estado,
+                    FechaModificacion = GETDATE()
+                WHERE Presupuesto_ID = @id
+                  AND Estado = @anterior
+                  AND ViajeID IS NULL",
+                        new SqlParameter("@estado", entrada.Estado),
+                        new SqlParameter("@anterior", fila.Estado),
+                        new SqlParameter("@id", id)
+                    );
+
+                    if (actualizados != 1)
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El presupuesto cambió. Volvé a abrirlo antes de continuar."
+                        });
+                    }
+
+                    decimal? importeNuevo = null;
+
+                    if (entrada.Estado == "Pendiente"
+                        && fila.Estado == "Aceptado")
+                    {
+                        bool tieneRevision = db.Database.SqlQuery<int>(
+                            @"SELECT COUNT(*)
+                    FROM dbo.TARIFARIO_REVISAR r
+                    INNER JOIN dbo.TARIFARIO_CAMBIOS c
+                        ON c.Cambio_ID = r.Cambio_ID
+                    WHERE c.Tipo = N'Orden del día'
+                      AND r.Tipo = N'Presupuesto'
+                      AND r.Presupuesto_ID = @id
+                      AND r.Resuelto_Fecha IS NULL
+                      AND r.Vuelta_Nueva IS NOT NULL",
+                            new SqlParameter("@id", id)
+                        ).Single() > 0;
+
+                        importeNuevo = OrdenDelDia.PresupuestoAPendiente(
+                            db,
+                            id,
+                            db.UsuarioAuditoria
+                        );
+
+                        if (tieneRevision && !importeNuevo.HasValue)
+                        {
+                            return Content(HttpStatusCode.Conflict, new
+                            {
+                                Message = "No se pudo actualizar el precio para volver a pendiente. Revisá la configuración de tarifas y probá de nuevo."
+                            });
+                        }
+                    }
+
+                    if (plan != null)
+                    {
+                        OrdenDelDia.Aplicar(
+                            db,
+                            plan,
+                            db.UsuarioAuditoria,
+                            ConnectionStringHelper.GetConnectionString(
+                                "SGTLEntities"
+                            )
+                        );
+                    }
+
+                    string datosActuales = db.Database.SqlQuery<string>(
+                        @"SELECT Datos
+                FROM dbo.PRESUPUESTOS
+                WHERE Presupuesto_ID = @id",
+                        new SqlParameter("@id", id)
+                    ).Single();
+
+                    string antes = JsonConvert.SerializeObject(new
+                    {
+                        Estado = fila.Estado,
+                        Datos = fila.Datos
+                    });
+
+                    string despues = JsonConvert.SerializeObject(new
+                    {
+                        Estado = entrada.Estado,
+                        Datos = datosActuales
+                    });
+
+                    db.Database.ExecuteSqlCommand(
+                        @"INSERT INTO dbo.AUDITORIA
+                (Fecha, Usuario, Accion, Entidad, Clave,
+                 Valores_Anteriores, Valores_Nuevos, Origen)
+                VALUES
+                (GETDATE(), @usuario, N'UPDATE', N'PRESUPUESTOS',
+                 @clave, @antes, @despues, N'Presupuestos')",
+                        new SqlParameter("@usuario", db.UsuarioAuditoria),
+                        new SqlParameter(
+                            "@clave",
+                            "Presupuesto_ID="
+                                + id.ToString(CultureInfo.InvariantCulture)
+                        ),
+                        new SqlParameter(
+                            "@antes",
+                            SqlDbType.NVarChar,
+                            -1)
+                        {
+                            Value = antes
+                        },
+                        new SqlParameter(
+                            "@despues",
+                            SqlDbType.NVarChar,
+                            -1)
+                        {
+                            Value = despues
+                        }
+                    );
+
+                    var orden = plan == null
+                        ? null
+                        : TarifarioController.OrdenParaPantalla(plan, false);
+
+                    string version = VersionDatos(datosActuales);
+
+                    tx.Commit();
+
+                    return Ok(new
+                    {
+                        id = id,
+                        Estado = entrada.Estado,
+                        Version = version,
+                        ImporteActualizado = importeNuevo,
+                        Orden = orden,
+                        Message = importeNuevo.HasValue
+                            ? "Presupuesto en pendiente, con el precio actualizado a "
+                                + OrdenDelDia.Pesos(importeNuevo)
+                                + ". Volvé a enviárselo al cliente."
+                            : "Estado del presupuesto actualizado."
+                    });
+                }
+            });
         }
 
         public interface ICalculoPresupuestos
