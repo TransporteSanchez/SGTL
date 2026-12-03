@@ -23,7 +23,7 @@
     function facturado(fila) { return 'facturado' + (fila.Documento ? ' en ' + fila.Documento : ''); }
 
     function porQueNoSolo(fila, opciones) {
-        if (fila.Tipo === 'Proforma') return 'Como está en la proforma ' + (fila.Documento || '') +
+        if (fila.Tipo === 'Proforma') return 'Como está en ' + (opciones.enLaProforma ? 'esta proforma' : 'la proforma ' + (fila.Documento || '')) +
             ' no se cambia solo, es necesario que la anules, la generes de nuevo y se la envíes otra vez al cliente.';
         if (fila.Tipo === 'Comprobante') return 'Como está ' + facturado(fila) + ' no se cambia solo, es necesario emitir ' + nota(fila) +
             ' por ' + monto(Math.abs(diferencia(fila))) + ' (más IVA).';
@@ -32,8 +32,12 @@
         return 'Como ' + (estado ? 'está ' + estado : 'ya salió') + ' no se cambia solo, es necesario que lo revises.';
     }
 
-    function titulo(fila) {
-        return esOrden(fila) ? 'Precio para revisar' : 'Cambió la tarifa: ' + monto(fila.Importe_Anterior) + ' → ' + monto(fila.Importe_Nuevo);
+    function cambio(fila) { return monto(fila.Importe_Anterior) + ' → ' + monto(fila.Importe_Nuevo); }
+
+    function titulo(fila, opciones) {
+        var viaje = opciones.enLaProforma ? fila.Viaje_ID : null;
+        if (esOrden(fila)) return 'Precio para revisar' + (viaje ? ': viaje #' + viaje : '');
+        return 'Cambió la tarifa' + (viaje ? ' del viaje #' + viaje : '') + ': ' + cambio(fila);
     }
 
     function texto(fila, opciones) {
@@ -62,10 +66,13 @@
         }).join('<div class="mt-2"></div>');
     }
 
-    function botones(fila) {
+    function botones(fila, opciones) {
         var datos = function (accion) { return ' data-sgtl-precio="' + accion + '" data-revisar="' + fila.Revisar_ID + '"'; };
         var mantener = { texto: 'Mantener el precio', clase: 'btn-light-secondary', datos: datos('mantener') };
         if (fila.Tipo === 'Viaje') return esOrden(fila) ? [{ texto: 'Actualizar el precio', datos: datos('actualizar') }, mantener] : [mantener];
+        if (fila.Tipo === 'Proforma' && opciones.enLaProforma) {
+            return opciones.alAnular ? [{ texto: 'Anular proforma', clase: 'btn-outline-danger', datos: datos('anular') }] : [];
+        }
         if (fila.Tipo === 'Proforma' && fila.Proforma_ID) return [{ texto: 'Ver la proforma', href: 'gestion-proformas.html?proforma=' + fila.Proforma_ID }];
         if (fila.Tipo === 'Comprobante') return [{ texto: 'Marcar como resuelto', clase: 'btn-light-secondary', datos: datos('resolver') }];
         return [];
@@ -77,11 +84,22 @@
         return '<button type="button" class="' + clase + '"' + (datos.datos || '') + '>' + SGTL.escapar(datos.texto) + '</button>';
     }
 
-    function aviso(fila, opciones) {
-        var lista = botones(fila);
-        return '<div class="alert alert-warning" role="status"><div class="fw-bold">' + SGTL.escapar(titulo(fila)) + '</div>' +
-            '<div class="mt-1">' + SGTL.escapar(texto(fila, opciones)) + '</div>' +
+    function caja(titulo, cuerpo, lista) {
+        return '<div class="alert alert-warning" role="status"><div class="fw-bold">' + SGTL.escapar(titulo) + '</div>' + cuerpo +
             (lista.length ? '<div class="mt-2 d-flex flex-wrap gap-2">' + lista.map(boton).join('') + '</div>' : '') + '</div>';
+    }
+
+    function aviso(fila, opciones) {
+        return caja(titulo(fila, opciones), '<div class="mt-1">' + SGTL.escapar(texto(fila, opciones)) + '</div>', botones(fila, opciones));
+    }
+
+    function avisoDeVarios(filas, opciones) {
+        var viajes = filas.map(function (fila) {
+            return '<li>' + SGTL.escapar('Viaje #' + fila.Viaje_ID + ': ' + cambio(fila) + (esOrden(fila) ? ' (ahora es el ' + lugar(fila) + ' viaje del día)' : '')) + '</li>';
+        }).join('');
+        return caja((filas.some(esOrden) ? 'Cambió el precio de ' : 'Cambió la tarifa de ') + filas.length + ' viajes',
+            '<ul class="mb-0 ps-3">' + viajes + '</ul><div class="mt-1">' + SGTL.escapar(porQueNoSolo(filas[0], opciones)) + '</div>',
+            botones(filas[0], opciones));
     }
 
     function enviar(ruta, cuerpo, noSePudo) {
@@ -151,14 +169,18 @@
         }, 'Marcado como resuelto.', opciones);
     }
 
-    var ACCIONES = { actualizar: actualizarPrecio, mantener: mantenerPrecio, resolver: marcarResuelto };
+    function anularProforma(fila, opciones) { opciones.alAnular(); }
+
+    var ACCIONES = { actualizar: actualizarPrecio, mantener: mantenerPrecio, resolver: marcarResuelto, anular: anularProforma };
 
     function avisoPrecio(selector, filas, opciones) {
         var contenedor = document.querySelector(selector);
         if (!contenedor) return;
         opciones = opciones || {};
         filas = filas || [];
-        contenedor.innerHTML = filas.map(function (fila) { return aviso(fila, opciones); }).join('');
+        contenedor.innerHTML = opciones.enLaProforma && filas.length > 1
+            ? avisoDeVarios(filas, opciones)
+            : filas.map(function (fila) { return aviso(fila, opciones); }).join('');
         contenedor.onclick = function (evento) {
             var elegido = evento.target.closest('[data-sgtl-precio]');
             var fila = elegido && filas.find(function (f) { return String(f.Revisar_ID) === elegido.getAttribute('data-revisar'); });
