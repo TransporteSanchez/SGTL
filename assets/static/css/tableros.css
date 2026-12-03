@@ -145,6 +145,7 @@
 }
 
 @media (max-width: 575.98px) {
+
     .dash-calor thead th:first-child,
     .dash-calor tbody th,
     .dash-calor tfoot th {
@@ -167,7 +168,7 @@
 
 .dash-mapa {
     width: 100%;
-    max-width: 28rem;
+    max-width: none;
     height: 32rem;
     background: transparent;
     isolation: isolate;
