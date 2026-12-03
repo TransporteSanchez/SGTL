@@ -476,6 +476,64 @@
             }
         });
     }
+    function calorDiasCamion(viajes) {
+        if (!visible('calor-diascamion')) return;
+        if (!viajes.length) { aviso('calor-diascamion', 'No hay viajes en el período.'); return; }
+        var hoy = inicioDia(new Date());
+        var columnas = [];
+        for (var fecha = lunes(periodo.desde); fecha <= periodo.hasta; fecha = sumarDias(fecha, 7)) {
+            var fin = sumarDias(fecha, 6);
+            var largo = 'Semana del ' + diaMes(fecha) + ' al ' + diaMes(fin);
+            if (fecha <= hoy && hoy <= fin) largo += ' (en curso)';
+            columnas.push({ clave: SGTL.fechaISO(fecha), inicio: fecha, fin: fin, corto: diaMes(fecha), largo: largo });
+        }
+        var indice = {};
+        columnas.forEach(function (columna, posicion) { indice[columna.clave] = posicion; });
+        var desde = inicioDia(periodo.desde);
+        var hasta = inicioDia(periodo.hasta);
+        var grupos = {};
+        viajes.forEach(function (viaje) {
+            var inicio = inicioDia(viaje._fecha);
+            var finViaje = leerFechaApi(viaje.Fecha_Fin);
+            var ultimo = finViaje ? inicioDia(finViaje) : inicio;
+            if (ultimo < inicio) ultimo = inicio;
+            var dia = inicio < desde ? desde : inicio;
+            var tope = ultimo > hasta ? hasta : ultimo;
+            if (dia > tope) return;
+            var id = viaje.CamionID || 0;
+            var fila = grupos[id] || (grupos[id] = { nombre: dominioDe(viaje), marcas: {}, valores: ceros(columnas.length), total: 0 });
+            for (; dia <= tope; dia = sumarDias(dia, 1)) {
+                var clave = SGTL.fechaISO(dia);
+                if (fila.marcas[clave]) continue;
+                fila.marcas[clave] = true;
+                var posicion = indice[SGTL.fechaISO(lunes(dia))];
+                if (posicion === undefined) continue;
+                fila.valores[posicion]++;
+                fila.total++;
+            }
+        });
+        var filas = Object.keys(grupos).map(function (clave) { return grupos[clave]; })
+            .filter(function (fila) { return fila.total > 0; })
+            .sort(function (a, b) { return b.total - a.total || a.nombre.localeCompare(b.nombre); });
+        if (!filas.length) { aviso('calor-diascamion', 'No hay viajes en el período.'); return; }
+        if (filas.length > 8) {
+            var resto = filas.splice(7);
+            var otros = { nombre: 'Otros (' + resto.length + ')', valores: ceros(columnas.length) };
+            resto.forEach(function (fila) {
+                fila.valores.forEach(function (valor, i) { otros.valores[i] += valor; });
+            });
+            filas.push(otros);
+        }
+        function diasTexto(n) { return kmTexto(n) + (n === 1 ? ' día' : ' días'); }
+        mapaCalor(nodo('calor-diascamion'), {
+            encabezado: 'Camión', esquina: 'Camión ↓ · semana →', columnas: columnas, filas: filas,
+            sinDato: 'Sin días', unidad: ' días', formato: kmTexto, total: diasTexto,
+            globo: function (fila, columna, valor) {
+                return fila.nombre + ' · ' + columnas[columna].largo + ': ' + (valor ? diasTexto(valor) : 'sin días');
+            },
+            nota: 'Cada día cuenta una vez por camión, desde el inicio del viaje hasta el fin.'
+        });
+    }
     var geoProvincias = null;
     var mapaDestinos = null;
     var tokenMapa = 0;
@@ -685,6 +743,7 @@
             },
             nota: 'El importe que calculó cada viaje con su tarifa, facturado o no.'
         });
+        calorDiasCamion(viajes);
     }
     function calorFacturacion(filasApi, columnas) {
         if (!visible('calor-facturacion')) return;
@@ -1160,7 +1219,7 @@
         var fechasAnteriores = { fechaDesde: SGTL.fechaISO(desdeAnterior), fechaHasta: SGTL.fechaISO(hastaAnterior) };
         var hayNumeros = nodo('kpi-viajes') || nodo('kpi-km') || nodo('costo-promedio-texto');
         MAPAS.forEach(function (id) { if (visible(id)) aviso(id, 'Cargando…'); });
-        if (MAPAS.slice(0, 5).some(visible) || hayNumeros || visible('calor-estadocliente') || visible('calor-salidashora') || visible('calor-ingresokm') || visible('calor-chofercliente')) {
+        if (MAPAS.slice(0, 5).some(visible) || hayNumeros || visible('calor-estadocliente') || visible('calor-salidashora') || visible('calor-ingresokm') || visible('calor-chofercliente') || visible('calor-diascamion')) {
             Promise.all([pedir('/tableros/viajes', fechas), pedir('/tableros/viajes', fechasAnteriores)]).then(function (respuestas) {
                 if (numero !== pedido) return;
                 var viajes = viajesDe(respuestas[0]);
@@ -1193,6 +1252,7 @@
                 aviso('calor-salidashora', error.message);
                 aviso('calor-ingresokm', error.message);
                 aviso('calor-chofercliente', error.message);
+                aviso('calor-diascamion', error.message);
             });
         }
         if (visible('calor-provincias')) {

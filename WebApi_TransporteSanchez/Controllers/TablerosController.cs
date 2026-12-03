@@ -95,6 +95,7 @@ ORDER BY Vencida DESC, PorVencer DESC, Cliente;";
         private const string SqlViajesPeriodo = @"
 SELECT v.Viaje_ID,
        v.Fecha_Inicio,
+       v.Fecha_Fin,
        RTRIM(v.Distancia_KM) AS Distancia_KM,
        v.Estado,
        v.Resultado_Entrega,
@@ -414,6 +415,7 @@ ORDER BY v.Fecha_Fin, v.Viaje_ID;";
     {
         public int Viaje_ID { get; set; }
         public DateTime Fecha_Inicio { get; set; }
+        public DateTime Fecha_Fin { get; set; }
         public string Distancia_KM { get; set; }
         public string Estado { get; set; }
         public string Resultado_Entrega { get; set; }

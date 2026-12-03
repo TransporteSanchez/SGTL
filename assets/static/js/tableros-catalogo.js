@@ -55,6 +55,7 @@
         { id: 'kmcamion', tema: 'flota', titulo: 'Km por camión', tipo: 'grafico', cuerpo: '<div id="grafico-camiones"></div>' },
         { id: 'kmcamionmes', tema: 'flota', titulo: 'Km por camión y por mes', tituloId: 'titulo-kmcamionmes', tipo: 'natural', cuerpo: mapa('calor-camiones') },
         { id: 'ingresoscamionmes', tema: 'flota', titulo: 'Ingresos por camión y por mes', tituloId: 'titulo-ingresoscamionmes', tipo: 'natural', cuerpo: mapa('calor-ingresos') },
+        { id: 'diascamion', tema: 'flota', titulo: 'Días ocupados por camión y por semana', tipo: 'natural', cuerpo: mapa('calor-diascamion') },
         { id: 'choferes', tema: 'choferes', titulo: 'Choferes activos', tipo: 'kpi', cuerpo: kpi('choferes-activos-texto', { id: 'choferes-activos-bar', clase: 'bg-primary', etiqueta: 'Choferes activos' }) },
         { id: 'kmchofer', tema: 'choferes', titulo: 'Km por chofer', tipo: 'grafico', cuerpo: '<div id="grafico-choferes"></div>' },
         { id: 'costo', tema: 'facturacion', titulo: 'Importe promedio por viaje', tipo: 'kpi', cuerpo: kpi('costo-promedio-texto').replace('id="costo-promedio-texto-detalle"', 'id="costo-detalle"') },
