@@ -58,6 +58,7 @@
         { id: 'diascamion', tema: 'flota', titulo: 'Días ocupados por camión y por semana', tipo: 'natural', cuerpo: mapa('calor-diascamion') },
         { id: 'choferes', tema: 'choferes', titulo: 'Choferes activos', tipo: 'kpi', cuerpo: kpi('choferes-activos-texto', { id: 'choferes-activos-bar', clase: 'bg-primary', etiqueta: 'Choferes activos' }) },
         { id: 'kmchofer', tema: 'choferes', titulo: 'Km por chofer', tipo: 'grafico', cuerpo: '<div id="grafico-choferes"></div>' },
+        { id: 'kmchofermes', tema: 'choferes', titulo: 'Km por chofer y por mes', tituloId: 'titulo-kmchofermes', tipo: 'natural', cuerpo: mapa('calor-choferes') },
         { id: 'costo', tema: 'facturacion', titulo: 'Importe promedio por viaje', tipo: 'kpi', cuerpo: kpi('costo-promedio-texto').replace('id="costo-promedio-texto-detalle"', 'id="costo-detalle"') },
         { id: 'topclientes', tema: 'facturacion', titulo: 'Top clientes en facturación', tipo: 'lista', cuerpo: lista('top-clientes-list') },
         { id: 'deudavencida', tema: 'facturacion', titulo: 'Deuda vencida por cliente', tipo: 'lista', cuerpo: '<div class="small text-muted px-3 py-2 d-none" id="deuda-resumen"></div>' + tabla('deuda-clientes', 3, '<th>Cliente</th><th class="text-end">Vencido</th><th class="text-end">Por vencer</th>') },
