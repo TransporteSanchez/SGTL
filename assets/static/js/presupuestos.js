@@ -529,9 +529,7 @@
                     motivo: 'Solo se pueden editar presupuestos pendientes sin viaje generado.'
                 }),
                 SGTL.botonFila('pdf', {
-                    id: p.id,
-                    deshabilitado: true,
-                    motivo: 'La vista del PDF todavía no está disponible.'
+                    id: p.id
                 }),
                 SGTL.botonFila('estado', {
                     id: p.id,
