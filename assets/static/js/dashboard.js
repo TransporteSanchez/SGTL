@@ -4,7 +4,9 @@
     var CLASE_CERO = 'dash-calor-cero';
     var CLASE_TOTAL = 'dash-calor-total';
     var CLASE_POCO = 'dash-calor-poco';
-    var MAPAS = ['calor-recorridos', 'calor-rechazos', 'calor-camiones', 'calor-ingresos', 'calor-choferes', 'calor-facturacion'];
+    var MAPAS_VIAJES = ['calor-recorridos', 'calor-rechazos', 'calor-camiones', 'calor-ingresos', 'calor-choferes',
+        'calor-estadocliente', 'calor-salidashora', 'calor-ingresokm', 'calor-chofercliente', 'calor-diascamion'];
+    var MAPAS = MAPAS_VIAJES.concat('calor-facturacion');
     var PERIODOS = { mes: 1, trimestre: 3, semestre: 6, anio: 12 };
     var MINIMO_ENTREGAS = 3;
     var MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -1219,7 +1221,7 @@
         var fechasAnteriores = { fechaDesde: SGTL.fechaISO(desdeAnterior), fechaHasta: SGTL.fechaISO(hastaAnterior) };
         var hayNumeros = nodo('kpi-viajes') || nodo('kpi-km') || nodo('costo-promedio-texto');
         MAPAS.forEach(function (id) { if (visible(id)) aviso(id, 'Cargando…'); });
-        if (MAPAS.slice(0, 5).some(visible) || hayNumeros || visible('calor-estadocliente') || visible('calor-salidashora') || visible('calor-ingresokm') || visible('calor-chofercliente') || visible('calor-diascamion')) {
+        if (MAPAS_VIAJES.some(visible) || hayNumeros) {
             Promise.all([pedir('/tableros/viajes', fechas), pedir('/tableros/viajes', fechasAnteriores)]).then(function (respuestas) {
                 if (numero !== pedido) return;
                 var viajes = viajesDe(respuestas[0]);
@@ -1236,7 +1238,7 @@
             }).catch(function (error) {
                 if (numero !== pedido) return;
                 var texto = SGTL.escapar(error.message);
-                MAPAS.slice(0, 5).forEach(function (id) { if (visible(id)) aviso(id, error.message); });
+                MAPAS_VIAJES.forEach(function (id) { if (visible(id)) aviso(id, error.message); });
                 ['kpi-viajes', 'kpi-entregados', 'kpi-pendientes', 'kpi-rechazo', 'kpi-km', 'costo-promedio-texto'].forEach(function (id) {
                     ponerNumero(id, '—');
                 });
@@ -1248,11 +1250,6 @@
                 var comparativa = nodo('comparativa-meses');
                 if (comparativa) comparativa.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">' + texto + '</td></tr>';
                 aviso('clientes-mes', error.message);
-                aviso('calor-estadocliente', error.message);
-                aviso('calor-salidashora', error.message);
-                aviso('calor-ingresokm', error.message);
-                aviso('calor-chofercliente', error.message);
-                aviso('calor-diascamion', error.message);
             });
         }
         if (visible('calor-provincias')) {

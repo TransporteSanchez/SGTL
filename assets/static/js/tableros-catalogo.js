@@ -40,7 +40,7 @@
         { id: 'recorridos', tema: 'viajes', titulo: 'Recorridos más usados', tipo: 'natural', cuerpo: mapa('calor-recorridos') },
         { id: 'rechazos', tema: 'viajes', titulo: 'Rechazos por cliente y destino', tipo: 'natural', cuerpo: mapa('calor-rechazos') },
         { id: 'estadocliente', tema: 'viajes', titulo: 'Estado de los viajes por cliente', tipo: 'natural', cuerpo: mapa('calor-estadocliente') },
-        { id: 'salidashora', tema: 'viajes', titulo: 'Salidas por día y hora', tipo: 'natural', cuerpo: mapa('calor-salidashora') },        
+        { id: 'salidashora', tema: 'viajes', titulo: 'Salidas por día y hora', tipo: 'natural', cuerpo: mapa('calor-salidashora') },
         { id: 'ingresokm', tema: 'viajes', titulo: 'Ingreso por km, por cliente y por mes', tituloId: 'titulo-ingresokm', tipo: 'natural', cuerpo: mapa('calor-ingresokm') },
         { id: 'chofercliente', tema: 'viajes', titulo: 'Viajes por chofer y cliente', tipo: 'natural', cuerpo: mapa('calor-chofercliente') },
         { id: 'provinciames', tema: 'viajes', titulo: 'Viajes por provincia de destino y por mes', tituloId: 'titulo-provinciames', tipo: 'natural', cuerpo: mapa('calor-provinciames') },
