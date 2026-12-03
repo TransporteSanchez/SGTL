@@ -1,0 +1,1785 @@
+(function (window, document) {
+    'use strict';
+
+    var API = window.SGTL.api;
+    var inicializada = false;
+    var vistaActual = 'movimientos';
+    var clientes = [];
+    var resumen = null;
+    var movimientos = [];
+    var pendientes = [];
+    var comprobanteActualId = null;
+    var reciboOperacion = null;
+    var comprobanteOperacion = null;
+    var comprobanteTipo = null;
+    var comprobanteModo = null;
+    var comprobanteConfiguracionLista = false;
+    var facturasReferencia = [];
+    var creditoImputando = null;
+    var facturasImputacion = [];
+    var validadorImputacion = null;
+    var ivaComprobanteFijo = null;
+    var vencimientoComprobanteEditado = false;
+    var importeReciboEscrito = false;
+    var paginaActual = 1;
+    var paginacionMovimientos = { total: 0, totalPages: 0 };
+    var tamanioPagina = 15;
+    var ordenMovimientos = null;
+    var secuenciaCargaCuenta = 0;
+    var filtrosCuenta = null;
+    var modalVistaPreviaComprobante = null;
+    var urlVistaPreviaComprobante = null;
+    var secuenciaVistaPreviaComprobante = 0;
+
+    function porId(id) { return document.getElementById(id); }
+
+    function cargarConfiguracionEmision(tipo, controles, valoresActuales, vigente) {
+        if (!window.ConfiguracionFacturacion || !window.ConfiguracionFacturacion.cargar) {
+            return Promise.reject(new Error('No se cargó la configuración de Facturación.'));
+        }
+        return window.ConfiguracionFacturacion.cargar(tipo, controles, vigente).then(function (datos) {
+            if (typeof vigente === 'function' && !vigente()) return datos;
+            valoresActuales = valoresActuales || {};
+            ['letra', 'sucursal', 'numero'].forEach(function (nombre) {
+                var valor = valoresActuales[nombre];
+                var control = porId(controles[nombre]);
+                if (!control || valor == null || valor === '') return;
+                if (tipo === 'REC' && nombre === 'letra') return;
+                if (nombre === 'numero') { control.value = valor; return; }
+                var existe = Array.prototype.some.call(control.options, function (opcion) { return opcion.value === valor; });
+                if (!existe) control.insertAdjacentHTML('beforeend', '<option value="' + escapar(valor) + '">' + escapar(valor) + '</option>');
+                control.value = valor;
+            });
+            return datos;
+        });
+    }
+    function agregarTiposFiltroCuenta(tipos) {
+        var filtro = porId('ccTipo');
+        (tipos || []).forEach(function (item) {
+            var codigo = String(item.Tipo || '').trim().toUpperCase();
+            if (!codigo || Array.prototype.some.call(filtro.options, function (opcion) { return opcion.value === codigo; })) return;
+            filtro.insertAdjacentHTML('beforeend', '<option value="' + escapar(codigo) + '">' +
+                escapar(item.Descripcion ? codigo + ' · ' + item.Descripcion : codigo) + '</option>');
+        });
+    }
+    function cargarTiposComprobanteDirecto() {
+        var operacion = comprobanteOperacion;
+        var modo = comprobanteModo;
+        var ruta = modo === 'credito' ? '/facturacion-config/tipos-emision-credito' :
+            modo === 'debito' ? '/facturacion-config/tipos-emision-debito' :
+                '/facturacion-config/tipos-emision-directa';
+        return apiGet(ruta).then(function (tipos) {
+            tipos = tipos || [];
+            agregarTiposFiltroCuenta(tipos);
+            if (comprobanteOperacion !== operacion || comprobanteModo !== modo) return tipos;
+            var selector = porId('cmpTipoSeleccion');
+            selector.innerHTML = '<option value="">Seleccioná un tipo</option>' + tipos.map(function (item) {
+                var codigo = String(item.Tipo || '').trim().toUpperCase();
+                return '<option value="' + escapar(codigo) + '">' +
+                    escapar(codigo + ' · ' + (item.Descripcion || codigo)) + '</option>';
+            }).join('');
+            var predeterminado = modo === 'credito' ? 'C' : modo === 'debito' ? 'D' : '';
+            var disponible = function (codigo) {
+                return tipos.some(function (item) { return String(item.Tipo || '').trim().toUpperCase() === codigo; });
+            };
+            selector.value = predeterminado && disponible(predeterminado) ? predeterminado :
+                modo === 'debito' && disponible('ND') ? 'ND' :
+                    modo === 'credito' && tipos.length === 1 ? String(tipos[0].Tipo || '').trim().toUpperCase() : '';
+            porId('btnEmitirComprobante').disabled = true;
+            if (!tipos.length) {
+                var mensaje = modo === 'credito' ? 'No hay tipos de crédito activos para emitir.' :
+                    modo === 'debito' ? 'No hay tipos de débito activos para emitir.' :
+                        'No hay tipos de comprobante de deuda activos para emitir.';
+                window.SGTL.avisoFormulario(porId('cmpError'), mensaje);
+            }
+            return selector.value ? seleccionarTipoComprobanteDirecto().then(function () { return tipos; }) : tipos;
+        });
+    }
+    function seleccionarTipoComprobanteDirecto() {
+        var selector = porId('cmpTipoSeleccion');
+        var tipo = selector.value;
+        var boton = porId('btnEmitirComprobante');
+        comprobanteTipo = tipo || null;
+        comprobanteConfiguracionLista = false;
+        boton.disabled = true;
+        porId('cmpTipoComprobante').textContent = '';
+        porId('cmpLetra').innerHTML = '';
+        porId('cmpSucursal').innerHTML = '';
+        porId('cmpNumeroComprobante').value = '';
+        if (!tipo) {
+            return Promise.resolve();
+        }
+        window.SGTL.limpiarError(selector);
+        window.SGTL.avisoFormulario(porId('cmpError'), '');
+        selector.disabled = true;
+        var operacion = comprobanteOperacion;
+        var modo = comprobanteModo;
+        var vigente = function () {
+            return comprobanteOperacion === operacion && comprobanteModo === modo && comprobanteTipo === tipo;
+        };
+        return cargarConfiguracionEmision(tipo, {
+            tipo: 'cmpTipoComprobante', letra: 'cmpLetra', sucursal: 'cmpSucursal', numero: 'cmpNumeroComprobante'
+        }, null, vigente).then(function () {
+            if (!vigente()) return;
+            comprobanteConfiguracionLista = true;
+            if (modo === 'credito' || modo === 'debito') {
+                var cliente = clienteComprobanteActual();
+                return cargarFacturasReferencia(modo, cliente && cliente.ClienteID);
+            }
+        }).then(function () {
+            if (vigente()) boton.disabled = false;
+        }).catch(function (ex) {
+            if (vigente()) window.SGTL.avisoFormulario(porId('cmpError'), textoError(ex, 'No se pudo cargar la configuración del comprobante. Probá de nuevo.'));
+        }).then(function () {
+            if (vigente()) selector.disabled = false;
+        });
+    }
+    function token() {
+        try { return localStorage.getItem('token') || ''; } catch (e) { return ''; }
+    }
+    function fechaIsoLocal(fechaValor) {
+        var fecha = fechaValor || new Date();
+        var local = new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60000);
+        return local.toISOString().substring(0, 10);
+    }
+    function hoyIso() { return fechaIsoLocal(new Date()); }
+    function prepararFecha(id) {
+        var campo = porId(id);
+        if (campo && !campo._flatpickr && window.SGTL && window.SGTL.selectorFecha) {
+            window.SGTL.selectorFecha(campo, { dateFormat: 'Y-m-d', altInput: true, altFormat: 'd/m/Y' });
+        }
+    }
+    function ponerFecha(id, valor) {
+        var campo = porId(id);
+        if (campo._flatpickr) { if (valor) campo._flatpickr.setDate(valor, false); else campo._flatpickr.clear(false); }
+        else campo.value = valor || '';
+    }
+    function limitarFecha(id, limite, valor) {
+        var campo = porId(id);
+        if (campo._flatpickr) campo._flatpickr.set(limite, valor || null);
+        else campo[limite === 'minDate' ? 'min' : 'max'] = valor || '';
+    }
+    function sincronizarRango() {
+        var rango = window.SGTL && window.SGTL.valorRango('#ccFecha');
+        porId('ccDesde').value = rango ? rango.desde : '';
+        porId('ccHasta').value = rango ? rango.hasta : '';
+    }
+    function establecerRangoUltimos30Dias() {
+        var hasta = new Date();
+        hasta.setHours(0, 0, 0, 0);
+        var desde = new Date(hasta.getTime());
+        desde.setDate(desde.getDate() - 30);
+        var campo = porId('ccFecha');
+        if (campo._flatpickr) campo._flatpickr.setDate([desde, hasta], false);
+        sincronizarRango();
+        if (filtrosCuenta) filtrosCuenta.actualizar();
+    }
+    function nuevaClave() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+            var r = Math.random() * 16 | 0;
+            return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+        });
+    }
+    function leerMontoCentavos(valor) {
+        if (window.SGTL && typeof window.SGTL.montoCentavos === 'function') return window.SGTL.montoCentavos(valor);
+        if (valor == null || String(valor).trim() === '') return null;
+        var numero = Number(valor);
+        if (!isFinite(numero) || numero < 0) return null;
+        var resultado = Math.round(numero * 100);
+        return Math.abs(numero * 100 - resultado) < 0.000001 ? resultado : null;
+    }
+    function centavos(valor) {
+        var resultado = leerMontoCentavos(valor);
+        return resultado == null ? 0 : resultado;
+    }
+    function primerMontoInvalido(campos) {
+        for (var indice = 0; indice < campos.length; indice += 1) {
+            if (leerMontoCentavos(campos[indice].valor) == null) return campos[indice].etiqueta;
+        }
+        return null;
+    }
+    function camposAplicacionSeleccionados(contenedor, claseCheck, claseAplicar) {
+        return Array.prototype.reduce.call(document.querySelectorAll(contenedor + ' tr'), function (campos, fila) {
+            var check = fila.querySelector(claseCheck);
+            var input = fila.querySelector(claseAplicar);
+            if (check && input && check.checked) {
+                var comprobante = fila.querySelector('.cc-document');
+                campos.push({
+                    etiqueta: 'El importe aplicado a ' + (comprobante ? comprobante.textContent.trim() : 'un comprobante'),
+                    valor: input.value
+                });
+            }
+            return campos;
+        }, []);
+    }
+    function formatearCentavos(valor) {
+        if (window.SGTL && typeof window.SGTL.formatearMontoCentavos === 'function') {
+            return window.SGTL.formatearMontoCentavos(valor);
+        }
+        return (Number(valor || 0) / 100).toFixed(2);
+    }
+    function enlazarMascaraMonto(campo) {
+        if (window.SGTL && typeof window.SGTL.enlazarMascaraMonto === 'function') {
+            window.SGTL.enlazarMascaraMonto(campo);
+        }
+    }
+    function distribuirImportePorVencimiento(importeCentavos, facturas) {
+        var restante = Math.max(0, Number(importeCentavos) || 0);
+        return (facturas || []).filter(function (factura) {
+            return Number(factura.SaldoCentavos || 0) > 0;
+        }).sort(function (a, b) {
+            var vencimiento = String(a.FechaVencimiento || '9999-12-31').localeCompare(String(b.FechaVencimiento || '9999-12-31'));
+            if (vencimiento) return vencimiento;
+            var emision = String(a.FechaEmision || '9999-12-31').localeCompare(String(b.FechaEmision || '9999-12-31'));
+            if (emision) return emision;
+            return Number(a.ComprobanteID) - Number(b.ComprobanteID);
+        }).reduce(function (aplicaciones, factura) {
+            var importe = Math.min(Number(factura.SaldoCentavos), restante);
+            if (importe > 0) {
+                aplicaciones.push({ ComprobanteID: Number(factura.ComprobanteID), ImporteCentavos: importe });
+                restante -= importe;
+            }
+            return aplicaciones;
+        }, []);
+    }
+    function escapar(valor) {
+        return String(valor == null ? '' : valor).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+    function errorApi(respuesta, json, porDefecto) {
+        var texto = json.error;
+        if (respuesta.status === 401 && window.SGTL) texto = window.SGTL.mensajeError({ status: 401 }, porDefecto);
+        else if (!texto && (respuesta.status === 400 || respuesta.status === 409)) texto = json.mensaje || json.Message;
+        var error = new Error(texto || porDefecto);
+        error.status = respuesta.status;
+        error.mensajeUsuario = error.message;
+        return error;
+    }
+    function textoError(ex, porDefecto) {
+        if (ex && ex.mensajeUsuario) return ex.mensajeUsuario;
+        if (ex && ex.message && !(ex instanceof TypeError)) return ex.message;
+        return porDefecto;
+    }
+    function sinConexion() {
+        var error = new Error('No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo.');
+        error.mensajeUsuario = error.message;
+        throw error;
+    }
+    function apiGet(ruta) {
+        var headers = { Accept: 'application/json' };
+        if (token()) headers.Authorization = 'Bearer ' + token();
+        return fetch(API + ruta, { headers: headers }).then(function (respuesta) {
+            if (!respuesta.ok) return respuesta.json().catch(function () { return {}; }).then(function (json) {
+                throw errorApi(respuesta, json, 'No se pudo consultar el servidor. Probá de nuevo.');
+            });
+            return respuesta.json();
+        }, sinConexion);
+    }
+    function apiPost(ruta, datos) {
+        var jwt = token();
+        return fetch(API + ruta, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt },
+            body: JSON.stringify(datos)
+        }).then(function (respuesta) {
+            return respuesta.json().catch(function () { return {}; }).then(function (json) {
+                if (!respuesta.ok) throw errorApi(respuesta, json, 'No se pudo completar la operación. Probá de nuevo.');
+                return json;
+            });
+        }, sinConexion);
+    }
+    function cerrarModalYNotificar(idModal, mensaje) {
+        var modal = porId(idModal);
+        if (!window.SGTL || typeof window.SGTL.toastExito !== 'function') return;
+        if (!modal) {
+            window.SGTL.toastExito(mensaje);
+            return;
+        }
+        function notificar() {
+            modal.removeEventListener('hidden.bs.modal', notificar);
+            window.SGTL.toastExito(mensaje);
+        }
+        modal.addEventListener('hidden.bs.modal', notificar);
+        window.SGTL.modal(modal, 'hide');
+    }
+    function abrirVistaPreviaComprobante(id) {
+        if (!window.prepararComprobantePDF) return Promise.reject(new Error('No se pudo preparar el PDF del comprobante.'));
+        var version = ++secuenciaVistaPreviaComprobante;
+        var marco = porId('vistaPreviaComprobanteDocumento');
+        var descarga = porId('descargarVistaPreviaComprobante');
+        var imprimir = porId('imprimirVistaPreviaComprobante');
+        var feedback = porId('vistaPreviaComprobanteFeedback');
+        if (urlVistaPreviaComprobante) {
+            URL.revokeObjectURL(urlVistaPreviaComprobante);
+            urlVistaPreviaComprobante = null;
+        }
+        marco.onload = null;
+        marco.removeAttribute('src');
+        marco.style.display = 'none';
+        descarga.removeAttribute('href');
+        descarga.removeAttribute('download');
+        descarga.classList.add('disabled');
+        descarga.setAttribute('aria-disabled', 'true');
+        imprimir.disabled = true;
+        var item = buscarComprobante(Number(id));
+        porId('tituloVistaPreviaComprobante').textContent = 'Ver PDF del comprobante' + (item && item.Comprobante ? ' ' + item.Comprobante : '');
+        feedback.className = 'text-center text-muted py-4';
+        feedback.textContent = 'Preparando el PDF…';
+        modalVistaPreviaComprobante.show();
+        return window.prepararComprobantePDF(id).then(function (resultado) {
+            if (version !== secuenciaVistaPreviaComprobante) return;
+            urlVistaPreviaComprobante = URL.createObjectURL(resultado.blob);
+            descarga.href = urlVistaPreviaComprobante;
+            descarga.download = resultado.nombreArchivo;
+            descarga.classList.remove('disabled');
+            descarga.setAttribute('aria-disabled', 'false');
+            marco.onload = function () {
+                if (version !== secuenciaVistaPreviaComprobante) return;
+                feedback.textContent = '';
+                imprimir.disabled = false;
+            };
+            marco.src = urlVistaPreviaComprobante;
+            marco.style.display = 'block';
+        }).catch(function (error) {
+            if (version !== secuenciaVistaPreviaComprobante) return;
+            feedback.className = 'alert alert-light-danger color-danger';
+            feedback.textContent = textoError(error, 'No se pudo generar el PDF del comprobante. Probá de nuevo.');
+        });
+    }
+
+    function imprimirVistaPreviaComprobante() {
+        try {
+            var vista = porId('vistaPreviaComprobanteDocumento').contentWindow;
+            vista.focus();
+            vista.print();
+        } catch (error) {
+            var feedback = porId('vistaPreviaComprobanteFeedback');
+            feedback.className = 'alert alert-warning';
+            feedback.textContent = 'Usá el botón de impresión del visor PDF.';
+        }
+    }
+
+    function limpiarVistaPreviaComprobante() {
+        secuenciaVistaPreviaComprobante += 1;
+        var marco = porId('vistaPreviaComprobanteDocumento');
+        marco.onload = null;
+        marco.removeAttribute('src');
+        if (urlVistaPreviaComprobante) {
+            URL.revokeObjectURL(urlVistaPreviaComprobante);
+            urlVistaPreviaComprobante = null;
+        }
+    }
+    function apiPut(ruta, datos) {
+        return apiEnviar(ruta, 'PUT', datos);
+    }
+    function apiEnviar(ruta, metodo, datos) {
+        var encabezados = { Accept: 'application/json', Authorization: 'Bearer ' + token() };
+        if (datos !== undefined) encabezados['Content-Type'] = 'application/json';
+        return fetch(API + ruta, {
+            method: metodo,
+            headers: encabezados,
+            body: datos === undefined ? undefined : JSON.stringify(datos)
+        }).then(function (respuesta) {
+            return respuesta.json().catch(function () { return {}; }).then(function (json) {
+                if (!respuesta.ok) throw errorApi(respuesta, json, 'No se pudo completar la operación. Probá de nuevo.');
+                return json;
+            });
+        }, sinConexion);
+    }
+    function dinero(valor) {
+        if (window.SGTL && typeof window.SGTL.monto === 'function') return window.SGTL.monto(valor);
+        return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2 })
+            .format(Number(valor || 0));
+    }
+    function fecha(valor) {
+        if (!valor) return '—';
+        var partes = String(valor).substring(0, 10).split('-');
+        return partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : valor;
+    }
+    function clienteActual() {
+        var id = Number(porId('ccCliente').value || 0);
+        return clientes.find(function (item) { return item.ClienteID === id; }) || null;
+    }
+    function etiquetaCliente(item) { return item.RazonSocial + ' — ' + item.CUIT; }
+    function clienteFormularioActual(campoId) {
+        var id = Number(porId(campoId).value || 0);
+        return clientes.find(function (item) { return item.ClienteID === id && item.EstadoCliente; }) || null;
+    }
+    function seleccionarClienteFormulario(campoId, clienteId) {
+        var select = porId(campoId);
+        var id = Number(clienteId || 0);
+        select.value = id ? String(id) : '';
+        if (id && !select.value) {
+            var cliente = clientes.find(function (item) { return item.ClienteID === id; });
+            if (cliente) {
+                var opcion = document.createElement('option');
+                opcion.value = String(cliente.ClienteID);
+                opcion.textContent = etiquetaCliente(cliente);
+                opcion.disabled = !cliente.EstadoCliente;
+                select.appendChild(opcion);
+                select.value = opcion.value;
+            }
+        }
+        window.SelectClientePredictivo.sincronizar(select);
+    }
+    function clienteComprobanteActual() { return clienteFormularioActual('cmpCliente'); }
+    function clienteReciboActual() { return clienteFormularioActual('reciboCliente'); }
+    function poblarClientesComprobante(clienteId) {
+        seleccionarClienteFormulario('cmpCliente', clienteId);
+    }
+    function sumarDiasAFechaIso(fechaIso, dias) {
+        var partes = String(fechaIso || '').split('-');
+        if (partes.length !== 3) return '';
+        var fecha = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+        if (isNaN(fecha.getTime())) return '';
+        fecha.setDate(fecha.getDate() + dias);
+        return fechaIsoLocal(fecha);
+    }
+    function actualizarVencimientoPredeterminado() {
+        if (comprobanteModo === 'credito' || vencimientoComprobanteEditado) return;
+        ponerFecha('cmpFechaVencimiento', sumarDiasAFechaIso(porId('cmpFechaEmision').value, 10));
+    }
+    function esConsultaGeneral() { return !clienteActual(); }
+    function badgeEstado(estado) {
+        return window.SGTL.estado(estado);
+    }
+    function tipoComprobante(item) {
+        var tipo = String((item && item.Tipo) || '').trim().toUpperCase();
+        if (tipo) return tipo;
+        var coincidencia = /^([A-Z0-9]+)-/.exec(String((item && item.Comprobante) || '').toUpperCase());
+        return coincidencia ? coincidencia[1] : '';
+    }
+    function estadoRecibo(item) {
+        return String(item.EstadoComprobante || item.EstadoDocumental || item.Estado || 'EMITIDO').toUpperCase();
+    }
+    function accionesComprobante(item) {
+        var tipo = tipoComprobante(item);
+        var id = Number(item.ComprobanteID);
+        var esRecibo = tipo === 'REC';
+        var anulado = esRecibo && estadoRecibo(item) === 'ANULADO';
+        var nombre = { FAC: 'la factura', REC: 'el recibo', NC: 'la nota de crédito', ND: 'la nota de débito' }[tipo] || 'el comprobante';
+        var estadoDocumental = String(item.EstadoComprobante || item.EstadoDocumental || 'EMITIDO').trim().toUpperCase();
+        var esCredito = esRecibo || String(item.Impacto || '').toUpperCase() === 'C';
+        var mostrarImputacion = esRecibo || (esCredito && tipo !== 'NC');
+        var nombreImputacion = esRecibo ? 'el recibo' : 'el crédito';
+        var saldoCredito = Number(item.SaldoPendiente || 0);
+        var motivoImputacion = !esCredito
+            ? 'No se puede imputar el comprobante: es una deuda'
+            : item.ComprobanteReferenciaID
+                ? 'No se puede imputar ' + nombreImputacion + ': ya cancela otro comprobante'
+                : estadoDocumental !== 'EMITIDO'
+                    ? 'No se puede imputar ' + nombreImputacion + ': está anulado'
+                    : 'No se puede imputar ' + nombreImputacion + ': ya está aplicado por completo';
+        var botones = [
+            window.SGTL.botonFila('ver', { id: id, datos: { tipo: tipo } }),
+            window.SGTL.botonFila('pdf', { id: id, texto: 'Ver PDF', deshabilitado: !tipo, motivo: 'No se puede ver el PDF: este tipo de comprobante no tiene' })
+        ];
+        if (mostrarImputacion) botones.push(window.SGTL.botonFila('siguiente', {
+                id: id, texto: esRecibo ? 'Imputar recibo' : 'Imputar crédito', icono: 'bi-diagram-3',
+                deshabilitado: !esCredito || !!item.ComprobanteReferenciaID || estadoDocumental !== 'EMITIDO' || saldoCredito <= 0,
+                motivo: motivoImputacion
+            }));
+        var fiscal = tipo === 'FAC' || tipo === 'NC' || tipo === 'ND';
+        var motivoAnular = fiscal
+            ? 'No se puede anular ' + nombre + ': ' + (tipo === 'FAC' ? 'se corrige con una nota de crédito' : 'solo se anulan los recibos')
+            : esCredito
+                ? 'No se puede anular el crédito: solo se anulan los recibos'
+                : 'No se puede anular el comprobante: se corrige con un crédito';
+        botones.push(window.SGTL.botonFila('anular', {
+            id: id, texto: esRecibo ? 'Anular recibo' : 'Anular comprobante', deshabilitado: !esRecibo || anulado,
+            motivo: anulado ? 'No se puede anular el recibo: ya está anulado' : motivoAnular
+        }));
+        return window.SGTL.accionesFila(botones);
+    }
+    function mostrarCarga() {
+        window.SGTL.tabla.cargando('#ccTablaCuerpo', 10);
+    }
+    function mostrarError(error) {
+        console.error(error);
+        window.SGTL.tabla.vacia('#ccTablaCuerpo', 10, 'No se pudo cargar la cuenta corriente.');
+        window.SGTL.tabla.paginacion('#ccPagination', { total: 0 });
+        window.SGTL.toastError(textoError(error, 'No se pudo cargar la cuenta corriente. Probá de nuevo.'));
+    }
+
+    function cargarClientes() {
+        return apiGet('/cuenta-corriente/clientes').then(function (datos) {
+            clientes = datos || [];
+            var select = porId('ccCliente');
+            var opcionesClientes = clientes.filter(function (item) {
+                return item.EstadoCliente;
+            }).map(function (item) {
+                return '<option value="' + item.ClienteID + '">' + escapar(item.RazonSocial + ' — ' + item.CUIT) + '</option>';
+            }).join('');
+            select.innerHTML = '<option value="">Todos los clientes</option>' + opcionesClientes;
+            porId('cmpCliente').innerHTML = '<option value="">Seleccioná un cliente</option>' + opcionesClientes;
+            porId('reciboCliente').innerHTML = '<option value="">Seleccioná un cliente</option>' + opcionesClientes;
+            select.value = '';
+            select.disabled = false;
+            window.SelectClientePredictivo.inicializar(select, { placeholder: 'Todos los clientes' });
+            window.SelectClientePredictivo.inicializar('cmpCliente', { placeholder: 'Seleccioná un cliente' });
+            window.SelectClientePredictivo.inicializar('reciboCliente', { placeholder: 'Seleccioná un cliente' });
+        });
+    }
+    function parametrosMovimientos() {
+        var parametros = new URLSearchParams();
+        ['Desde', 'Hasta', 'Tipo', 'Estado'].forEach(function (nombre) {
+            var valor = porId('cc' + nombre).value;
+            if (valor) parametros.set(nombre.toLowerCase(), valor);
+        });
+        parametros.set('page', String(paginaActual));
+        parametros.set('pageSize', String(tamanioPagina));
+        agregarOrdenMovimientos(parametros);
+        return parametros.toString();
+    }
+    function agregarOrdenMovimientos(parametros) {
+        var orden = ordenMovimientos ? ordenMovimientos.parametros() : {};
+        if (orden.orden) {
+            parametros.set('orden', orden.orden);
+            parametros.set('direccion', orden.direccion);
+        }
+    }
+    function tamanioPaginaPara(total) {
+        return tamanioPagina === 0 ? Math.max(Number(total) || 0, 1) : tamanioPagina;
+    }
+    function cargarCuenta(pagina) {
+        var version = ++secuenciaCargaCuenta;
+        if (pagina != null) paginaActual = Math.max(1, Number(pagina) || 1);
+        var cliente = clienteActual();
+        mostrarCarga();
+        var rutas = cliente ? {
+            saldo: '/clientes/' + cliente.ClienteID + '/saldo',
+            movimientos: '/clientes/' + cliente.ClienteID + '/cuenta-corriente?' + parametrosMovimientos(),
+            pendientes: '/clientes/' + cliente.ClienteID + '/comprobantes-pendientes'
+        } : {
+            saldo: '/cuenta-corriente/saldo',
+            movimientos: '/cuenta-corriente/movimientos?' + parametrosMovimientos(),
+            pendientes: '/cuenta-corriente/pendientes'
+        };
+        return Promise.all([
+            apiGet(rutas.saldo), apiGet(rutas.movimientos), apiGet(rutas.pendientes)
+        ]).then(function (resultados) {
+            if (version !== secuenciaCargaCuenta) return;
+            resumen = resultados[0]; movimientos = resultados[1].items || []; pendientes = resultados[2] || [];
+            paginacionMovimientos = {
+                total: Number(resultados[1].total || 0),
+                totalPages: Number(resultados[1].totalPages || 0)
+            };
+            renderTodo();
+        }).catch(function (error) {
+            if (version === secuenciaCargaCuenta) mostrarError(error);
+        });
+    }
+
+    function renderResumen() {
+        porId('ccSaldoActual').textContent = dinero(resumen ? resumen.SaldoActual : 0);
+        porId('ccDeudaVencida').textContent = dinero(resumen ? resumen.DeudaVencida : 0);
+        var vencidos = resumen ? resumen.CantidadVencidos : 0;
+        porId('ccDeudaVencidaNota').textContent = vencidos
+            ? vencidos + (vencidos === 1 ? ' comprobante vencido' : ' comprobantes vencidos') : 'Sin deuda vencida';
+        porId('ccProximoVencimiento').textContent = fecha(resumen && resumen.ProximoVencimiento);
+        porId('ccProximoVencimientoNota').textContent = resumen && resumen.ProximoComprobante
+            ? resumen.ProximoComprobante + ' · ' + dinero(resumen.ProximoImporte) : 'Sin próximos vencimientos';
+    }
+    function encabezadoMovimiento(campo, texto, alineacion) {
+        return '<th' + (alineacion ? ' class="' + alineacion + '"' : '') + '>' +
+            '<button type="button" class="sgtl-orden-boton" data-sgtl-orden="' + campo + '">' + texto +
+            '<i class="bi bi-arrow-down-up ms-1" aria-hidden="true"></i></button></th>';
+    }
+    function renderMovimientos() {
+        var mostrarCliente = esConsultaGeneral();
+        porId('ccTablaCabecera').innerHTML = '<tr><th class="cc-toggle-column"><span class="visually-hidden">Desplegar</span></th>' +
+            (mostrarCliente ? encabezadoMovimiento('cliente', 'Cliente') : '') +
+            encabezadoMovimiento('comprobante', 'Comprobante') + encabezadoMovimiento('concepto', 'Concepto') +
+            encabezadoMovimiento('fecha', 'Fecha', 'text-center') + encabezadoMovimiento('total', 'Total', 'text-end') +
+            encabezadoMovimiento('cancelado', 'Cancelado', 'text-end') + encabezadoMovimiento('saldo', 'Saldo', 'text-end') +
+            '<th class="text-center">Estado</th><th class="text-center">Acciones</th></tr>';
+        ordenMovimientos = window.SGTL.tabla.habilitarOrden('#ccTabla', function () { cargarCuenta(1); },
+            ordenMovimientos ? ordenMovimientos.parametros() : {});
+        if (!movimientos.length) {
+            window.SGTL.tabla.vacia('#ccTablaCuerpo', mostrarCliente ? 10 : 9);
+            return;
+        }
+        porId('ccTablaCuerpo').innerHTML = movimientos.map(function (item, indice) {
+            var aplicaciones = item.Aplicaciones || [];
+            var control = aplicaciones.length
+                ? '<button type="button" class="btn btn-sm btn-link cc-toggle-applications" data-parent="' + Number(item.ComprobanteID) +
+                    '" aria-expanded="false" aria-label="Mostrar comprobantes aplicados a ' + escapar(item.Comprobante) +
+                    '"><i class="bi bi-chevron-down"></i></button>'
+                : '';
+            var filaPrincipal = '<tr class="cc-parent-row' + (indice % 2 ? '' : ' cc-fila-rayada') + '"><td class="text-center">' + control + '</td>' +
+                (mostrarCliente ? '<td>' + escapar(item.Cliente || '—') + '</td>' : '') + '<td class="cc-document">' + escapar(item.Comprobante) + '</td><td>' + escapar(item.Concepto) +
+                '</td><td class="text-center">' + fecha(item.Fecha) + '</td><td class="cc-money">' + dinero(item.Debe) + '</td><td class="cc-money cc-credit">' +
+                dinero(item.Cancelado) + '</td><td class="cc-money cc-debit fw-bold">' + dinero(item.Saldo) +
+                '</td><td class="text-center">' + badgeEstado(item.Estado) + '</td><td class="text-center">' +
+                accionesComprobante(item) + '</td></tr>';
+            var saldoProgresivo = Number(item.Debe || 0);
+            var filasAplicaciones = aplicaciones.map(function (aplicacion, posicion) {
+                saldoProgresivo = Math.max(0, saldoProgresivo - Number(aplicacion.Importe || 0));
+                aplicacion.Saldo = saldoProgresivo;
+                var claseCreditoAplicado = aplicacion.Impacto === 'C'
+                    ? ' cc-credit-application-row' : '';
+                var claseUltima = posicion === aplicaciones.length - 1 ? ' cc-application-last' : '';
+                return '<tr class="cc-application-row' + claseCreditoAplicado + claseUltima + ' d-none" data-parent="' + Number(item.ComprobanteID) + '">' +
+                    '<td></td>' +
+                    (mostrarCliente ? '<td class="cc-dato-aplicado">' + escapar(aplicacion.Cliente || item.Cliente || '—') + '</td>' : '') + '<td class="cc-document cc-application-document">' +
+                    '<i class="bi bi-arrow-return-right me-2" aria-hidden="true"></i>' + escapar(aplicacion.Comprobante) +
+                    '</td><td class="cc-dato-aplicado">' + escapar(aplicacion.Concepto || 'Aplicación a ' + item.Comprobante) + '</td>' +
+                    '<td class="text-center cc-dato-aplicado">' + fecha(aplicacion.Fecha) + '</td>' +
+                    '<td class="cc-money">—</td><td class="cc-money cc-credit">' + dinero(aplicacion.Importe) +
+                    '</td><td class="cc-money fw-bold">' + dinero(saldoProgresivo) + '</td><td class="text-center">' +
+                    badgeEstado(aplicacion.Estado || 'Aplicado') + '</td><td class="text-center">' +
+                    accionesComprobante(aplicacion) + '</td></tr>';
+            }).join('');
+            return filaPrincipal + filasAplicaciones;
+        }).join('');
+    }
+    function pendientesFiltrados() {
+        var desde = porId('ccDesde').value, hasta = porId('ccHasta').value;
+        var tipo = porId('ccTipo').value, estado = porId('ccEstado').value;
+        return pendientes.filter(function (item) {
+            var emision = String(item.FechaEmision || '').substring(0, 10);
+            return (!desde || emision >= desde) && (!hasta || emision <= hasta) &&
+                (!tipo || item.Tipo === tipo) && (!estado || item.Estado === estado);
+        });
+    }
+    function renderPendientes() {
+        var todasLasFilas = pendientesFiltrados();
+        var tamanio = tamanioPaginaPara(todasLasFilas.length);
+        var inicio = (paginaActual - 1) * tamanio;
+        var filas = todasLasFilas.slice(inicio, inicio + tamanio);
+        var mostrarCliente = esConsultaGeneral();
+        porId('ccTablaCabecera').innerHTML = '<tr>' + (mostrarCliente ? '<th>Cliente</th>' : '') + '<th>Comprobante</th><th class="text-center">Emisión</th><th class="text-center">Vencimiento</th>' +
+            '<th class="text-end">Importe original</th><th class="text-end">Aplicado</th><th class="text-end">Saldo pendiente</th>' +
+            '<th>Situación</th><th class="text-center">Estado</th><th class="text-center">Acciones</th></tr>';
+        if (!filas.length) {
+            window.SGTL.tabla.vacia('#ccTablaCuerpo', mostrarCliente ? 10 : 9);
+            return;
+        }
+        window.SGTL.tabla.llenar('#ccTablaCuerpo', filas.map(function (item, indice) {
+            return '<tr' + (indice % 2 ? '' : ' class="cc-fila-rayada"') + '>' + (mostrarCliente ? '<td>' + escapar(item.Cliente || '—') + '</td>' : '') + '<td class="cc-document">' + escapar(item.Comprobante) + '</td><td class="text-center">' + fecha(item.FechaEmision) + '</td>' +
+                '<td class="text-center">' + fecha(item.FechaVencimiento) + '</td><td class="cc-money">' + dinero(item.ImporteOriginal) + '</td>' +
+                '<td class="cc-money cc-credit">' + dinero(item.ImporteAplicado) + '</td><td class="cc-money cc-debit fw-bold">' +
+                dinero(item.SaldoPendiente) + '</td><td>' + escapar(item.Situacion) + '</td><td class="text-center">' + badgeEstado(item.Estado) + '</td>' +
+                '<td class="text-center">' + accionesComprobante(item) + '</td></tr>';
+        }).join(''));
+    }
+    function totalPaginasActual() {
+        if (vistaActual === 'pendientes') return Math.ceil(pendientesFiltrados().length / tamanioPaginaPara(pendientesFiltrados().length));
+        return paginacionMovimientos.totalPages;
+    }
+    function renderPaginacion() {
+        var contenedor = porId('ccPagination');
+        var total = vistaActual === 'pendientes' ? pendientesFiltrados().length : paginacionMovimientos.total;
+        var totalPaginas = Math.max(1, totalPaginasActual());
+        if (paginaActual > totalPaginas) paginaActual = totalPaginas;
+        window.SGTL.tabla.paginacion(contenedor, {
+            pagina: paginaActual,
+            tamanioPagina: tamanioPagina,
+            total: total,
+            alCambiarTamanio: function (nuevoTamanio) {
+                tamanioPagina = nuevoTamanio;
+                paginaActual = 1;
+                if (vistaActual === 'pendientes') {
+                    renderTabla();
+                    renderPaginacion();
+                } else {
+                    cargarCuenta(1);
+                }
+            }
+        });
+    }
+    function renderTabla() { if (vistaActual === 'pendientes') renderPendientes(); else renderMovimientos(); }
+    function renderTodo() { renderResumen(); renderTabla(); renderPaginacion(); }
+    function cambiarVista(nuevaVista) {
+        vistaActual = nuevaVista;
+        paginaActual = 1;
+        document.querySelectorAll('.cc-tab').forEach(function (tab) {
+            var activa = tab.getAttribute('data-view') === vistaActual;
+            tab.classList.toggle('active', activa); tab.setAttribute('aria-selected', activa ? 'true' : 'false');
+        });
+        renderTabla();
+        renderPaginacion();
+    }
+
+    function buscarComprobante(id) {
+        var principal = movimientos.find(function (item) { return item.ComprobanteID === id; });
+        if (principal) return principal;
+        for (var indice = 0; indice < movimientos.length; indice += 1) {
+            var padre = movimientos[indice];
+            var aplicacion = (padre.Aplicaciones || []).find(function (item) { return item.ComprobanteID === id; });
+            if (aplicacion) {
+                return Object.assign({}, aplicacion, {
+                    Haber: aplicacion.Importe,
+                    Origen: 'Aplicado a ' + padre.Comprobante
+                });
+            }
+        }
+        return pendientes.find(function (item) { return item.ComprobanteID === id; });
+    }
+    function abrirDetalle(id) {
+        var item = buscarComprobante(Number(id));
+        if (!item) return;
+        comprobanteActualId = Number(id);
+        var importe = item.ImporteOriginal || item.Debe || item.Haber;
+        var saldo = item.SaldoPendiente == null ? item.Saldo : item.SaldoPendiente;
+        porId('modalDetalleTitulo').textContent = 'Ver detalle del comprobante ' + item.Comprobante;
+        porId('modalDetalleCuerpo').innerHTML = '<div class="row g-3 mb-3">' +
+            '<div class="col-md-4"><small class="text-muted d-block">Fecha</small><strong>' + fecha(item.FechaEmision || item.Fecha) + '</strong></div>' +
+            '<div class="col-md-4"><small class="text-muted d-block">Importe</small><strong>' + dinero(importe) + '</strong></div>' +
+            '<div class="col-md-4"><small class="text-muted d-block">Estado financiero</small>' + badgeEstado(item.Estado) + '</div>' +
+            '<div class="col-md-4"><small class="text-muted d-block">Saldo</small><strong>' + dinero(saldo) + '</strong></div></div>' +
+            '<div class="sgtl-bloque-titulo">Trazabilidad</div><div class="cc-trace-item"><div class="cc-trace-title">Origen</div>' +
+            '<div class="cc-trace-text">' + escapar(item.Origen || 'Comprobante directo') + '</div></div>';
+        bootstrap.Modal.getOrCreateInstance(porId('modalDetalleComprobante')).show();
+    }
+
+    function porcentajeIvaLectura(comprobante) {
+        var alicuotas = [0, 10.5, 21, 27];
+        var distintos = (comprobante.Detalle || []).map(function (linea) { return Number(linea.IvaPct); })
+            .filter(function (n, i, lista) { return isFinite(n) && lista.indexOf(n) === i; });
+        var porcentaje = distintos.length === 1 ? distintos[0] : null;
+        if (porcentaje == null && !distintos.length && Number(comprobante.Neto) > 0) {
+            var calculado = Math.round(Number(comprobante.IVA || 0) / Number(comprobante.Neto) * 1000) / 10;
+            if (alicuotas.indexOf(calculado) !== -1) porcentaje = calculado;
+        }
+        return porcentaje == null ? '—' : String(porcentaje).replace('.', ',') + '%';
+    }
+    function presentarComprobanteSoloLectura(comprobante) {
+        var tipo = tipoComprobante(comprobante);
+        porId('cmpTitulo').textContent = 'Ver ' + nombreTipoComprobante(tipo) + ' ' + (comprobante.Numero || '');
+        porId('cmpTipoSeleccionGrupo').classList.add('d-none');
+        porId('cmpTipoFijoGrupo').classList.remove('d-none');
+        var mensaje = porId('cmpMensaje');
+        mensaje.className = 'alert alert-info py-2';
+        mensaje.textContent = 'Consulta de solo lectura. Los datos del comprobante no se pueden modificar.';
+        var cliente = porId('cmpCliente');
+        cliente.innerHTML = '<option value="' + Number(comprobante.ClienteID || 0) + '">' +
+            escapar((comprobante.RazonSocial || 'Cliente') + (comprobante.CUIT ? ' — ' + comprobante.CUIT : '')) + '</option>';
+        cliente.value = String(Number(comprobante.ClienteID || 0));
+        window.SelectClientePredictivo.sincronizar(cliente);
+        ponerFecha('cmpFechaEmision', String(comprobante.FechaEmision || '').substring(0, 10));
+        ponerFecha('cmpFechaVencimiento', String(comprobante.FechaVencimiento || '').substring(0, 10));
+        porId('cmpTipoComprobante').textContent = comprobante.TipoDescripcion || '';
+        porId('cmpLetra').innerHTML = '<option value="' + escapar(comprobante.Letra || '') + '">' + escapar(comprobante.Letra || '—') + '</option>';
+        porId('cmpLetra').value = comprobante.Letra || '';
+        porId('cmpSucursal').innerHTML = '<option value="' + escapar(comprobante.Sucursal || '') + '">' + escapar(comprobante.Sucursal || '—') + '</option>';
+        porId('cmpSucursal').value = comprobante.Sucursal || '';
+        porId('cmpNumeroComprobante').value = comprobante.Numero || '';
+        porId('cmpConcepto').value = comprobante.Concepto || '';
+        porId('cmpNeto').value = formatearCentavos(centavos(comprobante.Neto));
+        porId('cmpIvaPct').innerHTML = '<option value="">' + escapar(porcentajeIvaLectura(comprobante)) + '</option>';
+        porId('cmpIvaPct').value = '';
+        porId('cmpIvaImporte').value = formatearCentavos(centavos(comprobante.IVA));
+        porId('cmpOtros').value = formatearCentavos(centavos(comprobante.OtrosImpuestos));
+        porId('cmpTotal').textContent = dinero(comprobante.Total);
+        porId('cmpObservaciones').value = comprobante.Observaciones || '';
+        porId('cmpError').textContent = '';
+        porId('cmpVencimientoGrupo').classList.toggle('d-none', !comprobante.FechaVencimiento);
+        porId('cmpReferenciaGrupo').classList.add('d-none');
+        porId('cmpAplicacionesGrupo').classList.add('d-none');
+        var relaciones = [];
+        if (comprobante.ProformaNumero) relaciones.push('<div class="col-md-6 sgtl-dato"><span class="sgtl-dato-etiqueta">Proforma</span><span class="sgtl-dato-valor">' + escapar(comprobante.ProformaNumero) + '</span></div>');
+        if (comprobante.ComprobanteReferenciaNumero) relaciones.push('<div class="col-md-6 sgtl-dato"><span class="sgtl-dato-etiqueta">Comprobante relacionado</span><span class="sgtl-dato-valor">' + escapar(comprobante.ComprobanteReferenciaNumero) + '</span></div>');
+        var bloqueRelacion = porId('cmpSoloLecturaRelacion');
+        bloqueRelacion.classList.toggle('d-none', !relaciones.length);
+        bloqueRelacion.innerHTML = relaciones.length ? '<div class="row g-3">' + relaciones.join('') + '</div>' : '';
+        var detalle = comprobante.Detalle || [];
+        porId('cmpDetalleLecturaCuerpo').innerHTML = detalle.map(function (linea) {
+            return '<tr><td>' + escapar(linea.Concepto || '') + (linea.Descripcion ? '<div class="small text-muted">' + escapar(linea.Descripcion) + '</div>' : '') +
+                '</td><td class="text-end">' + escapar(linea.Cantidad) + '</td><td>' + escapar(linea.Unidad || '') + '</td><td class="text-end">' + dinero(linea.Total) + '</td></tr>';
+        }).join('') || '<tr><td colspan="4" class="cc-empty">El comprobante no tiene detalle.</td></tr>';
+        porId('cmpDetalleLectura').classList.remove('d-none');
+        var aplicaciones = comprobante.ComprobantesCancelados || [];
+        porId('cmpAplicacionesLecturaCuerpo').innerHTML = aplicaciones.map(function (aplicacion) {
+            return '<tr><td>' + escapar(aplicacion.Numero || '') + '</td><td>' + fecha(aplicacion.FechaEmision) + '</td><td>' + escapar(aplicacion.Concepto || '') + '</td><td class="text-end">' + dinero(aplicacion.ImporteAplicado) + '</td></tr>';
+        }).join('');
+        porId('cmpAplicacionesLectura').classList.toggle('d-none', !aplicaciones.length);
+        porId('modalNuevoComprobante').querySelectorAll('input,select,textarea').forEach(function (campo) { campo.disabled = true; });
+        window.SelectClientePredictivo.establecerDeshabilitado('cmpCliente', true);
+        porId('btnEmitirComprobante').classList.add('d-none');
+        porId('btnCerrarComprobante').textContent = 'Cerrar';
+        porId('modalNuevoComprobante').classList.toggle('cc-solo-lectura', true);
+        bootstrap.Modal.getOrCreateInstance(porId('modalNuevoComprobante')).show();
+    }
+
+    function presentarReciboSoloLectura(recibo) {
+        porId('modalNuevoReciboTitulo').textContent = 'Ver recibo ' + (recibo.Numero || '');
+        porId('modalNuevoReciboSubtitulo').classList.add('d-none');
+        ponerFecha('reciboFecha', String(recibo.Fecha || '').substring(0, 10));
+        seleccionarClienteFormulario('reciboCliente', recibo.ClienteID);
+        porId('reciboTipoComprobante').textContent = recibo.TipoDescripcion || '';
+        porId('reciboLetra').innerHTML = '<option value="' + escapar(recibo.Letra || '') + '">' + escapar(recibo.Letra || '—') + '</option>';
+        porId('reciboSucursal').innerHTML = '<option value="' + escapar(recibo.Sucursal || '') + '">' + escapar(recibo.Sucursal || '—') + '</option>';
+        porId('reciboNumeroComprobante').value = recibo.Numero || recibo.NumeroComprobante || '';
+        porId('reciboFormaPago').value = ({ TRANSFERENCIA: 'Transferencia', EFECTIVO: 'Efectivo', CHEQUE: 'Cheque', OTRO: 'Otro' })[String(recibo.FormaPago || '').toUpperCase()] || 'Otro';
+        porId('reciboReferencia').value = recibo.Referencia || '';
+        window.SGTL.limpiarError(porId('reciboReferencia'));
+        actualizarReferenciaRecibo();
+        porId('reciboFormaImporte').value = formatearCentavos(centavos(recibo.Total));
+        porId('reciboObservaciones').value = recibo.Observaciones || '';
+        renderAplicacionesReciboEdicion(recibo.Aplicaciones);
+        porId('reciboResumenTotal').textContent = dinero(recibo.Total);
+        var aplicadoRecibo = (recibo.Aplicaciones || []).reduce(function (total, item) { return total + Number(item.Importe || 0); }, 0);
+        porId('reciboResumenAplicado').textContent = dinero(aplicadoRecibo);
+        porId('reciboResumenDiferencia').textContent = dinero(Number(recibo.Total) - aplicadoRecibo);
+        var mensaje = porId('reciboMensaje');
+        mensaje.className = 'alert alert-info py-2';
+        mensaje.textContent = 'Consulta de solo lectura. Los datos del recibo no se pueden modificar.';
+        porId('reciboError').textContent = '';
+        porId('modalNuevoRecibo').querySelectorAll('input,select,textarea').forEach(function (campo) { campo.disabled = true; });
+        window.SelectClientePredictivo.establecerDeshabilitado('reciboCliente', true);
+        porId('btnDistribuirRecibo').classList.add('d-none');
+        porId('btnEmitirRecibo').classList.add('d-none');
+        porId('btnCerrarRecibo').textContent = 'Cerrar';
+        porId('modalNuevoRecibo').classList.toggle('cc-solo-lectura', true);
+        bootstrap.Modal.getOrCreateInstance(porId('modalNuevoRecibo')).show();
+    }
+
+    function abrirComprobanteSoloLectura(id, tipo) {
+        if (tipo === 'REC') {
+            apiGet('/recibos/' + Number(id)).then(presentarReciboSoloLectura).catch(function (ex) {
+                window.SGTL.toastError(textoError(ex, 'No se pudo abrir el recibo. Probá de nuevo.'));
+            });
+            return;
+        }
+        apiGet('/comprobantes/' + Number(id)).then(presentarComprobanteSoloLectura).catch(function (ex) {
+            window.SGTL.toastError(textoError(ex, 'No se pudo abrir el comprobante. Probá de nuevo.'));
+        });
+    }
+
+    function verComprobante(id, tipo) {
+        if (tipo) abrirComprobanteSoloLectura(id, tipo);
+        else abrirDetalle(id);
+    }
+
+    function renderAplicacionesReciboEdicion(aplicaciones) {
+        porId('reciboFacturas').innerHTML = (aplicaciones || []).map(function (item) {
+            return '<tr><td><input type="checkbox" class="form-check-input" checked disabled></td>' +
+                '<td class="cc-document">' + escapar(item.Comprobante) + '</td><td class="text-center">' + fecha(item.FechaVencimiento) + '</td>' +
+                '<td class="text-end">' + dinero(item.ImporteOriginal) + '</td><td class="text-end">—</td>' +
+                '<td class="text-end fw-bold">' + dinero(item.Importe) + '</td></tr>';
+        }).join('') || '<tr><td colspan="6" class="cc-empty">El recibo no tiene comprobantes aplicados.</td></tr>';
+    }
+
+    function nombreComprobanteActual() {
+        var item = buscarComprobante(Number(comprobanteActualId));
+        return item && item.Comprobante ? 'el recibo ' + item.Comprobante : 'el recibo';
+    }
+    function anularReciboActual(id) {
+        if (id != null) comprobanteActualId = Number(id);
+        if (!comprobanteActualId) return;
+        var id = comprobanteActualId;
+        window.SGTL.confirmar({
+            titulo: '¿Anular ' + nombreComprobanteActual() + '?',
+            mensaje: 'Queda anulado (conserva su número) y los comprobantes que cancelaba vuelven a tener saldo pendiente. No se puede deshacer.',
+            verbo: 'Anular',
+            peligro: true,
+            motivo: { etiqueta: 'Motivo de la anulación', obligatorio: true },
+            accion: function (motivo) {
+                return apiPost('/recibos/' + id + '/anular', { Motivo: motivo });
+            }
+        }).then(function (hecho) {
+            if (!hecho) return;
+            window.SGTL.toastExito('Recibo anulado.');
+            cargarCuenta(paginaActual);
+        });
+    }
+
+    function cargarFacturasRecibo() {
+        var cliente = clienteReciboActual();
+        if (!cliente) {
+            porId('reciboFacturas').innerHTML = '<tr><td colspan="6" class="cc-empty">Seleccioná un cliente para ver sus comprobantes pendientes.</td></tr>';
+            actualizarResumenRecibo(false);
+            return Promise.resolve();
+        }
+        porId('reciboFacturas').innerHTML = '<tr><td colspan="6" class="cc-empty">Cargando…</td></tr>';
+        return apiGet('/clientes/' + cliente.ClienteID + '/comprobantes-pendientes').then(function (comprobantes) {
+            var clienteFormulario = clienteReciboActual();
+            if (!clienteFormulario || clienteFormulario.ClienteID !== cliente.ClienteID) return;
+            var comprobantesDeuda = (comprobantes || []).filter(function (item) {
+                return item.Impacto === 'D' && centavos(item.SaldoPendiente) > 0;
+            });
+            porId('reciboFacturas').innerHTML = comprobantesDeuda.map(function (item) {
+                return '<tr><td><input type="checkbox" class="form-check-input cc-recibo-check" data-id="' + Number(item.ComprobanteID) + '"></td>' +
+                    '<td class="cc-document">' + escapar(item.Comprobante) + '</td><td class="text-center">' + fecha(item.FechaVencimiento) + '</td>' +
+                    '<td class="text-end">' + dinero(item.ImporteOriginal) + '</td><td class="text-end fw-bold">' + dinero(item.SaldoPendiente) + '</td>' +
+                    '<td class="text-end"><input type="text" inputmode="decimal" class="form-control form-control-sm text-end cc-allocation-input cc-recibo-aplicar" ' +
+                    'data-id="' + Number(item.ComprobanteID) + '" data-pendiente="' + Number(item.SaldoPendiente) + '" ' +
+                    'data-pendiente-centavos="' + centavos(item.SaldoPendiente) + '" data-vencimiento="' + escapar(item.FechaVencimiento || '') + '" ' +
+                    'data-emision="' + escapar(item.FechaEmision || '') + '" disabled value="0,00"></td></tr>';
+            }).join('') || '<tr><td colspan="6" class="cc-empty">El cliente no tiene comprobantes pendientes.</td></tr>';
+            porId('reciboFacturas').querySelectorAll('.cc-recibo-aplicar').forEach(enlazarMascaraMonto);
+            actualizarResumenRecibo(false);
+        }).catch(function (ex) {
+            porId('reciboFacturas').innerHTML = '<tr><td colspan="6" class="cc-empty">No se pudieron cargar los comprobantes pendientes.</td></tr>';
+            porId('reciboError').textContent = textoError(ex, 'No se pudieron cargar los comprobantes pendientes. Probá de nuevo.');
+            actualizarResumenRecibo(false);
+        });
+    }
+    function actualizarResumenRecibo(recalcularImporte) {
+        var aplicado = 0;
+        document.querySelectorAll('.cc-recibo-aplicar').forEach(function (input) {
+            if (!input.disabled) aplicado += centavos(input.value);
+        });
+        var importe = porId('reciboFormaImporte');
+        if (recalcularImporte !== false && !importeReciboEscrito) importe.value = formatearCentavos(aplicado);
+        var total = centavos(importe.value);
+        porId('reciboResumenTotal').textContent = dinero(total / 100);
+        porId('reciboResumenAplicado').textContent = dinero(aplicado / 100);
+        porId('reciboResumenDiferencia').textContent = dinero((total - aplicado) / 100);
+    }
+    function tildarDeudaRecibo(check) {
+        var input = check.closest('tr').querySelector('.cc-recibo-aplicar');
+        input.disabled = !check.checked;
+        if (!check.checked) { input.value = '0,00'; return; }
+        var saldo = Number(input.getAttribute('data-pendiente-centavos') || 0);
+        var restante = centavos(porId('reciboFormaImporte').value);
+        document.querySelectorAll('.cc-recibo-aplicar').forEach(function (otro) {
+            if (otro !== input && !otro.disabled) restante -= centavos(otro.value);
+        });
+        input.value = formatearCentavos(importeReciboEscrito && restante > 0 ? Math.min(saldo, restante) : saldo);
+    }
+    function distribuirRecibo() {
+        var importe = centavos(porId('reciboFormaImporte').value);
+        if (importe <= 0) {
+            porId('reciboError').textContent = 'Ingresá el importe que querés distribuir.';
+            return;
+        }
+        var filas = Array.prototype.slice.call(document.querySelectorAll('#reciboFacturas tr'));
+        var facturas = filas.map(function (fila) {
+            var input = fila.querySelector('.cc-recibo-aplicar');
+            return input ? {
+                ComprobanteID: Number(input.getAttribute('data-id')),
+                FechaVencimiento: input.getAttribute('data-vencimiento'),
+                FechaEmision: input.getAttribute('data-emision'),
+                SaldoCentavos: Number(input.getAttribute('data-pendiente-centavos') || 0)
+            } : null;
+        }).filter(Boolean);
+        var aplicaciones = distribuirImportePorVencimiento(importe, facturas);
+        var importesPorFactura = {};
+        aplicaciones.forEach(function (aplicacion) { importesPorFactura[aplicacion.ComprobanteID] = aplicacion.ImporteCentavos; });
+        filas.forEach(function (fila) {
+            var check = fila.querySelector('.cc-recibo-check');
+            var input = fila.querySelector('.cc-recibo-aplicar');
+            if (!check || !input) return;
+            var aplicado = importesPorFactura[Number(input.getAttribute('data-id'))] || 0;
+            check.checked = aplicado > 0;
+            input.disabled = aplicado <= 0;
+            input.value = formatearCentavos(aplicado);
+        });
+        porId('reciboError').textContent = '';
+        actualizarResumenRecibo(false);
+    }
+    function abrirNuevoRecibo() {
+        var cliente = clienteActual();
+        reciboOperacion = nuevaClave();
+        porId('modalNuevoReciboTitulo').textContent = 'Registrar recibo';
+        porId('modalNuevoReciboSubtitulo').classList.remove('d-none');
+        seleccionarClienteFormulario('reciboCliente', cliente && cliente.ClienteID);
+        limitarFecha('reciboFecha', 'maxDate', hoyIso());
+        ponerFecha('reciboFecha', hoyIso());
+        porId('reciboTipoComprobante').textContent = '';
+        porId('reciboNumeroComprobante').value = '';
+        porId('reciboFormaPago').value = 'Transferencia';
+        porId('reciboReferencia').value = '';
+        window.SGTL.limpiarError(porId('reciboReferencia'));
+        actualizarReferenciaRecibo();
+        porId('reciboFormaImporte').value = '0,00';
+        importeReciboEscrito = false;
+        porId('reciboObservaciones').value = '';
+        porId('reciboError').textContent = '';
+        var mensaje = porId('reciboMensaje');
+        mensaje.className = 'alert alert-info py-2';
+        mensaje.textContent = 'Podés emitir el recibo sin seleccionar comprobantes e imputarlo después. El importe no aplicado queda como saldo disponible.';
+        porId('modalNuevoRecibo').querySelectorAll('input,select,textarea').forEach(function (campo) { campo.disabled = false; });
+        window.SelectClientePredictivo.establecerDeshabilitado('reciboCliente', false);
+        porId('reciboNumeroComprobante').readOnly = true;
+        porId('reciboFormaImporte').readOnly = false;
+        porId('btnDistribuirRecibo').classList.remove('d-none');
+        var boton = porId('btnEmitirRecibo');
+        boton.classList.remove('d-none'); boton.disabled = true;
+        boton.innerHTML = '<i class="bi bi-check-circle me-1" aria-hidden="true"></i>Emitir recibo';
+        porId('btnCerrarRecibo').textContent = 'Cancelar';
+        cargarConfiguracionEmision('REC', {
+            tipo: 'reciboTipoComprobante', letra: 'reciboLetra', sucursal: 'reciboSucursal', numero: 'reciboNumeroComprobante'
+        }).then(function () {
+            boton.disabled = false;
+        }).catch(function (ex) {
+            porId('reciboError').textContent = textoError(ex, 'No se pudo cargar la configuración del recibo. Probá de nuevo.');
+        });
+        cargarFacturasRecibo();
+        porId('modalNuevoRecibo').classList.toggle('cc-solo-lectura', false);
+        bootstrap.Modal.getOrCreateInstance(porId('modalNuevoRecibo')).show();
+    }
+    function referenciaReciboObligatoria() {
+        var forma = porId('reciboFormaPago').value;
+        return forma === 'Transferencia' || forma === 'Cheque';
+    }
+    function limpiarErrorReferenciaRecibo() {
+        window.SGTL.limpiarError(porId('reciboReferencia'));
+        if (porId('reciboError').textContent === 'Revisá los campos marcados.') porId('reciboError').textContent = '';
+    }
+    function actualizarReferenciaRecibo() {
+        var obligatoria = referenciaReciboObligatoria();
+        porId('reciboReferenciaObligatoria').classList.toggle('d-none', !obligatoria);
+        if (!obligatoria || porId('reciboReferencia').value.trim()) limpiarErrorReferenciaRecibo();
+    }
+    function validarReferenciaRecibo() {
+        if (referenciaReciboObligatoria() && !porId('reciboReferencia').value.trim()) {
+            window.SGTL.marcarError(porId('reciboReferencia'), 'Ingresá la referencia de la transferencia o del cheque.');
+            porId('reciboError').textContent = 'Revisá los campos marcados.';
+            porId('reciboReferencia').focus();
+            return false;
+        }
+        window.SGTL.limpiarError(porId('reciboReferencia'));
+        return true;
+    }
+    function aplicacionesRecibo() {
+        var aplicaciones = [];
+        document.querySelectorAll('#reciboFacturas tr').forEach(function (fila) {
+            var check = fila.querySelector('.cc-recibo-check');
+            var input = fila.querySelector('.cc-recibo-aplicar');
+            if (check && input && check.checked && centavos(input.value) > 0) {
+                aplicaciones.push({ ComprobanteID: Number(input.getAttribute('data-id')), Importe: centavos(input.value) / 100 });
+            }
+        });
+        return aplicaciones;
+    }
+    function emitirRecibo() {
+        var cliente = clienteReciboActual();
+        var error = porId('reciboError');
+        error.textContent = '';
+        if (!token()) { error.textContent = window.SGTL.mensajeError({ status: 401 }, ''); return; }
+        if (!cliente) { error.textContent = 'Seleccioná un cliente.'; return; }
+        var fechaRecibo = porId('reciboFecha').value;
+        var importeInvalido = primerMontoInvalido([
+            { etiqueta: 'El importe del recibo', valor: porId('reciboFormaImporte').value }
+        ].concat(camposAplicacionSeleccionados('#reciboFacturas', '.cc-recibo-check', '.cc-recibo-aplicar')));
+        if (importeInvalido) { error.textContent = importeInvalido + ' no es válido.'; return; }
+        var total = centavos(porId('reciboFormaImporte').value);
+        var aplicaciones = aplicacionesRecibo();
+        var aplicado = aplicaciones.reduce(function (suma, item) { return suma + centavos(item.Importe); }, 0);
+        var forma = porId('reciboFormaPago').value;
+        var referencia = porId('reciboReferencia').value.trim();
+        if (!fechaRecibo) { error.textContent = 'Completá la fecha del recibo.'; return; }
+        if (fechaRecibo > hoyIso()) { error.textContent = 'La fecha del recibo no puede ser futura.'; return; }
+        if (total <= 0) { error.textContent = 'Ingresá un importe mayor que cero.'; return; }
+        var excedePendiente = Array.prototype.some.call(document.querySelectorAll('.cc-recibo-aplicar'), function (input) {
+            return !input.disabled && centavos(input.value) > centavos(input.getAttribute('data-pendiente'));
+        });
+        if (excedePendiente) { error.textContent = 'Un importe aplicado supera el saldo pendiente del comprobante.'; return; }
+        if (aplicado > total) { error.textContent = 'El total aplicado no puede superar el total del recibo.'; return; }
+        if (!validarReferenciaRecibo()) return;
+
+        var listo = window.SGTL.procesando('#btnEmitirRecibo');
+        apiPost('/recibos', {
+            ClaveOperacion: reciboOperacion,
+            ClienteID: cliente.ClienteID,
+            Fecha: fechaRecibo,
+            Letra: porId('reciboLetra').value || null,
+            Sucursal: porId('reciboSucursal').value || null,
+            Total: total / 100,
+            FormaPago: forma,
+            Referencia: referencia || null,
+            ImporteFormaPago: total / 100,
+            Observaciones: porId('reciboObservaciones').value.trim() || null,
+            Aplicaciones: aplicaciones
+        }).then(function (recibo) {
+            listo();
+            reciboOperacion = null;
+            cerrarModalYNotificar('modalNuevoRecibo', recibo.Numero ? 'Recibo emitido: ' + recibo.Numero + '.' : 'Recibo emitido.');
+            cargarCuenta();
+        }).catch(function (ex) {
+            listo();
+            if (ex.status === 403) error.textContent = 'Tu usuario no tiene permiso para emitir recibos.';
+            else error.textContent = textoError(ex, 'No se pudo emitir el recibo. Probá de nuevo.');
+        });
+    }
+    function nombreTipoComprobante(tipo) {
+        if (tipo === 'FAC') return 'factura';
+        if (tipo === 'NC') return 'nota de crédito';
+        if (tipo === 'ND') return 'nota de débito';
+        return 'comprobante';
+    }
+    function nombreAccionEmision(tipo) {
+        if (tipo === 'directo') return 'Emitir comprobante directo';
+        if (tipo === 'credito') return 'Emitir crédito';
+        return 'Emitir Débito';
+    }
+    function recalcularComprobante() {
+        if (comprobanteModo === 'credito') return actualizarResumenNotaCredito();
+        var neto = centavos(porId('cmpNeto').value);
+        var porcentaje = Number(porId('cmpIvaPct').value || 0);
+        var iva = ivaComprobanteFijo == null ? Math.round(neto * porcentaje / 100) : ivaComprobanteFijo;
+        var otros = centavos(porId('cmpOtros').value);
+        porId('cmpIvaImporte').value = formatearCentavos(iva);
+        porId('cmpTotal').textContent = dinero((neto + iva + otros) / 100);
+        return { neto: neto, iva: iva, otros: otros, total: neto + iva + otros };
+    }
+    function aplicarImportesFacturaReferencia() {
+        if (comprobanteModo === 'debito') return;
+        var id = Number(porId('cmpReferencia').value || 0);
+        var factura = facturasReferencia.find(function (item) { return item.ComprobanteID === id; });
+        if (!factura) {
+            ivaComprobanteFijo = null;
+            porId('cmpNeto').value = '0.00';
+            porId('cmpOtros').value = '0.00';
+            recalcularComprobante();
+            return;
+        }
+
+        porId('cmpNeto').value = Number(factura.NetoPendiente || 0).toFixed(2);
+        porId('cmpOtros').value = Number(factura.OtrosImpuestosPendiente || 0).toFixed(2);
+        ivaComprobanteFijo = centavos(factura.IVAPendiente);
+        var selectorIva = porId('cmpIvaPct');
+        selectorIva.querySelectorAll('.cc-iva-factura').forEach(function (opcion) { opcion.remove(); });
+        var porcentaje = String(Number(factura.IvaPct || 0));
+        var opcionExistente = Array.prototype.find.call(selectorIva.options, function (opcion) {
+            return opcion.value === porcentaje;
+        });
+        if (!opcionExistente) {
+            selectorIva.insertAdjacentHTML('beforeend', '<option class="cc-iva-factura" value="' +
+                escapar(porcentaje) + '">IVA factura (' + escapar(porcentaje.replace('.', ',')) + '%)</option>');
+        }
+        selectorIva.value = porcentaje;
+        recalcularComprobante();
+    }
+    function renderizarFacturasNotaCredito() {
+        var cuerpo = porId('cmpFacturasNC');
+        cuerpo.innerHTML = facturasReferencia.map(function (item) {
+            var vencimiento = item.FechaVencimiento || item.FechaEmision || '';
+            return '<tr><td><input type="checkbox" class="form-check-input cc-nc-check"></td>' +
+                '<td class="cc-document">' + escapar(item.Numero) + '</td><td>' + fecha(vencimiento) + '</td>' +
+                '<td class="text-end">' + dinero(item.Total) + '</td><td class="text-end fw-bold">' + dinero(item.SaldoPendiente) + '</td>' +
+                '<td class="text-end"><input type="text" inputmode="decimal" class="form-control form-control-sm text-end cc-allocation-input cc-nc-aplicar" ' +
+                'data-id="' + Number(item.ComprobanteID) + '" data-pendiente-centavos="' + centavos(item.SaldoPendiente) + '" ' +
+                'data-vencimiento="' + escapar(vencimiento) + '" data-emision="' + escapar(item.FechaEmision || '') + '" disabled value="0,00"></td></tr>';
+        }).join('') || '<tr><td colspan="6" class="cc-empty">El cliente no tiene comprobantes pendientes.</td></tr>';
+        cuerpo.querySelectorAll('.cc-nc-aplicar').forEach(enlazarMascaraMonto);
+        actualizarResumenNotaCredito();
+    }
+    function aplicacionesNotaCredito() {
+        if (porId('cmpSinImputar').checked) return [];
+        var aplicaciones = [];
+        document.querySelectorAll('#cmpFacturasNC tr').forEach(function (fila) {
+            var check = fila.querySelector('.cc-nc-check');
+            var input = fila.querySelector('.cc-nc-aplicar');
+            if (check && input && check.checked && centavos(input.value) > 0) {
+                aplicaciones.push({ ComprobanteID: Number(input.getAttribute('data-id')), Importe: centavos(input.value) / 100 });
+            }
+        });
+        return aplicaciones;
+    }
+    function calcularComposicionNotaCredito(aplicaciones) {
+        return aplicaciones.reduce(function (total, aplicacion) {
+            var factura = facturasReferencia.find(function (item) { return Number(item.ComprobanteID) === aplicacion.ComprobanteID; });
+            if (!factura) return total;
+            var importe = centavos(aplicacion.Importe);
+            var pendiente = centavos(factura.SaldoPendiente);
+            if (importe <= 0 || pendiente <= 0) return total;
+            var netoPendiente = centavos(factura.NetoPendiente);
+            var otrosPendientes = centavos(factura.OtrosImpuestosPendiente);
+            var neto = importe === pendiente ? netoPendiente : Math.min(importe, Math.round(netoPendiente * importe / pendiente));
+            var otros = importe === pendiente ? otrosPendientes : Math.min(importe - neto, Math.round(otrosPendientes * importe / pendiente));
+            total.neto += neto;
+            total.otros += otros;
+            total.iva += importe - neto - otros;
+            total.total += importe;
+            return total;
+        }, { neto: 0, iva: 0, otros: 0, total: 0 });
+    }
+    function actualizarResumenNotaCredito() {
+        var sinImputar = porId('cmpSinImputar').checked;
+        var aplicaciones = aplicacionesNotaCredito();
+        var solicitado = centavos(porId('cmpImporteTotalNC').value);
+        var netoLibre = sinImputar ? centavos(porId('cmpNeto').value) : 0;
+        var otrosLibres = sinImputar ? centavos(porId('cmpOtros').value) : 0;
+        var ivaLibre = sinImputar ? Math.round(netoLibre * Number(porId('cmpIvaPct').value || 0) / 100) : 0;
+        if (sinImputar) {
+            solicitado = netoLibre + ivaLibre + otrosLibres;
+            porId('cmpImporteTotalNC').value = formatearCentavos(solicitado);
+        }
+        var composicion = sinImputar
+            ? { neto: netoLibre, iva: ivaLibre, otros: otrosLibres, total: solicitado }
+            : calcularComposicionNotaCredito(aplicaciones);
+        if (!sinImputar) {
+            porId('cmpNeto').value = formatearCentavos(composicion.neto);
+            porId('cmpOtros').value = formatearCentavos(composicion.otros);
+        }
+        porId('cmpIvaImporte').value = formatearCentavos(composicion.iva);
+        porId('cmpTotal').textContent = dinero(composicion.total / 100);
+        porId('cmpResumenNCTotal').textContent = dinero(solicitado / 100);
+        porId('cmpResumenNCAplicado').textContent = dinero(sinImputar ? 0 : composicion.total / 100);
+        porId('cmpResumenNCDiferencia').textContent = dinero((solicitado - (sinImputar ? 0 : composicion.total)) / 100);
+        ivaComprobanteFijo = composicion.iva;
+        return {
+            neto: composicion.neto, iva: composicion.iva, otros: composicion.otros,
+            total: composicion.total, aplicado: sinImputar ? 0 : composicion.total, importeSolicitado: solicitado
+        };
+    }
+    function distribuirNotaCredito() {
+        if (porId('cmpSinImputar').checked) return;
+        var importe = centavos(porId('cmpImporteTotalNC').value);
+        if (importe <= 0) {
+            porId('cmpError').textContent = 'Ingresá el importe que querés distribuir.';
+            return;
+        }
+        var filas = Array.prototype.slice.call(document.querySelectorAll('#cmpFacturasNC tr'));
+        var facturas = filas.map(function (fila) {
+            var input = fila.querySelector('.cc-nc-aplicar');
+            return input ? {
+                ComprobanteID: Number(input.getAttribute('data-id')),
+                FechaVencimiento: input.getAttribute('data-vencimiento'),
+                FechaEmision: input.getAttribute('data-emision'),
+                SaldoCentavos: Number(input.getAttribute('data-pendiente-centavos') || 0)
+            } : null;
+        }).filter(Boolean);
+        var aplicaciones = distribuirImportePorVencimiento(importe, facturas);
+        var importesPorFactura = {};
+        aplicaciones.forEach(function (aplicacion) { importesPorFactura[aplicacion.ComprobanteID] = aplicacion.ImporteCentavos; });
+        filas.forEach(function (fila) {
+            var check = fila.querySelector('.cc-nc-check');
+            var input = fila.querySelector('.cc-nc-aplicar');
+            if (!check || !input) return;
+            var aplicado = importesPorFactura[Number(input.getAttribute('data-id'))] || 0;
+            check.checked = aplicado > 0;
+            input.disabled = aplicado <= 0;
+            input.value = formatearCentavos(aplicado);
+        });
+        porId('cmpError').textContent = '';
+        actualizarResumenNotaCredito();
+    }
+    function cargarFacturasReferencia(modo, clienteId) {
+        var grupoReferencia = porId('cmpReferenciaGrupo');
+        var grupoAplicaciones = porId('cmpAplicacionesGrupo');
+        var tipoSeleccionado = comprobanteTipo;
+        var operacion = comprobanteOperacion;
+        facturasReferencia = [];
+        grupoReferencia.classList.add('d-none');
+        if (modo !== 'credito') {
+            grupoAplicaciones.classList.add('d-none');
+            return Promise.resolve();
+        }
+        grupoAplicaciones.classList.remove('d-none');
+        if (!clienteId) {
+            porId('cmpFacturasNC').innerHTML = '<tr><td colspan="6" class="cc-empty">Seleccioná un cliente para ver sus comprobantes pendientes.</td></tr>';
+            actualizarResumenNotaCredito();
+            return Promise.resolve();
+        }
+        porId('cmpFacturasNC').innerHTML = '<tr><td colspan="6" class="cc-empty">Cargando comprobantes pendientes…</td></tr>';
+        porId('btnEmitirComprobante').disabled = true;
+        return apiGet('/clientes/' + clienteId + '/facturas-referencia').then(function (facturas) {
+            var clienteActualFormulario = clienteComprobanteActual();
+            if (comprobanteOperacion !== operacion || comprobanteModo !== 'credito' || comprobanteTipo !== tipoSeleccionado ||
+                !clienteActualFormulario || clienteActualFormulario.ClienteID !== clienteId) return;
+            facturasReferencia = (facturas || []).filter(function (item) { return centavos(item.SaldoPendiente) > 0; });
+            if (!facturasReferencia.length) {
+                porId('cmpFacturasNC').innerHTML = '<tr><td colspan="6" class="cc-empty">No hay comprobantes con saldo pendiente.</td></tr>';
+                porId('cmpSinImputar').checked = true;
+                actualizarOpcionCreditoSinImputar();
+                porId('cmpMensaje').textContent = 'Este cliente no tiene comprobantes pendientes. Podés emitir el crédito sin imputar.';
+                porId('btnEmitirComprobante').disabled = false;
+                actualizarResumenNotaCredito();
+                return;
+            }
+            renderizarFacturasNotaCredito();
+            porId('cmpMensaje').textContent = 'Ingresá el importe. Podés distribuirlo ahora o emitir el crédito sin imputar.';
+            porId('btnEmitirComprobante').disabled = false;
+        });
+    }
+    function actualizarOpcionCreditoSinImputar() {
+        var sinImputar = porId('cmpSinImputar').checked;
+        porId('cmpImputacionInicialGrupo').classList.toggle('d-none', sinImputar);
+        porId('cmpImporteTotalGrupo').classList.toggle('d-none', sinImputar);
+        porId('cmpDistribuirGrupo').classList.toggle('d-none', sinImputar);
+        porId('btnDistribuirNC').disabled = sinImputar;
+        porId('cmpNeto').readOnly = !sinImputar;
+        porId('cmpOtros').readOnly = !sinImputar;
+        porId('cmpIvaPct').disabled = !sinImputar;
+        if (sinImputar) {
+            porId('cmpNeto').value = '0,00';
+            porId('cmpIvaPct').value = '21';
+            porId('cmpOtros').value = '0,00';
+            porId('cmpFacturasNC').querySelectorAll('.cc-nc-check').forEach(function (campo) { campo.checked = false; });
+            porId('cmpFacturasNC').querySelectorAll('.cc-nc-aplicar').forEach(function (campo) {
+                campo.disabled = true;
+                campo.value = '0,00';
+            });
+        } else porId('cmpIvaPct').value = '21';
+        actualizarResumenNotaCredito();
+    }
+    function actualizarClienteComprobante() {
+        if (['credito', 'debito'].indexOf(comprobanteModo) < 0 || !comprobanteTipo || !comprobanteConfiguracionLista) return;
+        var cliente = clienteComprobanteActual();
+        cargarFacturasReferencia(comprobanteModo, cliente && cliente.ClienteID).catch(function (ex) {
+            window.SGTL.avisoFormulario(porId('cmpError'), textoError(ex, 'No se pudieron cargar los comprobantes del cliente. Probá de nuevo.'));
+            porId('btnEmitirComprobante').disabled = true;
+        });
+    }
+    function abrirNuevoComprobante(modo) {
+        var cliente = clienteActual();
+        comprobanteModo = modo;
+        comprobanteTipo = null;
+        comprobanteConfiguracionLista = false;
+        facturasReferencia = [];
+        comprobanteOperacion = nuevaClave();
+        var hoy = hoyIso();
+        var nombreAccion = nombreAccionEmision(modo);
+        porId('cmpTitulo').textContent = nombreAccion;
+        porId('cmpTipoComprobante').textContent = '';
+        porId('cmpTipoSeleccion').innerHTML = '<option value="">Seleccioná un tipo</option>';
+        porId('cmpTipoSeleccion').value = '';
+        porId('cmpTipoSeleccion').disabled = false;
+        porId('cmpLetra').innerHTML = '';
+        porId('cmpSucursal').innerHTML = '';
+        porId('cmpNumeroComprobante').value = '';
+        porId('cmpTipoSeleccionGrupo').classList.remove('d-none');
+        porId('cmpTipoFijoGrupo').classList.add('d-none');
+        poblarClientesComprobante(cliente && cliente.ClienteID);
+        ponerFecha('cmpFechaEmision', hoy); limitarFecha('cmpFechaEmision', 'maxDate', hoy);
+        vencimientoComprobanteEditado = false;
+        actualizarVencimientoPredeterminado();
+        porId('cmpVencimientoGrupo').classList.toggle('d-none', modo === 'credito');
+        porId('cmpConcepto').value = '';
+        porId('cmpIvaPct').querySelectorAll('.cc-iva-factura').forEach(function (opcion) { opcion.remove(); });
+        porId('cmpNeto').value = '0,00'; porId('cmpIvaPct').value = '21'; porId('cmpOtros').value = '0,00';
+        porId('cmpImporteTotalNC').value = '0,00';
+        porId('cmpSinImputar').checked = false;
+        porId('cmpImputacionInicialGrupo').classList.remove('d-none');
+        porId('cmpImporteTotalGrupo').classList.remove('d-none');
+        porId('cmpDistribuirGrupo').classList.remove('d-none');
+        porId('btnDistribuirNC').disabled = false;
+        porId('cmpFacturasNC').innerHTML = '<tr><td colspan="6" class="cc-empty">Seleccioná un cliente para ver sus comprobantes pendientes.</td></tr>';
+        porId('cmpReferenciaGrupo').classList.add('d-none');
+        porId('cmpReferencia').innerHTML = '<option value="">Sin vincular</option>';
+        porId('cmpReferencia').value = '';
+        porId('cmpAplicacionesGrupo').classList.add('d-none');
+        porId('cmpSoloLecturaRelacion').classList.add('d-none');
+        porId('cmpSoloLecturaRelacion').innerHTML = '';
+        porId('cmpDetalleLectura').classList.add('d-none');
+        porId('cmpDetalleLecturaCuerpo').innerHTML = '';
+        porId('cmpAplicacionesLectura').classList.add('d-none');
+        porId('cmpAplicacionesLecturaCuerpo').innerHTML = '';
+        ivaComprobanteFijo = null;
+        porId('cmpObservaciones').value = ''; porId('cmpError').textContent = '';
+        var mensaje = porId('cmpMensaje');
+        mensaje.className = 'alert alert-info py-2';
+        mensaje.textContent = modo === 'credito'
+            ? 'Ingresá el importe. Podés distribuirlo ahora o emitir el crédito sin imputar.'
+            : modo === 'directo' ? 'Completá los datos para emitir el comprobante.'
+                : 'Completá los datos para emitir el débito.';
+        porId('modalNuevoComprobante').querySelectorAll('input,select,textarea').forEach(function (campo) { campo.disabled = false; });
+        window.SelectClientePredictivo.establecerDeshabilitado('cmpCliente', false);
+        porId('cmpIvaImporte').readOnly = true;
+        porId('cmpNumeroComprobante').readOnly = true;
+        porId('cmpNeto').readOnly = modo === 'credito';
+        porId('cmpOtros').readOnly = modo === 'credito';
+        porId('cmpIvaPct').disabled = modo === 'credito';
+        var boton = porId('btnEmitirComprobante');
+        boton.classList.remove('d-none'); boton.disabled = true;
+        porId('btnCerrarComprobante').textContent = 'Cancelar';
+        boton.innerHTML = '<i class="bi bi-check-circle me-1" aria-hidden="true"></i>' + nombreAccion;
+        recalcularComprobante();
+        var operacion = comprobanteOperacion;
+        var finalizacion = cargarTiposComprobanteDirecto().catch(function (ex) {
+            if (comprobanteOperacion !== operacion) return;
+            window.SGTL.avisoFormulario(porId('cmpError'), textoError(ex, 'No se pudo cargar la configuración del comprobante. Probá de nuevo.'));
+            boton.disabled = true;
+        });
+        porId('modalNuevoComprobante').classList.toggle('cc-solo-lectura', false);
+        bootstrap.Modal.getOrCreateInstance(porId('modalNuevoComprobante')).show();
+        return finalizacion;
+    }
+    function emitirComprobante() {
+        var cliente = clienteComprobanteActual();
+        var error = porId('cmpError');
+        error.textContent = '';
+        if (!token()) { error.textContent = window.SGTL.mensajeError({ status: 401 }, ''); return; }
+        if (!comprobanteTipo || comprobanteTipo !== porId('cmpTipoSeleccion').value) {
+            window.SGTL.marcarError(porId('cmpTipoSeleccion'), 'Seleccioná un tipo de comprobante.');
+            window.SGTL.avisoFormulario(error, 'Revisá los campos marcados.');
+            return;
+        }
+        if (!comprobanteTipo) { error.textContent = 'No se pudo determinar el tipo de comprobante. Cerrá el formulario y probá de nuevo.'; return; }
+        if (!cliente) { error.textContent = 'Seleccioná un cliente para emitir el comprobante.'; return; }
+        var emision = porId('cmpFechaEmision').value;
+        var vencimiento = comprobanteModo === 'credito' ? null : porId('cmpFechaVencimiento').value;
+        var referencia = null;
+        var concepto = porId('cmpConcepto').value.trim();
+        var importeInvalido = comprobanteModo === 'credito' && !porId('cmpSinImputar').checked
+            ? primerMontoInvalido([
+                { etiqueta: 'El importe total del crédito', valor: porId('cmpImporteTotalNC').value }
+            ].concat(camposAplicacionSeleccionados('#cmpFacturasNC', '.cc-nc-check', '.cc-nc-aplicar')))
+            : primerMontoInvalido([
+                { etiqueta: 'El importe neto', valor: porId('cmpNeto').value },
+                { etiqueta: 'Otros impuestos', valor: porId('cmpOtros').value }
+            ]);
+        if (importeInvalido) { error.textContent = importeInvalido + ' no es válido.'; return; }
+        var aplicaciones = comprobanteModo === 'credito' ? aplicacionesNotaCredito() : [];
+        var importes = recalcularComprobante();
+        if (!emision) { error.textContent = 'Completá la fecha de emisión.'; return; }
+        if (emision > hoyIso()) { error.textContent = 'La fecha de emisión no puede ser futura.'; return; }
+        if (comprobanteModo !== 'credito' && (!vencimiento || vencimiento < emision)) {
+            error.textContent = 'El vencimiento debe ser igual o posterior a la emisión.'; return;
+        }
+        if (comprobanteModo === 'credito' && !porId('cmpSinImputar').checked && !aplicaciones.length) {
+            window.SGTL.avisoFormulario(error, 'Seleccioná comprobantes para imputar o marcá «Emitir sin imputar».');
+            return;
+        }
+        if (!concepto) { error.textContent = 'Ingresá el concepto del comprobante.'; return; }
+        if (comprobanteModo === 'credito' && importes.importeSolicitado <= 0) {
+            window.SGTL.avisoFormulario(error, 'Ingresá un importe total mayor que cero para el crédito.');
+            return;
+        }
+        if (importes.neto <= 0 && !(comprobanteModo === 'credito' && porId('cmpSinImputar').checked && importes.total > 0)) {
+            error.textContent = 'El importe neto debe ser mayor que cero.'; return;
+        }
+        if (importes.otros < 0) { error.textContent = 'Otros impuestos no puede ser negativo.'; return; }
+        if (comprobanteModo === 'credito') {
+            if (!porId('cmpSinImputar').checked && importes.aplicado !== importes.importeSolicitado) {
+                error.textContent = 'El total aplicado debe coincidir con el importe del crédito.'; return;
+            }
+            var excedePendiente = Array.prototype.some.call(document.querySelectorAll('.cc-nc-aplicar'), function (input) {
+                return !input.disabled && centavos(input.value) > Number(input.getAttribute('data-pendiente-centavos') || 0);
+            });
+            if (excedePendiente) { error.textContent = 'Un importe aplicado supera el saldo pendiente del comprobante.'; return; }
+        }
+
+        var listo = window.SGTL.procesando('#btnEmitirComprobante');
+        return apiPost('/comprobantes', {
+            ClaveOperacion: comprobanteOperacion, ClienteID: cliente.ClienteID, Tipo: comprobanteTipo,
+            FechaEmision: emision, FechaVencimiento: vencimiento, ComprobanteReferenciaID: referencia,
+            Concepto: concepto, Neto: importes.neto / 100, IvaPct: Number(porId('cmpIvaPct').value),
+            Letra: porId('cmpLetra').value || null, Sucursal: porId('cmpSucursal').value || null,
+            IVA: comprobanteModo === 'credito' ? importes.iva / 100 : null,
+            OtrosImpuestos: importes.otros / 100, Observaciones: porId('cmpObservaciones').value.trim() || null,
+            Aplicaciones: comprobanteModo === 'credito' ? aplicaciones : null
+        }).then(function (comprobante) {
+            listo();
+            comprobanteOperacion = null;
+            var nombre = comprobanteModo === 'credito' ? 'Crédito emitido' :
+                comprobanteModo === 'debito' ? 'Débito emitido' : 'Comprobante emitido';
+            cerrarModalYNotificar('modalNuevoComprobante', nombre + (comprobante.Numero ? ': ' + comprobante.Numero : '') + '.');
+            cargarCuenta();
+        }).catch(function (ex) {
+            listo();
+            if (ex.status === 403) error.textContent = 'Tu usuario no tiene permiso para emitir este comprobante.';
+            else error.textContent = textoError(ex, 'No se pudo emitir el comprobante. Probá de nuevo.');
+        });
+    }
+    function actualizarResumenImputacionCredito() {
+        var disponible = creditoImputando && creditoImputando.saldoCentavos || 0;
+        var aplicado = 0;
+        porId('imputarFacturas').querySelectorAll('.cc-imputar-aplicar').forEach(function (campo) {
+            if (!campo.disabled) aplicado += centavos(campo.value);
+        });
+        porId('imputarTotal').textContent = dinero(aplicado / 100);
+        porId('imputarRestante').textContent = dinero((disponible - aplicado) / 100);
+        return { disponible: disponible, aplicado: aplicado };
+    }
+    function renderizarFacturasImputacion() {
+        var filas = facturasImputacion.map(function (item) {
+            return '<tr><td><input type="checkbox" class="form-check-input cc-imputar-check" aria-label="Seleccionar ' + escapar(item.Numero) + '"></td>' +
+                '<td class="cc-document">' + escapar(item.Numero) + '</td>' +
+                '<td class="text-center">' + fecha(item.FechaVencimiento || item.FechaEmision) + '</td>' +
+                '<td class="text-end fw-bold">' + dinero(item.SaldoPendiente) + '</td>' +
+                '<td class="text-end"><input type="text" inputmode="decimal" class="form-control form-control-sm text-end cc-allocation-input cc-imputar-aplicar" ' +
+                'aria-label="Importe a imputar a ' + escapar(item.Numero) + '" ' +
+                'data-id="' + Number(item.ComprobanteID) + '" data-pendiente-centavos="' + centavos(item.SaldoPendiente) + '" ' +
+                'data-emision="' + escapar(String(item.FechaEmision || '').substring(0, 10)) + '" disabled value="0,00"></td></tr>';
+        }).join('');
+        if (filas) window.SGTL.tabla.llenar('#imputarFacturas', filas);
+        else window.SGTL.tabla.vacia('#imputarFacturas', 5, 'El cliente no tiene comprobantes internos con saldo pendiente.');
+        porId('imputarFacturas').querySelectorAll('.cc-imputar-aplicar').forEach(enlazarMascaraMonto);
+        porId('btnGuardarImputacion').disabled = !facturasImputacion.length;
+        actualizarResumenImputacionCredito();
+    }
+    function abrirImputarCredito(id) {
+        var item = buscarComprobante(Number(id));
+        var esRecibo = tipoComprobante(item) === 'REC';
+        var operacion = { id: Number(id), saldoCentavos: 0, aplicadoPorFactura: {}, esRecibo: esRecibo };
+        creditoImputando = operacion;
+        facturasImputacion = [];
+        porId('imputarTitulo').textContent = esRecibo ? 'Imputar recibo' : 'Imputar crédito';
+        porId('btnGuardarImputacion').innerHTML = '<i class="bi bi-check-circle me-1" aria-hidden="true"></i>' +
+            (esRecibo ? 'Imputar recibo' : 'Imputar crédito');
+        porId('imputarNumero').textContent = item && item.Comprobante || '—';
+        porId('imputarCliente').textContent = item && item.Cliente || '—';
+        porId('imputarSaldo').textContent = dinero(item && item.SaldoPendiente || 0);
+        window.SGTL.tabla.cargando('#imputarFacturas', 5);
+        porId('btnGuardarImputacion').disabled = true;
+        window.SGTL.avisoFormulario(porId('imputarError'), '');
+        if (validadorImputacion) validadorImputacion.reiniciar();
+        ponerFecha('imputarFecha', hoyIso());
+        limitarFecha('imputarFecha', 'maxDate', hoyIso());
+        window.SGTL.modal(porId('modalImputarCredito'), 'show');
+        return apiGet('/comprobantes/' + operacion.id).then(function (credito) {
+            if (creditoImputando !== operacion) return;
+            operacion.esRecibo = credito.Tipo === 'REC';
+            if (credito.EstadoDocumental !== 'EMITIDO' ||
+                credito.ComprobanteReferenciaNumero || centavos(credito.SaldoPendiente) <= 0) {
+                window.SGTL.avisoFormulario(porId('imputarError'), 'Este comprobante ya no tiene saldo disponible para imputar.');
+                window.SGTL.tabla.vacia('#imputarFacturas', 5, 'Este comprobante ya no tiene saldo disponible para imputar.');
+                return;
+            }
+            operacion.clienteId = Number(credito.ClienteID);
+            operacion.saldoCentavos = centavos(credito.SaldoPendiente);
+            operacion.fechaEmision = String(credito.FechaEmision || '').substring(0, 10);
+            (credito.ComprobantesCancelados || []).forEach(function (aplicacion) {
+                var deudaId = Number(aplicacion.ComprobanteID);
+                operacion.aplicadoPorFactura[deudaId] = (operacion.aplicadoPorFactura[deudaId] || 0) + centavos(aplicacion.ImporteAplicado);
+            });
+            porId('imputarTitulo').textContent = operacion.esRecibo ? 'Imputar recibo' : 'Imputar crédito';
+            porId('btnGuardarImputacion').innerHTML = '<i class="bi bi-check-circle me-1" aria-hidden="true"></i>' +
+                (operacion.esRecibo ? 'Imputar recibo' : 'Imputar crédito');
+            porId('imputarNumero').textContent = credito.Numero;
+            porId('imputarCliente').textContent = credito.RazonSocial || '—';
+            porId('imputarSaldo').textContent = dinero(credito.SaldoPendiente);
+            limitarFecha('imputarFecha', 'minDate', operacion.fechaEmision);
+            return apiGet('/clientes/' + operacion.clienteId + '/facturas-referencia').then(function (facturas) {
+                if (creditoImputando !== operacion) return;
+                facturasImputacion = (facturas || []).filter(function (factura) { return centavos(factura.SaldoPendiente) > 0; });
+                renderizarFacturasImputacion();
+            });
+        }).catch(function (ex) {
+            if (creditoImputando !== operacion) return;
+            window.SGTL.tabla.vacia('#imputarFacturas', 5, 'No se pudieron cargar los comprobantes pendientes.');
+            window.SGTL.avisoFormulario(porId('imputarError'), textoError(ex, 'No se pudieron cargar los comprobantes pendientes. Probá de nuevo.'));
+        });
+    }
+    function guardarImputacionCredito() {
+        var error = porId('imputarError');
+        window.SGTL.avisoFormulario(error, '');
+        if (!creditoImputando || !creditoImputando.clienteId) return;
+        if (validadorImputacion && !validadorImputacion.validarTodo()) {
+            window.SGTL.revisarFormulario(porId('modalImputarCredito'), error);
+            return;
+        }
+        var fechaImputacion = porId('imputarFecha').value;
+        var acumulados = Object.assign({}, creditoImputando.aplicadoPorFactura);
+        var nuevoTotal = 0;
+        var tieneError = false;
+        porId('imputarFacturas').querySelectorAll('tr').forEach(function (fila) {
+            var check = fila.querySelector('.cc-imputar-check');
+            var campo = fila.querySelector('.cc-imputar-aplicar');
+            if (!check || !campo || !check.checked) return;
+            var importe = leerMontoCentavos(campo.value);
+            var pendiente = Number(campo.getAttribute('data-pendiente-centavos'));
+            var emisionDeuda = campo.getAttribute('data-emision');
+            var mensaje = importe == null || importe <= 0 ? 'Ingresá un importe mayor que cero.' :
+                importe > pendiente ? 'El importe supera el saldo pendiente.' : '';
+            if (mensaje) { window.SGTL.marcarError(campo, mensaje); tieneError = true; return; }
+            window.SGTL.limpiarError(campo);
+            if (fechaImputacion < emisionDeuda) {
+                window.SGTL.marcarError(porId('imputarFecha'), 'La fecha de imputación debe ser igual o posterior a la emisión del comprobante.');
+                tieneError = true;
+            }
+            var deudaId = Number(campo.getAttribute('data-id'));
+            acumulados[deudaId] = (acumulados[deudaId] || 0) + importe;
+            nuevoTotal += importe;
+        });
+        if (tieneError) {
+            window.SGTL.revisarFormulario(porId('modalImputarCredito'), error);
+            return;
+        }
+        if (nuevoTotal <= 0) {
+            window.SGTL.avisoFormulario(error, 'Seleccioná uno o más comprobantes para imputar.');
+            return;
+        }
+        if (nuevoTotal > creditoImputando.saldoCentavos) {
+            window.SGTL.avisoFormulario(error, 'El total a imputar supera el saldo disponible del comprobante.');
+            return;
+        }
+        var aplicaciones = Object.keys(acumulados).map(function (deudaId) {
+            return { ComprobanteID: Number(deudaId), Importe: acumulados[deudaId] / 100 };
+        });
+        var creditoId = creditoImputando.id;
+        var esRecibo = creditoImputando.esRecibo;
+        var listo = window.SGTL.procesando('#btnGuardarImputacion');
+        return apiPut('/comprobantes/' + creditoId + '/aplicaciones', {
+            Fecha: fechaImputacion, Aplicaciones: aplicaciones
+        }).then(function () {
+            listo();
+            cerrarModalYNotificar('modalImputarCredito', esRecibo ? 'Recibo imputado.' : 'Crédito imputado.');
+            cargarCuenta();
+        }).catch(function (ex) {
+            listo();
+            window.SGTL.avisoFormulario(error, textoError(ex, 'No se pudo imputar el comprobante. Probá de nuevo.'));
+        });
+    }
+    function abrirAccionFutura(accion) {
+        if (accion === 'Factura directa') { abrirNuevoComprobante('directo'); return; }
+        if (accion === 'Factura desde proforma') {
+            window.location.href = 'gestion-proformas.html?estado=Aceptada';
+            return;
+        }
+        if (accion === 'Nota de crédito') { abrirNuevoComprobante('credito'); return; }
+        if (accion === 'Nota de débito') { abrirNuevoComprobante('debito'); return; }
+    }
+    function enlazarEventos() {
+        ['cmpFechaEmision', 'cmpFechaVencimiento', 'reciboFecha', 'imputarFecha'].forEach(prepararFecha);
+        if (window.SGTL) {
+            window.SGTL.rangoFechas('#ccFecha', {
+                maxDate: 'today', onChange: sincronizarRango,
+                onClose: function (fechas) { if (fechas.length !== 1) { sincronizarRango(); cargarCuenta(1); } }
+            });
+            filtrosCuenta = window.SGTL.filtros(['#ccCliente', '#ccFecha', '#ccEstado', '#ccTipo'], function () {
+                window.SelectClientePredictivo.sincronizar('ccCliente');
+                sincronizarRango();
+                cargarCuenta(1);
+            });
+            validadorImputacion = window.SGTL.validador([{
+                id: 'imputarFecha', requerido: 'Completá la fecha de imputación.',
+                validar: function (valor) {
+                    if (valor > hoyIso()) return 'La fecha de imputación no puede ser futura.';
+                    if (creditoImputando && creditoImputando.fechaEmision && valor < creditoImputando.fechaEmision)
+                        return 'La fecha de imputación debe ser igual o posterior a la emisión del crédito.';
+                    return '';
+                }
+            }]);
+        }
+        ['ccCliente', 'ccTipo', 'ccEstado'].forEach(function (id) {
+            porId(id).addEventListener('change', function () { cargarCuenta(1); });
+        });
+        ['cmpError', 'reciboError'].forEach(function (id) {
+            var aviso = porId(id);
+            new MutationObserver(function () {
+                if (aviso.textContent) aviso.closest('.modal-body').scrollTop = 0;
+            }).observe(aviso, { childList: true, characterData: true, subtree: true });
+        });
+        porId('busquedaCuentaForm').addEventListener('submit', function (evento) {
+            evento.preventDefault();
+            sincronizarRango();
+            cargarCuenta(1);
+        });
+        porId('btnNuevoRecibo').addEventListener('click', abrirNuevoRecibo);
+        porId('btnEmitirRecibo').addEventListener('click', emitirRecibo);
+        porId('btnDistribuirRecibo').addEventListener('click', distribuirRecibo);
+        porId('btnDistribuirNC').addEventListener('click', distribuirNotaCredito);
+        porId('btnEmitirComprobante').addEventListener('click', emitirComprobante);
+        porId('cmpSinImputar').addEventListener('change', actualizarOpcionCreditoSinImputar);
+        porId('btnGuardarImputacion').addEventListener('click', guardarImputacionCredito);
+        porId('modalImputarCredito').addEventListener('hidden.bs.modal', function () { creditoImputando = null; });
+        porId('cmpTipoSeleccion').addEventListener('change', seleccionarTipoComprobanteDirecto);
+        porId('cmpCliente').addEventListener('change', function () {
+            actualizarClienteComprobante();
+        });
+        porId('reciboCliente').addEventListener('change', function () {
+            cargarFacturasRecibo();
+        });
+        porId('cmpFechaEmision').addEventListener('change', actualizarVencimientoPredeterminado);
+        porId('cmpFechaVencimiento').addEventListener('change', function () {
+            vencimientoComprobanteEditado = true;
+        });
+        porId('cmpNeto').addEventListener('input', recalcularComprobante);
+        porId('cmpIvaPct').addEventListener('change', recalcularComprobante);
+        porId('cmpOtros').addEventListener('input', recalcularComprobante);
+        porId('cmpReferencia').addEventListener('change', aplicarImportesFacturaReferencia);
+        porId('cmpImporteTotalNC').addEventListener('input', actualizarResumenNotaCredito);
+        porId('imprimirVistaPreviaComprobante').addEventListener('click', imprimirVistaPreviaComprobante);
+        document.querySelectorAll('.cc-tab').forEach(function (tab) {
+            tab.addEventListener('click', function () { cambiarVista(tab.getAttribute('data-view')); });
+        });
+        document.querySelectorAll('.cc-future-action').forEach(function (button) {
+            button.addEventListener('click', function () { abrirAccionFutura(button.getAttribute('data-action')); });
+        });
+        porId('ccTablaCuerpo').addEventListener('click', function (event) {
+            var desplegar = event.target.closest('.cc-toggle-applications');
+            if (desplegar) {
+                var parentId = desplegar.getAttribute('data-parent');
+                var expandir = desplegar.getAttribute('aria-expanded') !== 'true';
+                document.querySelectorAll('.cc-application-row[data-parent="' + parentId + '"]').forEach(function (fila) {
+                    fila.classList.toggle('d-none', !expandir);
+                });
+                desplegar.setAttribute('aria-expanded', expandir ? 'true' : 'false');
+                desplegar.closest('tr').classList.toggle('cc-parent-open', expandir);
+                var icono = desplegar.querySelector('i');
+                icono.classList.toggle('bi-chevron-down', !expandir);
+                icono.classList.toggle('bi-chevron-up', expandir);
+                desplegar.setAttribute('aria-label', (expandir ? 'Ocultar' : 'Mostrar') + ' comprobantes aplicados');
+                return;
+            }
+            var boton = event.target.closest('button[data-accion]');
+            if (!boton) return;
+            var id = Number(boton.getAttribute('data-id'));
+            var accion = boton.getAttribute('data-accion');
+            if (accion === 'ver') verComprobante(id, boton.getAttribute('data-tipo'));
+            else if (accion === 'pdf') abrirVistaPreviaComprobante(id);
+            else if (accion === 'siguiente') abrirImputarCredito(id);
+            else if (accion === 'anular') anularReciboActual(id);
+        });
+        porId('ccPagination').addEventListener('click', function (event) {
+            var botonPagina = event.target.closest('button[data-page]');
+            if (!botonPagina || botonPagina.disabled || botonPagina.closest('.disabled')) return;
+            var pagina = Number(botonPagina.getAttribute('data-page'));
+            if (!pagina || pagina === paginaActual) return;
+            paginaActual = pagina;
+            if (vistaActual === 'pendientes') {
+                renderTabla();
+                renderPaginacion();
+            } else {
+                cargarCuenta(paginaActual);
+            }
+        });
+        porId('reciboFacturas').addEventListener('input', actualizarResumenRecibo);
+        porId('reciboFacturas').addEventListener('change', function (event) {
+            if (event.target.classList.contains('cc-recibo-check')) tildarDeudaRecibo(event.target);
+            actualizarResumenRecibo();
+        });
+        porId('reciboFormaImporte').addEventListener('input', function () {
+            var valor = porId('reciboFormaImporte').value.trim();
+            importeReciboEscrito = !!valor && centavos(valor) !== 0;
+            actualizarResumenRecibo(false);
+        });
+        porId('reciboFormaPago').addEventListener('change', actualizarReferenciaRecibo);
+        porId('reciboReferencia').addEventListener('input', function () {
+            if (porId('reciboReferencia').value.trim()) limpiarErrorReferenciaRecibo();
+        });
+        porId('cmpFacturasNC').addEventListener('input', actualizarResumenNotaCredito);
+        porId('cmpFacturasNC').addEventListener('change', function (event) {
+            if (event.target.classList.contains('cc-nc-check')) {
+                var input = event.target.closest('tr').querySelector('.cc-nc-aplicar');
+                input.disabled = !event.target.checked;
+                input.value = event.target.checked ? formatearCentavos(Number(input.getAttribute('data-pendiente-centavos') || 0)) : '0,00';
+            }
+            actualizarResumenNotaCredito();
+        });
+        porId('imputarFacturas').addEventListener('input', actualizarResumenImputacionCredito);
+        porId('imputarFacturas').addEventListener('change', function (event) {
+            if (event.target.classList.contains('cc-imputar-check')) {
+                var campo = event.target.closest('tr').querySelector('.cc-imputar-aplicar');
+                var restante = actualizarResumenImputacionCredito();
+                campo.disabled = !event.target.checked;
+                campo.value = event.target.checked
+                    ? formatearCentavos(Math.min(Math.max(0, restante.disponible - restante.aplicado),
+                        Number(campo.getAttribute('data-pendiente-centavos') || 0))) : '0,00';
+                if (!event.target.checked) window.SGTL.limpiarError(campo);
+            }
+            actualizarResumenImputacionCredito();
+        });
+        ['reciboFormaImporte', 'cmpNeto', 'cmpOtros', 'cmpImporteTotalNC'].forEach(function (id) {
+            enlazarMascaraMonto(porId(id));
+        });
+    }
+    function inicializar() {
+        if (inicializada) return;
+        modalVistaPreviaComprobante = bootstrap.Modal.getOrCreateInstance(porId('modalVistaPreviaComprobante'));
+        window.abrirVistaPreviaComprobante = abrirVistaPreviaComprobante;
+        porId('modalVistaPreviaComprobante').addEventListener('hidden.bs.modal', limpiarVistaPreviaComprobante);
+        inicializada = true; enlazarEventos(); mostrarCarga(); establecerRangoUltimos30Dias();
+        ponerFecha('reciboFecha', hoyIso());
+        cargarClientes().then(cargarCuenta).catch(mostrarError);
+        apiGet('/facturacion-config/tipos-comprobante').then(agregarTiposFiltroCuenta).catch(function () {
+        });
+    }
+    inicializar();
+    window.loadHeader().catch(function (error) { console.warn('No se pudo cargar el encabezado.', error); });
+    window.loadFooter();
+    fetch(SGTL.api + '/GestionContenido/1').then(function (respuesta) {
+        if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+        return respuesta.json();
+    }).then(function (contenido) {
+        window.applyStyles(contenido.Logo, contenido.ColorFondo, contenido.ColorBotonesMenu, contenido.ContenidoPiePagina);
+    }).catch(function (error) { console.warn('No se pudo cargar la apariencia de SGTL.', error); });
+})(window, document);

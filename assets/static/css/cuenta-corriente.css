@@ -1,0 +1,55 @@
+.cc-card-header { gap: .75rem; }
+.cc-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cc-summary-card { border: 1px solid var(--sgtl-borde); box-shadow: none; margin-bottom: 0; }
+.cc-summary-card .card-body { padding: 1rem 1.1rem; }
+.cc-summary-label { color: var(--sgtl-texto-suave); font-size: .82rem; margin-bottom: .35rem; }
+.cc-summary-value { font-size: 1.45rem; font-weight: 600; margin-bottom: .15rem; }
+.cc-summary-note { color: var(--sgtl-texto-suave); font-size: .75rem; }
+.cc-tabs { display: flex; width: 100%; border-bottom: 1px solid var(--sgtl-borde); gap: 0; }
+.cc-tab { display: flex; flex: 1 1 50%; align-items: center; justify-content: center; min-height: 48px; border: 0; border-bottom: 2px solid transparent; background: transparent; padding: .75rem 1rem .65rem; text-align: center; font-size: .9rem; }
+.cc-table th, .cc-table td { vertical-align: middle; }
+.cc-table th { white-space: nowrap; }
+.cc-table .cc-money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cc-table > tbody > tr.cc-fila-rayada > * { --bs-table-bg-type: var(--bs-table-striped-bg); }
+.cc-toggle-column { width: 42px; }
+.cc-toggle-applications { color: #435ebe; padding: .2rem .4rem; text-decoration: none; }
+.cc-parent-row > td { border-bottom-color: var(--sgtl-borde); }
+.cc-application-row > td { background: #f7f8fc; border-bottom-color: #e8eaf2; }
+.cc-credit-application-row { --bs-table-bg: #e0f2fe; --bs-table-accent-bg: #e0f2fe; }
+.cc-credit-application-row > td { background-color: #e0f2fe; border-top: 1px solid #bae6fd; border-bottom-color: #bae6fd; }
+.cc-table > tbody > .cc-credit-application-row:hover { --bs-table-accent-bg: #d3edfc; }
+.cc-credit-application-row .cc-document { color: #2d6f99; }
+.cc-table.sgtl-tabla-ancha > tbody > .cc-application-row > :last-child { background-color: #f7f8fc; }
+.cc-table.sgtl-tabla-ancha > tbody > .cc-credit-application-row > :last-child { background-color: #e0f2fe; }
+.cc-credit-application-row .cc-application-document i { color: #3b82a8; }
+.cc-table > tbody > tr.cc-parent-open > * { --bs-table-bg-type: #f3f6fd; }
+.cc-table.sgtl-tabla-ancha > tbody > tr.cc-parent-open > :last-child { background-color: #f3f6fd; }
+.cc-table > tbody > tr.cc-parent-open > :first-child,
+.cc-table > tbody > tr.cc-application-row > :first-child {
+    box-shadow: inset 3px 0 0 #435ebe, inset 0 0 0 9999px var(--bs-table-bg-state, var(--bs-table-bg-type, var(--bs-table-accent-bg)));
+}
+.cc-table > tbody > tr.cc-parent-open > td { border-bottom-color: #dbeaf6; }
+.cc-table > tbody > tr.cc-application-last > td { border-bottom: 2px solid #d0d5dd; }
+.cc-application-row .cc-dato-aplicado { color: var(--sgtl-texto-suave); }
+.cc-application-document { padding-left: 1.75rem !important; }
+.cc-solo-lectura .form-label .text-danger { display: none; }
+.cc-application-document i { color: var(--sgtl-texto-suave); }
+.cc-document { color: #435ebe; font-weight: 600; white-space: nowrap; }
+.cc-debit { color: #dc3545; }
+.cc-credit { color: #198754; }
+.cc-empty { padding: 1.5rem 1rem !important; text-align: center; color: var(--sgtl-texto-suave); }
+.cc-allocation-input { min-width: 125px; }
+.cc-total-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 1rem 2rem; }
+.cc-total-row strong { font-size: 1.05rem; }
+.cc-trace-item { position: relative; padding-left: 1.5rem; padding-bottom: 1rem; }
+.cc-trace-item::before { content: ""; position: absolute; left: .35rem; top: .42rem; width: .55rem; height: .55rem; border-radius: 50%; background: #435ebe; }
+.cc-trace-item:not(:last-child)::after { content: ""; position: absolute; left: .6rem; top: 1rem; bottom: 0; width: 1px; background: var(--sgtl-borde); }
+.cc-trace-title { font-weight: 600; }
+.cc-trace-text { color: var(--sgtl-texto-suave); font-size: .82rem; }
+.cc-error-modal:empty { display: none; }
+@media (max-width: 767.98px) {
+    .cc-card-header { align-items: flex-start !important; }
+    .cc-actions { width: 100%; }
+    .cc-actions .btn { flex: 1 1 auto; }
+}
+.cc-vista-pdf { display: none; width: 100%; height: 65vh; border: 1px solid #dee2e6; }
