@@ -112,7 +112,10 @@
 
     function iniciar() {
         pedir('/tableros/favoritos').then(function (datos) {
-            favoritos = (datos && datos.Favoritos) || [];
+            var guardados = (datos && datos.Favoritos) || [];
+            favoritos = datos && datos.Personalizado
+                ? guardados
+                : SGTLTableros.INICIO.map(function (id) { return { Tablero: id }; });
             var permitidos = (datos && datos.TemasPermitidos) || [];
             armar(SGTLTableros.TEMAS.filter(function (tema) { return permitidos.indexOf(tema.id) !== -1; }));
             SGTLDashboard.iniciar();

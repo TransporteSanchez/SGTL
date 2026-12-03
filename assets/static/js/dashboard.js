@@ -1325,9 +1325,49 @@
             });
         }
     }
+    function tarjetaInicio(tablero) {
+        var titulo = tablero.tituloId
+            ? '<h2 class="card-title h5 mb-0" id="' + tablero.tituloId + '">' + SGTL.escapar(tablero.titulo) + '</h2>'
+            : '<h2 class="card-title h5 mb-0">' + SGTL.escapar(tablero.titulo) + '</h2>';
+        return '<div class="card rounded" data-tema="' + tablero.tema + '"><div class="card-header">' + titulo +
+            '</div><div class="card-body">' + tablero.cuerpo + '</div></div>';
+    }
+    function restablecerInicio() {
+        SGTL.confirmar({
+            titulo: '¿Volver a los tableros de siempre?',
+            mensaje: 'Se borran los que elegiste para el inicio.',
+            verbo: 'Restablecer',
+            accion: function () {
+                return fetch(SGTL.api + '/tableros/favoritos', { method: 'DELETE', headers: SGTL.encabezados() }).then(function (respuesta) {
+                    if (!respuesta.ok) throw { mensajeUsuario: 'No se pudo restablecer el inicio.' };
+                    SGTL.toastExito('El inicio volvió a los tableros de siempre.');
+                    window.location.reload();
+                });
+            }
+        });
+    }
+    function armarInicio(datos) {
+        var caja = nodo('dashTarjetas');
+        var vacio = nodo('dashVacio');
+        if (!caja || !datos || !datos.Personalizado) return;
+        var lista = (datos.Favoritos || []).map(function (favorito) {
+            return SGTLTableros.POR_ID[favorito.Tablero];
+        }).filter(Boolean);
+        if (!lista.length) {
+            caja.classList.add('d-none');
+            if (vacio) vacio.classList.remove('d-none');
+            return;
+        }
+        if (vacio) vacio.classList.add('d-none');
+        caja.classList.remove('d-none');
+        caja.innerHTML = lista.map(tarjetaInicio).join('');
+    }
     function iniciar() {
         prepararPeriodo();
+        var restablecer = nodo('dashRestablecer');
+        if (restablecer) restablecer.addEventListener('click', restablecerInicio);
         pedir('/tableros/favoritos').then(function (datos) {
+            armarInicio(datos);
             aplicarTemas((datos && datos.TemasPermitidos) || []);
             var marcado = document.querySelector('input[name="periodo"]:checked');
             elegirPeriodo(marcado ? marcado.value : 'trimestre');
