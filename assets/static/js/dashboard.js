@@ -335,6 +335,29 @@
             }
         });
     }
+    function calorSalidasHora(viajes) {
+        if (!visible('calor-salidashora')) return;
+        if (!viajes.length) { aviso('calor-salidashora', 'No hay viajes en el período.'); return; }
+        var dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+        var cortos = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+        var columnas = [];
+        for (var hora = 0; hora < 24; hora++) {
+            var textoHora = (hora < 10 ? '0' : '') + hora;
+            columnas.push({ clave: textoHora, corto: textoHora, largo: textoHora + ':00' });
+        }
+        var filas = cortos.map(function (corto, indice) { return { nombre: corto, largo: dias[indice], valores: ceros(24) }; });
+        viajes.forEach(function (viaje) {
+            if (!viaje._fecha) return;
+            filas[(viaje._fecha.getDay() + 6) % 7].valores[viaje._fecha.getHours()]++;
+        });
+        mapaCalor(nodo('calor-salidashora'), {
+            encabezado: 'Día', esquina: 'Día ↓ · hora →', columnas: columnas, filas: filas,
+            sinDato: 'Sin salidas', unidad: ' viajes', formato: kmTexto, total: cantidadViajes,
+            globo: function (fila, columna, valor) {
+                return fila.largo + ' · ' + columnas[columna].largo + ': ' + (valor ? cantidadViajes(valor) : 'sin salidas');
+            }
+        });
+    }
     var geoProvincias = null;
     var mapaDestinos = null;
     var tokenMapa = 0;
@@ -528,6 +551,7 @@
         }, function (viaje) { return viaje.CamionID; }, dominioDe, 'Sin camión');
         calorRecorridos(viajes);
         calorEstadoCliente(viajes);
+        calorSalidasHora(viajes);
         calorRechazos(viajes);
         dibujar('calor-camiones', 'titulo-kmcamionmes', 'Km por camión y por ' + semana, camiones, Object.assign(opcionesKm('Camión', columnas, camiones.filas), { vacio: 'No hay km cargados en el período.' }));
         dibujar('calor-choferes', 'titulo-kmchofermes', 'Km por chofer y por ' + semana, choferes, Object.assign(opcionesKm('Chofer', columnas, choferes.filas), { vacio: 'No hay km cargados en el período.' }));
@@ -1016,7 +1040,7 @@
         var fechasAnteriores = { fechaDesde: SGTL.fechaISO(desdeAnterior), fechaHasta: SGTL.fechaISO(hastaAnterior) };
         var hayNumeros = nodo('kpi-viajes') || nodo('kpi-km') || nodo('costo-promedio-texto');
         MAPAS.forEach(function (id) { if (visible(id)) aviso(id, 'Cargando…'); });
-        if (MAPAS.slice(0, 5).some(visible) || hayNumeros || visible('calor-estadocliente')) {
+        if (MAPAS.slice(0, 5).some(visible) || hayNumeros || visible('calor-estadocliente') || visible('calor-salidashora')) {
             Promise.all([pedir('/tableros/viajes', fechas), pedir('/tableros/viajes', fechasAnteriores)]).then(function (respuestas) {
                 if (numero !== pedido) return;
                 var viajes = viajesDe(respuestas[0]);
@@ -1046,6 +1070,7 @@
                 if (comparativa) comparativa.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">' + texto + '</td></tr>';
                 aviso('clientes-mes', error.message);
                 aviso('calor-estadocliente', error.message);
+                aviso('calor-salidashora', error.message);
             });
         }
         if (visible('calor-provincias')) {
