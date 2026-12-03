@@ -1,0 +1,3 @@
+.req::after { content: " *"; color: #dc3545; }
+#tablaConceptos input, #tablaConceptos select { min-width: 70px; }
+.totales dt { font-weight: 500; }
