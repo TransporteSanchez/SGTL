@@ -127,10 +127,15 @@ SELECT v.Viaje_ID,
        COALESCE(d.ProvID, 0) AS ProvID,
        COALESCE(NULLIF(LTRIM(RTRIM(pd.Nombre_Provincia)), N''), N'') AS Provincia,
        COALESCE(d.LocID, 0) AS LocID,
-       COALESCE(NULLIF(LTRIM(RTRIM(ld.Nombre_Localidad)), N''), N'') AS Localidad
+       COALESCE(NULLIF(LTRIM(RTRIM(ld.Nombre_Localidad)), N''), N'') AS Localidad,
+       RTRIM(v.Distancia_KM) AS Distancia_KM,
+       CAST(v.Importe AS decimal(18,2)) AS Importe,
+       COALESCE(o.ProvID, 0) AS OrigenProvID,
+       COALESCE(NULLIF(LTRIM(RTRIM(po.Nombre_Provincia)), N''), N'') AS OrigenProvincia
 FROM dbo.VIAJES v
 LEFT JOIN dbo.CLIENTES cl ON cl.Cliente_ID = v.ClienteID
 LEFT JOIN dbo.ORIGEN o ON o.Origen_ID = v.OrigenID
+LEFT JOIN dbo.PROVINCIAS po ON po.Prov_ID = o.ProvID
 LEFT JOIN dbo.DESTINO d ON d.Destino_ID = v.DestinoID
 LEFT JOIN dbo.LOCALIDADES ld ON ld.Loc_ID = d.LocID
 LEFT JOIN dbo.PROVINCIAS pd ON pd.Prov_ID = d.ProvID
@@ -440,5 +445,9 @@ ORDER BY v.Fecha_Fin, v.Viaje_ID;";
         public string Provincia { get; set; }
         public int LocID { get; set; }
         public string Localidad { get; set; }
+        public string Distancia_KM { get; set; }
+        public decimal? Importe { get; set; }
+        public int OrigenProvID { get; set; }
+        public string OrigenProvincia { get; set; }
     }
 }
