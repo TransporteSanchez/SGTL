@@ -43,6 +43,7 @@
         { id: 'salidashora', tema: 'viajes', titulo: 'Salidas por día y hora', tipo: 'natural', cuerpo: mapa('calor-salidashora') },        
         { id: 'ingresokm', tema: 'viajes', titulo: 'Ingreso por km, por cliente y por mes', tituloId: 'titulo-ingresokm', tipo: 'natural', cuerpo: mapa('calor-ingresokm') },
         { id: 'chofercliente', tema: 'viajes', titulo: 'Viajes por chofer y cliente', tipo: 'natural', cuerpo: mapa('calor-chofercliente') },
+        { id: 'provinciames', tema: 'viajes', titulo: 'Viajes por provincia de destino y por mes', tituloId: 'titulo-provinciames', tipo: 'natural', cuerpo: mapa('calor-provinciames') },
         { id: 'provincias', tema: 'viajes', titulo: 'Viajes por provincia de destino', tipo: 'natural', cuerpo: mapa('calor-provincias') },
         { id: 'ultimos', tema: 'viajes', titulo: 'Últimos viajes', tipo: 'lista', cuerpo: tabla('ultimos-viajes', 5, '<th class="text-center">Fecha</th><th>Recorrido y cliente</th><th class="text-end">Km</th><th class="text-center">Estado</th><th class="text-center">Acciones</th>') },
         { id: 'comparativa', tema: 'viajes', titulo: 'Comparativa por mes', tituloId: 'titulo-comparativa', tipo: 'lista', cuerpo: tabla('comparativa-meses', 8, '<th id="comparativa-columna">Mes</th><th class="text-end">Viajes</th><th class="text-end">Variación</th><th class="text-end">Entregados</th><th class="text-end">Parciales</th><th class="text-end">Con rechazo</th><th class="text-end">Pendientes</th><th class="text-end">Km</th>') },

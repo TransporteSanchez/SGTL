@@ -434,6 +434,48 @@
             }
         });
     }
+    function calorProvinciaMes(filasApi, columnas) {
+        if (!visible('calor-provinciames')) return;
+        titulo('titulo-provinciames', 'Viajes por provincia de destino y por ' + (periodo.porSemana ? 'semana' : 'mes'));
+        var indice = {};
+        columnas.forEach(function (columna, posicion) { indice[columna.clave] = posicion; });
+        var viajes = [];
+        (filasApi || []).forEach(function (fila) {
+            var fecha = leerFechaApi(fila.Fecha_Fin);
+            if (!fecha) return;
+            viajes.push({ clave: claveGrupo(fecha), id: fila.ProvID || 0, nombre: texto(fila.Provincia) || 'Sin provincia' });
+        });
+        if (!viajes.length) { aviso('calor-provinciames', 'No hubo viajes finalizados en el período.'); return; }
+        var grupos = {};
+        viajes.forEach(function (viaje) {
+            var grupo = grupos[viaje.id] || (grupos[viaje.id] = { nombre: viaje.nombre, n: 0 });
+            grupo.n++;
+        });
+        var orden = Object.keys(grupos).map(function (id) { return { id: id, nombre: grupos[id].nombre, n: grupos[id].n }; })
+            .sort(function (a, b) { return b.n - a.n || a.nombre.localeCompare(b.nombre); });
+        if (orden.length > 8) {
+            var resto = orden.splice(7);
+            orden.push({ id: 'otros', nombre: 'Otros (' + resto.length + ')', ids: resto.map(function (fila) { return fila.id; }) });
+        }
+        var lugar = {};
+        orden.forEach(function (fila, i) {
+            if (fila.ids) fila.ids.forEach(function (id) { lugar[id] = i; });
+            else lugar[fila.id] = i;
+        });
+        var filas = orden.map(function (fila) { return { nombre: fila.nombre, valores: ceros(columnas.length) }; });
+        viajes.forEach(function (viaje) {
+            var posicion = indice[viaje.clave];
+            if (posicion === undefined) return;
+            filas[lugar[viaje.id]].valores[posicion]++;
+        });
+        mapaCalor(nodo('calor-provinciames'), {
+            encabezado: 'Provincia', esquina: 'Provincia ↓ · período →', columnas: columnas, filas: filas,
+            sinDato: 'Sin viajes', unidad: ' viajes', formato: kmTexto, total: cantidadViajes,
+            globo: function (fila, columna, valor) {
+                return fila.nombre + ' · ' + columnas[columna].largo + ': ' + (valor ? cantidadViajes(valor) : 'sin viajes');
+            }
+        });
+    }
     var geoProvincias = null;
     var mapaDestinos = null;
     var tokenMapa = 0;
@@ -1166,6 +1208,16 @@
             }).catch(function (error) {
                 if (numero !== pedido) return;
                 aviso('calor-provincias', error.message);
+            });
+        }
+        if (visible('calor-provinciames')) {
+            aviso('calor-provinciames', 'Cargando…');
+            pedir('/tableros/destinos', fechas).then(function (datos) {
+                if (numero !== pedido) return;
+                calorProvinciaMes(Array.isArray(datos) ? datos : [], columnas);
+            }).catch(function (error) {
+                if (numero !== pedido) return;
+                aviso('calor-provinciames', error.message);
             });
         }
         if (visible('calor-facturacion') || visible('top-clientes-list')) {
