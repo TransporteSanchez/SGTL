@@ -95,6 +95,7 @@ ORDER BY Vencida DESC, PorVencer DESC, Cliente;";
         private const string SqlViajesPeriodo = @"
 SELECT v.Viaje_ID,
        v.Fecha_Inicio,
+       v.Fecha_Fin,
        RTRIM(v.Distancia_KM) AS Distancia_KM,
        v.Estado,
        v.Resultado_Entrega,
@@ -117,6 +118,27 @@ LEFT JOIN dbo.DESTINO d ON d.Destino_ID = v.DestinoID
 WHERE v.Estado <> N'Cancelado'
   AND v.Fecha_Inicio >= @desde AND v.Fecha_Inicio < @hasta
 ORDER BY v.Fecha_Inicio, v.Viaje_ID;";
+        private const string SqlDestinosPeriodo = @"
+SELECT v.Viaje_ID,
+       v.Fecha_Fin,
+       v.Estado,
+       COALESCE(NULLIF(LTRIM(RTRIM(cl.Razon_Social)), N''), N'Sin nombre') AS Cliente,
+       COALESCE(LTRIM(RTRIM(o.Descripcion)), N'') AS Origen,
+       COALESCE(LTRIM(RTRIM(d.Descripcion)), N'') AS Destino,
+       COALESCE(d.ProvID, 0) AS ProvID,
+       COALESCE(NULLIF(LTRIM(RTRIM(pd.Nombre_Provincia)), N''), N'') AS Provincia,
+       COALESCE(d.LocID, 0) AS LocID,
+       COALESCE(NULLIF(LTRIM(RTRIM(ld.Nombre_Localidad)), N''), N'') AS Localidad
+FROM dbo.VIAJES v
+LEFT JOIN dbo.CLIENTES cl ON cl.Cliente_ID = v.ClienteID
+LEFT JOIN dbo.ORIGEN o ON o.Origen_ID = v.OrigenID
+LEFT JOIN dbo.DESTINO d ON d.Destino_ID = v.DestinoID
+LEFT JOIN dbo.LOCALIDADES ld ON ld.Loc_ID = d.LocID
+LEFT JOIN dbo.PROVINCIAS pd ON pd.Prov_ID = d.ProvID
+WHERE v.Estado IN (N'Entregado', N'Listo_para_facturar', N'Facturado')
+  AND ISNULL(v.Falso_Flete, 0) = 0
+  AND v.Fecha_Fin >= @desde AND v.Fecha_Fin < @hasta
+ORDER BY v.Fecha_Fin, v.Viaje_ID;";
         [HttpGet, Route("favoritos")]
         public async Task<IHttpActionResult> GetFavoritos(CancellationToken ct)
         {
@@ -254,6 +276,27 @@ ORDER BY v.Fecha_Inicio, v.Viaje_ID;";
                 return Ok(filas);
             }
         }
+        [HttpGet, Route("destinos")]
+        public async Task<IHttpActionResult> GetDestinos(CancellationToken ct, string fechaDesde = null, string fechaHasta = null)
+        {
+            DateTime desde, hasta;
+            string error = LeerPeriodo(fechaDesde, fechaHasta, out desde, out hasta);
+            if (error != null) return BadRequest(error);
+            var sesion = await new AccesoEmail().AutenticarAsync(Request.Headers.Authorization, ct);
+            if (sesion == null || string.IsNullOrWhiteSpace(sesion.Nombre)) return Unauthorized();
+            using (var db = new SGTLAuditContext(conexion))
+            {
+                var ids = await db.Database.SqlQuery<int>(SqlUsuario,
+                    new SqlParameter("@nombre", SqlDbType.NVarChar, 50) { Value = sesion.Nombre }).ToListAsync(ct);
+                if (ids.Count != 1) return Unauthorized();
+                if (!sesion.EsAdministrador && !await PuedeVerViajes(db, ids[0], ct))
+                    return Content(HttpStatusCode.Forbidden, new { mensaje = "No tenés permiso para ver los viajes." });
+                var filas = await db.Database.SqlQuery<ViajeDestino>(SqlDestinosPeriodo,
+                    new SqlParameter("@desde", SqlDbType.Date) { Value = desde.Date },
+                    new SqlParameter("@hasta", SqlDbType.Date) { Value = hasta.Date.AddDays(1) }).ToListAsync(ct);
+                return Ok(filas);
+            }
+        }
         private static string LeerPeriodo(string fechaDesde, string fechaHasta, out DateTime desde, out DateTime hasta)
         {
             hasta = DateTime.MinValue;
@@ -372,6 +415,7 @@ ORDER BY v.Fecha_Inicio, v.Viaje_ID;";
     {
         public int Viaje_ID { get; set; }
         public DateTime Fecha_Inicio { get; set; }
+        public DateTime Fecha_Fin { get; set; }
         public string Distancia_KM { get; set; }
         public string Estado { get; set; }
         public string Resultado_Entrega { get; set; }
@@ -385,5 +429,18 @@ ORDER BY v.Fecha_Inicio, v.Viaje_ID;";
         public string Origen { get; set; }
         public string Destino { get; set; }
         public decimal? Importe { get; set; }
+    }
+    public sealed class ViajeDestino
+    {
+        public int Viaje_ID { get; set; }
+        public DateTime Fecha_Fin { get; set; }
+        public string Estado { get; set; }
+        public string Cliente { get; set; }
+        public string Origen { get; set; }
+        public string Destino { get; set; }
+        public int ProvID { get; set; }
+        public string Provincia { get; set; }
+        public int LocID { get; set; }
+        public string Localidad { get; set; }
     }
 }

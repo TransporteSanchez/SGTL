@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="./assets/compiled/css/iconly.css">
     <link rel="stylesheet" href="assets/extensions/flatpickr/flatpickr.min.css">
     <link rel="stylesheet" href="assets/static/css/sgtl.css">
+    <link rel="stylesheet" href="assets/extensions/leaflet/leaflet.css">
     <link rel="stylesheet" href="assets/static/css/tableros.css">
 </head>
 
@@ -79,6 +80,15 @@
                         </div>
                     </div>
 
+                    <div class="card rounded" data-tema="viajes">
+                        <div class="card-header">
+                            <h2 class="card-title h5 mb-0">Viajes por provincia de destino</h2>
+                        </div>
+                        <div class="card-body">
+                            <div id="calor-provincias"><p class="text-muted text-center py-4 mb-0">Cargando…</p></div>
+                        </div>
+                    </div>
+
                     <div class="card rounded" data-tema="flota">
                         <div class="card-header">
                             <h2 class="card-title h5 mb-0" id="titulo-kmcamionmes">Km por camión y por mes</h2>
@@ -133,6 +143,7 @@
     <script src="assets/extensions/flatpickr/flatpickr.min.js"></script>
     <script src="assets/extensions/flatpickr/l10n/es.js"></script>
     <script src="assets/static/js/sgtl-ui.js"></script>
+    <script src="assets/extensions/leaflet/leaflet.js"></script>
     <script src="assets/static/js/dashboard.js"></script>
 
     <script>

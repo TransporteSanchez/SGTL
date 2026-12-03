@@ -76,11 +76,13 @@
 
 .dash-calor-vacio {
     background-color: var(--sgtl-gris-resalte);
+    fill: var(--sgtl-gris-resalte);
     color: var(--sgtl-texto-suave);
 }
 
 .dash-calor-cero {
     background-color: #fff;
+    fill: #fff;
     box-shadow: inset 0 0 0 1px var(--sgtl-borde);
 }
 
@@ -90,34 +92,42 @@
 
 .dash-calor-1 {
     background-color: #eaeefa;
+    fill: #eaeefa;
 }
 
 .dash-calor-2 {
     background-color: #cdd7f1;
+    fill: #cdd7f1;
 }
 
 .dash-calor-3 {
     background-color: #adbde7;
+    fill: #adbde7;
 }
 
 .dash-calor-4 {
     background-color: #8da3dd;
+    fill: #8da3dd;
 }
 
 .dash-calor-5 {
     background-color: #6c85d0;
+    fill: #6c85d0;
 }
 
 .dash-calor-6 {
     background-color: #4c67c2;
+    fill: #4c67c2;
 }
 
 .dash-calor-7 {
     background-color: #354eac;
+    fill: #354eac;
 }
 
 .dash-calor-8 {
     background-color: #223692;
+    fill: #223692;
 }
 
 .dash-calor-5,
@@ -153,4 +163,33 @@
     .dash-calor tbody th small {
         max-width: 7rem;
     }
+}
+
+.dash-mapa {
+    width: 100%;
+    max-width: 28rem;
+    height: 32rem;
+    background: transparent;
+    isolation: isolate;
+}
+
+.dash-mapa path {
+    stroke: #98a2b3;
+    stroke-width: 1.5px;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    fill-opacity: 1;
+}
+
+.dash-mapa path:hover {
+    stroke: var(--sgtl-texto);
+}
+
+.dash-mapa-activa {
+    cursor: pointer;
+}
+
+.leaflet-container {
+    background: transparent;
+    font-family: inherit;
 }
