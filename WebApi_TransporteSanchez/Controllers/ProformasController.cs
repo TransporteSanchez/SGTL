@@ -29,6 +29,7 @@ namespace WebApi_TransporteSanchez.Controllers
             public decimal DescuentoPct { get; set; }
             public decimal IvaPct { get; set; }
             public decimal Subtotal { get; set; }
+            public string Resultado_Entrega { get; set; }
         }
 
         public class ProformaDto
@@ -233,9 +234,9 @@ namespace WebApi_TransporteSanchez.Controllers
         private static List<DetalleLineaDto> LeerDetalle(DbContext db, int id)
         {
             return db.Database.SqlQuery<DetalleLineaDto>(
-                "SELECT Detalle_ID,Orden,Codigo,Concepto,Descripcion,ISNULL(Cantidad,0) AS Cantidad,Unidad," +
-                "ISNULL(PrecioUnitario,0) AS PrecioUnitario,ISNULL(DescuentoPct,0) AS DescuentoPct,ISNULL(IvaPct,0) AS IvaPct,ISNULL(Subtotal,0) AS Subtotal " +
-                "FROM PROFORMA_DETALLE WHERE Proforma_ID=@id ORDER BY Orden", P("@id", id)).ToList();
+                "SELECT d.Detalle_ID,d.Orden,d.Codigo,d.Concepto,d.Descripcion,ISNULL(d.Cantidad,0) AS Cantidad,d.Unidad," +
+                "ISNULL(d.PrecioUnitario,0) AS PrecioUnitario,ISNULL(d.DescuentoPct,0) AS DescuentoPct,ISNULL(d.IvaPct,0) AS IvaPct,ISNULL(d.Subtotal,0) AS Subtotal,v.Resultado_Entrega " +
+                "FROM PROFORMA_DETALLE d LEFT JOIN VIAJES v ON LTRIM(RTRIM(d.Codigo)) = CONCAT('V', v.Viaje_ID) WHERE d.Proforma_ID=@id ORDER BY d.Orden", P("@id", id)).ToList();
         }
 
         [HttpPost]
@@ -567,9 +568,24 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
             }
         }
 
+        private class ViajeParaTraer
+        {
+            public int Viaje_ID { get; set; }
+            public DateTime Fecha_Inicio { get; set; }
+            public string Origen { get; set; }
+            public string Destino { get; set; }
+            public string Num_Remito { get; set; }
+            public string Num_de_Carga { get; set; }
+            public string Num_Transporte { get; set; }
+            public string Estado { get; set; }
+            public string Resultado_Entrega { get; set; }
+            public bool Tiene_Evidencia { get; set; }
+            public int? OtraProforma { get; set; }
+        }
+
         [HttpGet]
         [Route("PrellenarViajes")]
-        public IHttpActionResult PrellenarViajes(int clienteId, string desde, string hasta)
+        public IHttpActionResult PrellenarViajes(int clienteId, string desde, string hasta, int proformaId = 0)
         {
             DateTime d1, d2;
             if (!DateTime.TryParse(desde, CultureInfo.InvariantCulture, DateTimeStyles.None, out d1) ||
@@ -579,36 +595,88 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
             {
                 using (var db = new DbContext(Cn()))
                 {
-                    var hastaFin = d2.Date.AddDays(1).AddTicks(-1);
                     var importes = CargarTarifas(db);
-                    var filas = (from v in db.Set<VIAJES>()
-                                 join o in db.Set<ORIGEN>() on v.OrigenID equals o.Origen_ID into oj
-                                 from o in oj.DefaultIfEmpty()
-                                 join de in db.Set<DESTINO>() on v.DestinoID equals de.Destino_ID into dj
-                                 from de in dj.DefaultIfEmpty()
-                                 where v.ClienteID == clienteId && v.Fecha_Inicio >= d1.Date && v.Fecha_Inicio <= hastaFin
-                                 orderby v.Fecha_Inicio
-                                 select new { v.Viaje_ID, v.Fecha_Inicio, Origen = o != null ? o.Descripcion : "", Destino = de != null ? de.Descripcion : "", v.Num_Remito }).ToList();
+                    bool conPlataforma = db.Database.SqlQuery<string>("SELECT Tipo_Cliente FROM CLIENTES WHERE Cliente_ID=@c", P("@c", clienteId)).FirstOrDefault()
+                        == ClientesController.TipoConPlataforma;
+                    var filas = db.Database.SqlQuery<ViajeParaTraer>(@"
+SELECT v.Viaje_ID, v.Fecha_Inicio, ISNULL(o.Descripcion, '') AS Origen, ISNULL(de.Descripcion, '') AS Destino,
+       LTRIM(RTRIM(ISNULL(v.Num_Remito, ''))) AS Num_Remito, LTRIM(RTRIM(ISNULL(v.Num_de_Carga, ''))) AS Num_de_Carga,
+       LTRIM(RTRIM(ISNULL(v.Num_Transporte, ''))) AS Num_Transporte, v.Estado, v.Resultado_Entrega,
+       CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.VIAJE_EVIDENCIA e WHERE e.Viaje_ID = v.Viaje_ID) THEN 1 ELSE 0 END AS bit) AS Tiene_Evidencia,
+       " + OTRA_PROFORMA + @" AS OtraProforma
+FROM dbo.VIAJES v
+LEFT JOIN dbo.ORIGEN o ON o.Origen_ID = v.OrigenID
+LEFT JOIN dbo.DESTINO de ON de.Destino_ID = v.DestinoID
+WHERE v.ClienteID = @cliente AND v.Fecha_Inicio >= @desde AND v.Fecha_Inicio < @hasta AND ISNULL(v.Estado, '') <> 'Cancelado'
+ORDER BY v.Fecha_Inicio",
+                        P("@cliente", clienteId), P("@desde", d1.Date), P("@hasta", d2.Date.AddDays(1)), P("@proforma", proformaId)).ToList();
 
                     var lineas = new List<DetalleLineaDto>();
-                    int orden = 1;
+                    var enOtraProforma = new List<int>();
+                    var facturados = new List<int>();
+                    var sinNumeros = new List<int>();
+                    var noEntregados = new List<int>();
+                    var sinTarifa = new List<int>();
+                    var registrados = new List<int>();
+                    var sinEvidencia = new List<int>();
+                    var incompletos = new List<string>();
                     foreach (var f in filas)
                     {
+                        bool sinCarga = f.Estado == "Sin_carga";
+                        if (f.OtraProforma.HasValue) { enOtraProforma.Add(f.Viaje_ID); continue; }
+                        if (f.Estado == "Facturado") { facturados.Add(f.Viaje_ID); continue; }
+                        if (conPlataforma && (f.Num_Remito == "" || f.Num_Transporte == "")) { sinNumeros.Add(f.Viaje_ID); continue; }
+                        if (!conPlataforma && f.Estado != "Entregado" && !sinCarga) { noEntregados.Add(f.Viaje_ID); continue; }
                         decimal importe = ImporteViaje(importes, f.Viaje_ID).Importe ?? 0;
+                        if (importe <= 0) { sinTarifa.Add(f.Viaje_ID); continue; }
+
+                        if (conPlataforma && f.Estado == "Registrado") registrados.Add(f.Viaje_ID);
+                        if (!conPlataforma && !sinCarga && !f.Tiene_Evidencia) sinEvidencia.Add(f.Viaje_ID);
+                        bool incompleto = !conPlataforma && (f.Resultado_Entrega == "Parcial" || f.Resultado_Entrega == "Rechazo");
+                        if (incompleto) incompletos.Add("#" + f.Viaje_ID + (f.Resultado_Entrega == "Parcial" ? " (entrega parcial)" : " (con rechazo)"));
                         lineas.Add(new DetalleLineaDto
                         {
-                            Orden = orden++, Codigo = "V" + f.Viaje_ID, Concepto = "Viaje " + f.Origen + " -> " + f.Destino,
-                            Descripcion = f.Fecha_Inicio.ToString("dd/MM/yyyy") + (string.IsNullOrWhiteSpace(f.Num_Remito) ? "" : (" - Remito " + f.Num_Remito)),
-                            Cantidad = 1, Unidad = "Viaje", PrecioUnitario = Redondear(importe), DescuentoPct = 0, IvaPct = 21
+                            Orden = lineas.Count + 1, Codigo = "V" + f.Viaje_ID, Concepto = "Viaje " + f.Origen + " -> " + f.Destino,
+                            Descripcion = f.Fecha_Inicio.ToString("dd/MM/yyyy") + Dato(" - Transporte ", f.Num_Transporte) + Dato(" - Remito ", f.Num_Remito) +
+                                Dato(" - Entrega ", f.Num_de_Carga) + (sinCarga ? " - Sin carga" : ""),
+                            Cantidad = 1, Unidad = "Viaje", PrecioUnitario = Redondear(importe), DescuentoPct = 0, IvaPct = 21,
+                            Resultado_Entrega = incompleto ? f.Resultado_Entrega : null
                         });
                     }
-                    return Ok(lineas);
+
+                    var avisos = new List<string>();
+                    Avisar(avisos, sinNumeros, "No se trajo 1 viaje sin número de remito o de transporte SAP: {0}.",
+                        "No se trajeron {1} viajes sin número de remito o de transporte SAP: {0}.");
+                    Avisar(avisos, noEntregados, "No se trajo 1 viaje que todavía no está en estado Entregado: {0}.",
+                        "No se trajeron {1} viajes que todavía no están en estado Entregado: {0}.");
+                    Avisar(avisos, sinTarifa, "No se trajo 1 viaje sin tarifa o con importe en cero: {0}.",
+                        "No se trajeron {1} viajes sin tarifa o con importe en cero: {0}.");
+                    Avisar(avisos, enOtraProforma, "1 viaje ya está incluido en otra proforma y no se volvió a traer: {0}.",
+                        "{1} viajes ya están incluidos en otra proforma y no se volvieron a traer: {0}.");
+                    Avisar(avisos, facturados, "1 viaje ya estaba facturado y no se volvió a traer: {0}.",
+                        "{1} viajes ya estaban facturados y no se volvieron a traer: {0}.");
+                    Avisar(avisos, registrados, "1 viaje sigue en estado Registrado (verificá en Rukas que esté entregado): {0}.",
+                        "{1} viajes siguen en estado Registrado (verificá en Rukas que estén entregados): {0}.");
+                    if (incompletos.Count > 0)
+                        avisos.Add((incompletos.Count == 1 ? "El viaje " + incompletos[0] + " se cobra completo." :
+                            "Los viajes " + string.Join(", ", incompletos.Take(incompletos.Count - 1)) + " y " + incompletos.Last() + " se cobran completos.") +
+                            " Si acordaste otra cosa con el cliente, cambiá el precio o el descuento de su línea.");
+                    Avisar(avisos, sinEvidencia, "1 viaje entregado no tiene evidencia adjunta (recomendado): {0}.",
+                        "{1} viajes entregados no tienen evidencia adjunta (recomendado): {0}.");
+                    return Ok(new { lineas, advertencias = avisos });
                 }
             }
             catch (Exception ex)
             {
                 return Content(HttpStatusCode.InternalServerError, new { error = "Error al prellenar desde viajes.", detalle = ex.InnerException?.Message ?? ex.Message });
             }
+        }
+
+        private static string Dato(string etiqueta, string valor) { return valor == "" ? "" : etiqueta + valor; }
+
+        private static void Avisar(List<string> avisos, List<int> viajes, string uno, string varios)
+        {
+            if (viajes.Count > 0) avisos.Add(string.Format(viajes.Count == 1 ? uno : varios, string.Join(", ", viajes.Select(v => "#" + v)), viajes.Count));
         }
 
         internal class ImporteViajeResultado
