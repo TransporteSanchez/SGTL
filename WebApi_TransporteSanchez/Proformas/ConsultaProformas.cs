@@ -39,6 +39,7 @@ namespace WebApi_TransporteSanchez.Proformas
             public string Tipo_Proforma { get; set; }
             public string Plataforma { get; set; }
             public string Plataforma_Numero { get; set; }
+            public int? FacturaID { get; set; }
             public string Factura { get; set; }
         }
 
@@ -53,11 +54,11 @@ namespace WebApi_TransporteSanchez.Proformas
 SELECT p.Proforma_ID, p.Numero, ISNULL(p.FechaEmision, p.FechaCreacion) AS Fecha,
        p.ClienteID, p.Cli_RazonSocial AS Cliente, p.Destino,
        ISNULL(p.TotalGeneral, p.ImporteTotal) AS Total, p.Estado, p.Usu_Alta AS UsuarioCreador,
-       p.Tipo_Proforma, pl.Nombre AS Plataforma, p.Plataforma_Numero, fa.Factura
+       p.Tipo_Proforma, pl.Nombre AS Plataforma, p.Plataforma_Numero, fa.FacturaID, fa.Factura
 FROM dbo.PROFORMAS p
 LEFT JOIN dbo.PLATAFORMAS pl ON pl.Plataforma_ID = p.PlataformaID
 OUTER APPLY (
-    SELECT TOP (1) CONCAT(c.Tipo, '-', c.Letra, '-', c.Sucursal, '-', RIGHT(CONCAT('00000000', c.NumeroCorrelativo), 8)) AS Factura
+    SELECT TOP (1) c.Comprobante_ID AS FacturaID, CONCAT(c.Tipo, '-', c.Letra, '-', c.Sucursal, '-', RIGHT(CONCAT('00000000', c.NumeroCorrelativo), 8)) AS Factura
     FROM dbo.COMPROBANTES_PROFORMAS cp
     JOIN dbo.COMPROBANTES c ON c.Comprobante_ID = cp.ComprobanteID
     WHERE cp.ProformaID = p.Proforma_ID AND cp.Vigente = 1 AND c.Impacto = 'D' AND c.Estado = 'EMITIDO'
@@ -87,7 +88,8 @@ OUTER APPLY (
             if (!string.IsNullOrWhiteSpace(filtro.Numero)) Agregar("CHARINDEX(@numero, p.Numero) > 0", "@numero", filtro.Numero.Trim());
             if (filtro.ClienteId.HasValue) Agregar("p.ClienteID = @cliente", "@cliente", filtro.ClienteId.Value);
             if (!string.IsNullOrWhiteSpace(filtro.Estado)) Agregar("p.Estado = @estado", "@estado", filtro.Estado.Trim());
-            if (!string.IsNullOrWhiteSpace(filtro.Tipo)) Agregar("p.Tipo_Proforma = @tipo", "@tipo", filtro.Tipo.Trim());
+            if (filtro.Tipo == "Reclamo") donde.Append(" AND p.Tipo_Proforma = 'Plataforma' AND p.Plataforma_Reclamo_Fecha IS NOT NULL");
+            else if (!string.IsNullOrWhiteSpace(filtro.Tipo)) Agregar("p.Tipo_Proforma = @tipo", "@tipo", filtro.Tipo.Trim());
             if (!string.IsNullOrWhiteSpace(filtro.Usuario)) Agregar("CHARINDEX(@usuario, p.Usu_Alta) > 0", "@usuario", filtro.Usuario.Trim());
             if (filtro.Desde.HasValue) Agregar(Columnas["fecha"] + " >= @desde", "@desde", filtro.Desde.Value.Date);
             if (filtro.Hasta.HasValue) Agregar(Columnas["fecha"] + " < @hasta", "@hasta", filtro.Hasta.Value.Date.AddDays(1));
