@@ -22,7 +22,6 @@
         if (cuerpo) cuerpo.innerHTML = '<tr><td colspan="' + columnas + '" class="text-center text-muted py-4">' + SGTL.escapar(texto) + '</td></tr>';
     }
     function marcarPendientes() {
-        avisoFila('revisar-viajes', 3, 'Entra con Viajes.');
         aviso('calendarioViajes', 'Entra con Viajes.');
     }
     function titulo(id, texto) { var destino = nodo(id); if (destino) destino.textContent = texto; }
@@ -1205,6 +1204,101 @@
     function viajesDe(datos) {
         return (Array.isArray(datos) ? datos : []).map(prepararViaje).filter(function (viaje) { return viaje._fecha; });
     }
+    var viajesParaRevisar = {};
+    var DIAS_SIN_PROFORMA = 7;
+    function motivosRevisar(viaje, ahora, hoy) {
+        var motivos = [];
+        var directo = viaje.Tipo_Cliente !== 'Con_plataforma';
+        var inicio = leerFechaApi(viaje.Fecha_Inicio);
+        var fin = leerFechaApi(viaje.Fecha_Fin);
+        var entrega = leerFechaApi(viaje.Fecha_Entrega) || fin;
+        if (viaje.Estado === 'En_viaje' && fin && fin < ahora) {
+            motivos.push({ orden: 0, fecha: fin, estado: 'Atrasado', detalle: 'Llegada prevista ' + SGTL.fecha(fin, { hora: true }) + ' y sigue en viaje' });
+        }
+        if (viaje.Estado === 'Registrado' && directo && inicio && inicio < hoy) {
+            motivos.push({ orden: 1, fecha: inicio, estado: 'Sin salir', detalle: 'Salida prevista ' + SGTL.fecha(inicio, { hora: true }) + ' y sigue registrado' });
+        }
+        if (viaje.Estado === 'Registrado' && !directo && fin && fin < hoy) {
+            motivos.push({ orden: 1, fecha: fin, estado: 'Sin cerrar', detalle: 'Terminó el ' + SGTL.fecha(fin) + ': falta marcarlo listo para facturar' });
+        }
+        if ((viaje.Estado === 'Entregado' || viaje.Estado === 'Listo_para_facturar' || viaje.Estado === 'Sin_carga') && !viaje.EnProforma_ID) {
+            var dias = entrega ? diasEntre(entrega, hoy) : 0;
+            if (dias > DIAS_SIN_PROFORMA) {
+                motivos.push({ orden: 2, fecha: entrega, estado: 'Sin proforma', detalle: SGTL.textoEstadoViaje(viaje.Estado) + ' hace ' + dias + ' días' });
+            }
+        }
+        if (viaje.Estado === 'Entregado' && directo && !viaje.Tiene_Evidencia) {
+            motivos.push({ orden: 3, fecha: entrega, estado: 'Sin evidencia', detalle: 'Falta el remito firmado, la foto o el conforme' });
+        }
+        return motivos;
+    }
+    function resumenMotivos(filas) {
+        var cuenta = {};
+        filas.forEach(function (fila) { fila.motivos.forEach(function (motivo) { cuenta[motivo.estado] = (cuenta[motivo.estado] || 0) + 1; }); });
+        return ['Atrasado', 'Sin salir', 'Sin cerrar', 'Sin proforma', 'Sin evidencia'].filter(function (estado) { return cuenta[estado]; })
+            .map(function (estado) {
+                var texto = estado.toLowerCase();
+                if (estado === 'Atrasado' && cuenta[estado] > 1) texto = 'atrasados';
+                return cuenta[estado] + ' ' + texto;
+            }).join(' · ');
+    }
+    function filasDe(datos) {
+        var lista = datos && (datos.Results || datos.results);
+        return Array.isArray(lista) ? lista : [];
+    }
+    function cargarRevisar() {
+        if (!visible('revisar-viajes')) return;
+        var ahora = new Date();
+        var hoy = inicioDia(ahora);
+        var ayer = SGTL.fechaISO(sumarDias(hoy, -1));
+        Promise.all([
+            pedir('/Viajes/Buscar', { estado: 'En_viaje', pageSize: 0 }),
+            pedir('/Viajes/Buscar', { estado: 'Registrado', fechaHasta: ayer, pageSize: 0 }),
+            pedir('/Viajes/Buscar', { estado: 'Entregado', pageSize: 0 }),
+            pedir('/Viajes/Buscar', { estado: 'Listo_para_facturar', pageSize: 0 }),
+            pedir('/Viajes/Buscar', { estado: 'Sin_carga', pageSize: 0 })
+        ]).then(function (respuestas) {
+            viajesParaRevisar = [];
+            var filas = [];
+            respuestas.forEach(function (datos) {
+                filasDe(datos).forEach(function (viaje) {
+                    var motivos = motivosRevisar(viaje, ahora, hoy);
+                    if (!motivos.length) return;
+                    motivos.sort(function (a, b) { return a.orden - b.orden; });
+                    filas.push({ viaje: viaje, motivos: motivos, orden: motivos[0].orden, fecha: motivos[0].fecha });
+                });
+            });
+            filas.sort(function (a, b) { return a.orden - b.orden || a.fecha - b.fecha || a.viaje.Viaje_ID - b.viaje.Viaje_ID; });
+            viajesParaRevisar = filas.map(function (fila) { return fila.viaje; });
+            var resumen = nodo('revisar-resumen');
+            if (resumen) {
+                resumen.textContent = resumenMotivos(filas);
+                resumen.classList.toggle('d-none', !filas.length);
+            }
+            var cuerpo = nodo('revisar-viajes');
+            if (!filas.length) {
+                cuerpo.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4">No hay viajes para revisar.</td></tr>';
+                return;
+            }
+            cuerpo.innerHTML = filas.map(function (fila, indice) {
+                var viaje = fila.viaje;
+                var recorrido = SGTL.escapar(viaje.Origen) + ' → ' + SGTL.escapar(viaje.Destino);
+                var referencia = 'N° ' + SGTL.escapar(viaje.Viaje_ID) + ' · ' + SGTL.escapar(viaje.Cliente);
+                return '<tr data-revisar="' + indice + '"><td>' + fila.motivos.map(function (motivo) {
+                    return '<div>' + SGTL.estado(motivo.estado) + ' <small class="text-muted">' + SGTL.escapar(motivo.detalle) + '</small></div>';
+                }).join('') +
+                    '<small class="d-block d-md-none mt-1">' + recorrido + ' · ' + referencia + '</small></td>' +
+                    '<td class="d-none d-md-table-cell">' + recorrido +
+                    '<small class="d-block text-muted">' + referencia + '</small></td>' +
+                    '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-secondary" data-accion="ver" aria-label="Ver detalle">' +
+                    '<i class="bi bi-eye" aria-hidden="true"></i></button></td></tr>';
+            }).join('');
+        }).catch(function () {
+            var resumen = nodo('revisar-resumen');
+            if (resumen) resumen.classList.add('d-none');
+            avisoFila('revisar-viajes', 3, 'No se pudieron cargar los viajes.');
+        });
+    }
     function cargar() {
         var numero = ++pedido;
         marcarPendientes();
@@ -1445,6 +1539,21 @@
     }
     function iniciar() {
         prepararPeriodo();
+        document.addEventListener('click', function (evento) {
+            var origen = evento.target.closest ? evento.target : evento.target.parentElement;
+            var fila = origen && origen.closest('#revisar-viajes tr');
+            if (!fila) return;
+            var viaje = viajesParaRevisar[fila.getAttribute('data-revisar')];
+            if (!viaje || !window.SGTLDetalleViaje) {
+                SGTL.toastError('No se pudo abrir el detalle.');
+                return;
+            }
+            try {
+                SGTLDetalleViaje.abrir(viaje);
+            } catch (error) {
+                SGTL.toastError(error.message || 'No se pudo abrir el detalle.');
+            }
+        }, true);
         var restablecer = nodo('dashRestablecer');
         if (restablecer) restablecer.addEventListener('click', restablecerInicio);
         var otroRestablecer = nodo('btnRestablecerLayout');
@@ -1461,6 +1570,7 @@
             iniciarGrilla();
             var marcado = document.querySelector('input[name="periodo"]:checked');
             elegirPeriodo(marcado ? marcado.value : 'trimestre');
+            cargarRevisar();
         }).catch(function (error) {
             MAPAS.forEach(function (id) { aviso(id, error.message); });
             aviso('calor-provincias', error.message);
