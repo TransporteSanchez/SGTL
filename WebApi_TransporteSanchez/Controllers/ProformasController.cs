@@ -90,22 +90,6 @@ namespace WebApi_TransporteSanchez.Controllers
         private static SqlParameter P(string n, object v) { return new SqlParameter(n, v ?? DBNull.Value); }
         private static decimal Redondear(decimal v) { return decimal.Round(v, 2, MidpointRounding.AwayFromZero); }
 
-        private static readonly string[] EstadosValidos = { "Borrador", "Generada", "Enviada", "Aceptada", "Rechazada", "Anulada" };
-
-        private static bool TransicionPermitida(string actual, string nuevo)
-        {
-            actual = (actual ?? "").Trim(); nuevo = (nuevo ?? "").Trim();
-            if (Array.IndexOf(EstadosValidos, nuevo) < 0) return false;
-            if (nuevo == "Anulada") return actual != "Aceptada";
-            switch (actual)
-            {
-                case "Generada": return nuevo == "Enviada" || nuevo == "Aceptada" || nuevo == "Rechazada";
-                case "Enviada": return nuevo == "Aceptada" || nuevo == "Rechazada";
-                case "Rechazada": return nuevo == "Enviada";
-                default: return false;
-            }
-        }
-
         private static void ComputarTotales(ProformaDto p)
         {
             decimal subtotal = 0, descuentos = 0, iva = 0;
@@ -317,17 +301,22 @@ namespace WebApi_TransporteSanchez.Controllers
                 using (var db = new DbContext(Cn()))
                 {
                     var h = db.Database.SqlQuery<GenChk>(
-                        "SELECT Estado, ClienteID, ISNULL(TotalGeneral,0) AS Total, Origen, Destino FROM PROFORMAS WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
+                        "SELECT Estado, ClienteID, ISNULL(TotalGeneral,0) AS Total, ISNULL(Tipo_Proforma,'Propia') AS Tipo_Proforma FROM PROFORMAS WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
                     if (h == null) return NotFound();
+                    if (h.Tipo_Proforma == "Plataforma") return Content(HttpStatusCode.BadRequest, new { error = "Es una proforma de plataforma: se maneja desde el bloque del Excel de la plataforma." });
                     if (h.Estado != "Borrador") return Content(HttpStatusCode.BadRequest, new { error = "Solo se genera desde Borrador." });
 
                     var errores = new List<string>();
                     if (!h.ClienteID.HasValue || h.ClienteID.Value <= 0) errores.Add("Falta el cliente.");
                     int lineas = db.Database.SqlQuery<int>("SELECT COUNT(*) FROM PROFORMA_DETALLE WHERE Proforma_ID=@id", P("@id", id)).First();
                     if (lineas == 0) errores.Add("Debe tener al menos un concepto.");
+                    if (FaltaConcepto(db, id)) errores.Add("Completá el concepto de cada línea de la proforma.");
                     if (h.Total <= 0) errores.Add("El total debe ser mayor a cero.");
-                    if (string.IsNullOrWhiteSpace(h.Origen)) errores.Add("Falta el origen.");
-                    if (string.IsNullOrWhiteSpace(h.Destino)) errores.Add("Falta el destino.");
+                    var viajes = ViajesDeProforma(db, id);
+                    ErrorDeViajes(errores, viajes.Where(v => v.Estado == "Facturado"), "Viaje(s) ya facturado(s) en otra proforma: {0}. Quitá esas líneas.");
+                    ErrorDeViajes(errores, viajes.Where(v => !v.ConPlataforma && !new[] { "Entregado", "Sin_carga", "Facturado" }.Contains(v.Estado)),
+                        "Viaje(s) de cliente directo que todavía no están Entregados: {0}.");
+                    ErrorDeViajes(errores, viajes.Where(v => v.ConPlataforma && v.SinNumeros), "Viaje(s) sin número de remito o de transporte SAP: {0}.");
                     if (errores.Count > 0) return Content(HttpStatusCode.BadRequest, new { errores });
 
                     DatosClienteProforma.ActualizarProforma(db, id);
@@ -347,7 +336,33 @@ namespace WebApi_TransporteSanchez.Controllers
             }
         }
 
-        private class GenChk { public string Estado { get; set; } public int? ClienteID { get; set; } public decimal Total { get; set; } public string Origen { get; set; } public string Destino { get; set; } }
+        private class GenChk { public string Estado { get; set; } public int? ClienteID { get; set; } public decimal Total { get; set; } public string Tipo_Proforma { get; set; } }
+
+        private class ViajeDeProforma { public int Viaje_ID { get; set; } public string Estado { get; set; } public bool ConPlataforma { get; set; } public bool SinNumeros { get; set; } }
+
+        private static List<ViajeDeProforma> ViajesDeProforma(DbContext db, int id)
+        {
+            return db.Database.SqlQuery<ViajeDeProforma>(@"
+SELECT v.Viaje_ID, v.Estado,
+       CAST(CASE WHEN c.Tipo_Cliente = 'Con_plataforma' THEN 1 ELSE 0 END AS bit) AS ConPlataforma,
+       CAST(CASE WHEN LTRIM(RTRIM(ISNULL(v.Num_Remito, ''))) = '' OR LTRIM(RTRIM(ISNULL(v.Num_Transporte, ''))) = '' THEN 1 ELSE 0 END AS bit) AS SinNumeros
+FROM dbo.PROFORMA_DETALLE d
+JOIN dbo.VIAJES v ON LTRIM(RTRIM(d.Codigo)) = CONCAT('V', v.Viaje_ID)
+JOIN dbo.CLIENTES c ON c.Cliente_ID = v.ClienteID
+WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
+        }
+
+        private static void ErrorDeViajes(List<string> errores, IEnumerable<ViajeDeProforma> viajes, string texto)
+        {
+            var lista = string.Join(", ", viajes.Select(v => "#" + v.Viaje_ID));
+            if (lista != "") errores.Add(string.Format(texto, lista));
+        }
+
+        private static bool FaltaConcepto(DbContext db, int id)
+        {
+            return db.Database.SqlQuery<int>(
+                "SELECT COUNT(*) FROM PROFORMA_DETALLE WHERE Proforma_ID=@id AND LTRIM(RTRIM(ISNULL(Concepto,'')))=''", P("@id", id)).First() > 0;
+        }
 
         [HttpPost]
         [Route("{id:int}/Estado")]
@@ -360,8 +375,10 @@ namespace WebApi_TransporteSanchez.Controllers
                 {
                     var est = db.Database.SqlQuery<string>("SELECT Estado FROM PROFORMAS WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
                     if (est == null) return NotFound();
-                    if (!TransicionPermitida(est, body.Estado))
+                    if (est != "Generada" || body.Estado.Trim() != "Aceptada")
                         return Content(HttpStatusCode.BadRequest, new { error = "Transicion no permitida: " + est + " -> " + body.Estado });
+                    if (FaltaConcepto(db, id))
+                        return Content(HttpStatusCode.BadRequest, new { error = "Completá el concepto de cada línea de la proforma antes de aceptarla." });
                     db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET Estado=@e, Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Proforma_ID=@id",
                         P("@e", body.Estado.Trim()), P("@u", body.Usuario), P("@id", id));
                     Auditar(db, body.Usuario, "ESTADO", id, "Estado=" + est, "Estado=" + body.Estado.Trim());
