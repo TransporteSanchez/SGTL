@@ -278,6 +278,8 @@ namespace WebApi_TransporteSanchez.Controllers
             string cuerpoHtml,
             CancellationToken ct);
         Task<bool> EnviarPruebaAsync(int id, string destino, string usuario, CancellationToken ct);
+
+        Task<bool> EnviarPresupuestoAsync(int id, string cliente, string destino, byte[] pdf,string usuario, CancellationToken ct);
     }
 
     public sealed class ValidacionEmailException : Exception
