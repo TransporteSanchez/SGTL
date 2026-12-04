@@ -21,9 +21,6 @@
         var cuerpo = nodo(id);
         if (cuerpo) cuerpo.innerHTML = '<tr><td colspan="' + columnas + '" class="text-center text-muted py-4">' + SGTL.escapar(texto) + '</td></tr>';
     }
-    function marcarPendientes() {
-        aviso('calendarioViajes', 'Entra con Viajes.');
-    }
     function titulo(id, texto) { var destino = nodo(id); if (destino) destino.textContent = texto; }
     function visible(id) {
         var destino = nodo(id);
@@ -1299,9 +1296,78 @@
             avisoFila('revisar-viajes', 3, 'No se pudieron cargar los viajes.');
         });
     }
+    var mesCalendario = null;
+    var viajesCalendario = {};
+    function pintarCalendario() {
+        var caja = nodo('calendarioViajes');
+        if (!caja || !visible('calendarioViajes')) return;
+        if (!mesCalendario) {
+            var hoy = inicioDia(new Date());
+            mesCalendario = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+        }
+        var tituloMes = MESES_LARGOS[mesCalendario.getMonth()] + ' ' + mesCalendario.getFullYear();
+        var primero = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth(), 1);
+        var ultimo = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth() + 1, 0);
+        var pedidoMes = primero.getTime();
+        caja.innerHTML = '<div class="d-flex justify-content-between align-items-center mb-2">' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-mes="-1" aria-label="Ver el mes anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>' +
+            '<span class="fw-semibold">' + SGTL.escapar(tituloMes) + '</span>' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-mes="1" aria-label="Ver el mes siguiente"><i class="bi bi-chevron-right" aria-hidden="true"></i></button></div>' +
+            '<p class="text-muted text-center mb-0">Cargando…</p>';
+        pedir('/Viajes/Buscar', { fechaDesde: SGTL.fechaISO(primero), fechaHasta: SGTL.fechaISO(ultimo), pageSize: 0 }).then(function (datos) {
+            if (!mesCalendario || mesCalendario.getTime() !== pedidoMes) return;
+            var lista = filasDe(datos).filter(function (viaje) { return viaje.Estado !== 'Cancelado'; });
+            viajesCalendario = {};
+            var porDia = {};
+            lista.forEach(function (viaje) {
+                viajesCalendario[viaje.Viaje_ID] = viaje;
+                var inicio = leerFechaApi(viaje.Fecha_Inicio);
+                var fin = leerFechaApi(viaje.Fecha_Fin) || inicio;
+                if (!inicio) return;
+                if (fin < inicio) fin = inicio;
+                var dia = inicio < primero ? primero : inicioDia(inicio);
+                var tope = fin > ultimo ? ultimo : inicioDia(fin);
+                for (; dia <= tope; dia = sumarDias(dia, 1)) {
+                    var clave = SGTL.fechaISO(dia);
+                    if (!porDia[clave]) porDia[clave] = [];
+                    porDia[clave].push(viaje);
+                }
+            });
+            var hoyIso = SGTL.fechaISO(inicioDia(new Date()));
+            var cursor = lunes(primero);
+            var finGrilla = sumarDias(lunes(ultimo), 6);
+            var nombres = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+            var semanas = '';
+            while (cursor <= finGrilla) {
+                var celdas = '';
+                for (var i = 0; i < 7; i++) {
+                    var iso = SGTL.fechaISO(cursor);
+                    var enMes = cursor.getMonth() === primero.getMonth();
+                    var delDia = porDia[iso] || [];
+                    var botones = delDia.map(function (viaje) {
+                        var texto = 'N° ' + viaje.Viaje_ID + (viaje.Cliente ? ' · ' + viaje.Cliente : '');
+                        return '<button type="button" class="btn btn-sm btn-outline-primary w-100 text-truncate mt-1" data-calendario="' +
+                            viaje.Viaje_ID + '" title="' + SGTL.escapar(texto) + '">' + SGTL.escapar(texto) + '</button>';
+                    }).join('');
+                    celdas += '<td class="align-top' + (enMes ? '' : ' text-muted') + (iso === hoyIso ? ' bg-primary-subtle' : '') + '">' +
+                        '<div class="small' + (iso === hoyIso ? ' fw-bold' : '') + '">' + cursor.getDate() + '</div>' + botones + '</td>';
+                    cursor = sumarDias(cursor, 1);
+                }
+                semanas += '<tr>' + celdas + '</tr>';
+            }
+            caja.innerHTML = '<div class="d-flex justify-content-between align-items-center mb-2">' +
+                '<button type="button" class="btn btn-sm btn-outline-secondary" data-mes="-1" aria-label="Ver el mes anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>' +
+                '<span class="fw-semibold">' + SGTL.escapar(tituloMes) + '</span>' +
+                '<button type="button" class="btn btn-sm btn-outline-secondary" data-mes="1" aria-label="Ver el mes siguiente"><i class="bi bi-chevron-right" aria-hidden="true"></i></button></div>' +
+                '<div class="table-responsive"><table class="table table-bordered table-sm mb-0 text-center"><thead><tr>' +
+                nombres.map(function (nombre) { return '<th class="small text-muted fw-normal">' + nombre + '</th>'; }).join('') +
+                '</tr></thead><tbody>' + semanas + '</tbody></table></div>';
+        }).catch(function () {
+            aviso('calendarioViajes', 'No se pudieron cargar los viajes.');
+        });
+    }
     function cargar() {
         var numero = ++pedido;
-        marcarPendientes();
         var columnas = armarColumnas(periodo);
         var fechas = { fechaDesde: SGTL.fechaISO(periodo.desde), fechaHasta: SGTL.fechaISO(periodo.hasta) };
         var desdeAnterior = periodo.antDesde;
@@ -1541,8 +1607,26 @@
         prepararPeriodo();
         document.addEventListener('click', function (evento) {
             var origen = evento.target.closest ? evento.target : evento.target.parentElement;
-            var fila = origen && origen.closest('#revisar-viajes tr');
-            if (!fila) return;
+            if (!origen || !origen.closest) return;
+            var fila = origen.closest('#revisar-viajes tr');
+            if (!fila) {
+                var cambio = origen.closest('#calendarioViajes [data-mes]');
+                if (cambio && mesCalendario) {
+                    mesCalendario = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth() + Number(cambio.getAttribute('data-mes')), 1);
+                    pintarCalendario();
+                    return;
+                }
+                var botonViaje = origen.closest('#calendarioViajes [data-calendario]');
+                if (!botonViaje || !window.SGTLDetalleViaje) return;
+                var delCalendario = viajesCalendario[botonViaje.getAttribute('data-calendario')];
+                if (!delCalendario) return;
+                try {
+                    SGTLDetalleViaje.abrir(delCalendario);
+                } catch (error) {
+                    SGTL.toastError(error.message || 'No se pudo abrir el detalle.');
+                }
+                return;
+            }
             var viaje = viajesParaRevisar[fila.getAttribute('data-revisar')];
             if (!viaje || !window.SGTLDetalleViaje) {
                 SGTL.toastError('No se pudo abrir el detalle.');
@@ -1571,6 +1655,7 @@
             var marcado = document.querySelector('input[name="periodo"]:checked');
             elegirPeriodo(marcado ? marcado.value : 'trimestre');
             cargarRevisar();
+            pintarCalendario();
         }).catch(function (error) {
             MAPAS.forEach(function (id) { aviso(id, error.message); });
             aviso('calor-provincias', error.message);
