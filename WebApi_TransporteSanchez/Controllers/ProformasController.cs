@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Net;
+using System.Text.RegularExpressions;
 using System.Web.Http;
 using WebApi_TransporteSanchez.Proformas;
 using WebApi_TransporteSanchez.Tarifas;
@@ -89,6 +90,8 @@ namespace WebApi_TransporteSanchez.Controllers
         private static string Cn() { return ConnectionStringHelper.GetConnectionString("SGTLEntities"); }
         private static SqlParameter P(string n, object v) { return new SqlParameter(n, v ?? DBNull.Value); }
         private static decimal Redondear(decimal v) { return decimal.Round(v, 2, MidpointRounding.AwayFromZero); }
+
+        private const string PROFORMA_DE_PLATAFORMA = "Es una proforma de plataforma: se maneja desde el bloque del Excel de la plataforma.";
 
         private static void ComputarTotales(ProformaDto p)
         {
@@ -240,19 +243,32 @@ namespace WebApi_TransporteSanchez.Controllers
         public IHttpActionResult Crear([FromBody] ProformaDto p)
         {
             if (p == null) return BadRequest("Datos invalidos.");
+            var error = ErrorDeDatos(p);
+            if (error != null) return Content(HttpStatusCode.BadRequest, new { error });
             try
             {
                 ComputarTotales(p);
                 using (var db = new DbContext(Cn()))
+                using (var transaccion = db.Database.BeginTransaction())
                 {
+                    var tipoCliente = db.Database.SqlQuery<string>("SELECT Tipo_Cliente FROM CLIENTES WHERE Cliente_ID=@c", P("@c", p.ClienteID)).FirstOrDefault();
+                    if (tipoCliente == ClientesController.TipoConPlataforma)
+                        return Content(HttpStatusCode.BadRequest, new { error = "Este cliente trabaja con una plataforma: la proforma se arma con el Excel de la plataforma." });
+                    var usuario = string.IsNullOrWhiteSpace(p.Usu_Alta) ? "sistema" : p.Usu_Alta;
+                    var viajes = ViajesDeLineas(p.Detalle);
+                    error = ErrorDeReserva(db, 0, p.ClienteID.Value, usuario, viajes);
+                    if (error != null) return Content(HttpStatusCode.Conflict, new { error });
+
                     var ps = ParamsNegocio(p);
-                    ps.Add(P("@usualta", string.IsNullOrWhiteSpace(p.Usu_Alta) ? "sistema" : p.Usu_Alta));
+                    ps.Add(P("@usualta", usuario));
                     string sql = "INSERT INTO PROFORMAS (" + COLS + ",Estado,FechaCreacion,Usu_Alta,Fecha_Alta) " +
                                  "OUTPUT INSERTED.Proforma_ID VALUES (" + VALS + ",'Borrador',GETDATE(),@usualta,GETDATE())";
                     int nuevoId = db.Database.SqlQuery<int>(sql, ps.ToArray()).First();
                     InsertarDetalle(db, nuevoId, p.Detalle);
+                    ReservarViajes(db, nuevoId, usuario, viajes);
                     DatosClienteProforma.ActualizarProforma(db, nuevoId);
                     Auditar(db, p.Usu_Alta, "INSERT", nuevoId, null, "Alta de proforma (Borrador)");
+                    transaccion.Commit();
                     return Ok(new { Proforma_ID = nuevoId, Message = "Borrador guardado." });
                 }
             }
@@ -267,22 +283,32 @@ namespace WebApi_TransporteSanchez.Controllers
         public IHttpActionResult Editar(int id, [FromBody] ProformaDto p)
         {
             if (p == null) return BadRequest("Datos invalidos.");
+            var error = ErrorDeDatos(p);
+            if (error != null) return Content(HttpStatusCode.BadRequest, new { error });
             try
             {
                 ComputarTotales(p);
                 using (var db = new DbContext(Cn()))
+                using (var transaccion = db.Database.BeginTransaction())
                 {
-                    var est = db.Database.SqlQuery<string>("SELECT Estado FROM PROFORMAS WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
-                    if (est == null) return NotFound();
-                    if (est != "Borrador") return Content(HttpStatusCode.BadRequest, new { error = "Solo se pueden editar proformas en estado Borrador." });
+                    var h = LeerCabecera(db, id);
+                    if (h == null) return NotFound();
+                    if (h.Tipo_Proforma == "Plataforma") return Content(HttpStatusCode.BadRequest, new { error = PROFORMA_DE_PLATAFORMA });
+                    if (h.Estado != "Borrador") return Content(HttpStatusCode.BadRequest, new { error = "Solo se pueden editar proformas en estado Borrador." });
+                    var usuario = string.IsNullOrWhiteSpace(p.Usu_Modi) ? "sistema" : p.Usu_Modi;
+                    var viajes = ViajesDeLineas(p.Detalle);
+                    error = ErrorDeReserva(db, id, p.ClienteID.Value, usuario, viajes);
+                    if (error != null) return Content(HttpStatusCode.Conflict, new { error });
 
                     var ps = ParamsNegocio(p);
-                    ps.Add(P("@usumodi", string.IsNullOrWhiteSpace(p.Usu_Modi) ? "sistema" : p.Usu_Modi));
+                    ps.Add(P("@usumodi", usuario));
                     ps.Add(P("@id", id));
                     db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET " + SETS + ",Usu_Modi=@usumodi,Fecha_Modi=GETDATE() WHERE Proforma_ID=@id", ps.ToArray());
                     InsertarDetalle(db, id, p.Detalle);
+                    ReservarViajes(db, id, usuario, viajes);
                     DatosClienteProforma.ActualizarProforma(db, id);
                     Auditar(db, p.Usu_Modi, "UPDATE", id, null, "Edicion de proforma (Borrador)");
+                    transaccion.Commit();
                     return Ok(new { Message = "Proforma actualizada." });
                 }
             }
@@ -290,6 +316,68 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 return Content(HttpStatusCode.InternalServerError, new { error = "Error al editar la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
             }
+        }
+
+        private static string ErrorDeDatos(ProformaDto p)
+        {
+            if (!p.ClienteID.HasValue || p.ClienteID.Value <= 0) return "Seleccioná el cliente.";
+            if (p.Detalle != null && p.Detalle.Any(l => l == null || string.IsNullOrWhiteSpace(l.Concepto))) return "Completá el concepto de cada línea de la proforma.";
+            return null;
+        }
+
+        private static readonly Regex CodigoViaje = new Regex(@"^V([1-9][0-9]{0,8})$", RegexOptions.IgnoreCase);
+
+        private static List<int> ViajesDeLineas(List<DetalleLineaDto> lineas)
+        {
+            return (lineas ?? new List<DetalleLineaDto>())
+                .Select(l => CodigoViaje.Match((l.Codigo ?? "").Trim()))
+                .Where(m => m.Success)
+                .Select(m => int.Parse(m.Groups[1].Value))
+                .ToList();
+        }
+
+        private const string OTRA_PROFORMA = @"
+(SELECT TOP (1) p.Proforma_ID FROM dbo.PROFORMAS p
+ WHERE p.Proforma_ID <> @proforma AND p.Estado <> 'Anulada'
+   AND (EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv WHERE pv.ProformaID = p.Proforma_ID AND pv.ViajeID = v.Viaje_ID)
+     OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE d WHERE d.Proforma_ID = p.Proforma_ID AND LTRIM(RTRIM(d.Codigo)) = CONCAT('V', v.Viaje_ID))))";
+
+        private class ViajeParaReservar { public int Viaje_ID { get; set; } public int ClienteID { get; set; } public string Estado { get; set; } public int? OtraProforma { get; set; } }
+
+        private static string ErrorDeReserva(DbContext db, int proformaId, int clienteId, string usuario, List<int> viajeIds)
+        {
+            if (viajeIds.Count == 0) return null;
+            if (viajeIds.Distinct().Count() != viajeIds.Count) return "Un mismo viaje no puede incluirse más de una vez en la Proforma.";
+            if (db.Database.SqlQuery<int>("SELECT COUNT(*) FROM dbo.USUARIOS WHERE Nombre_Usuario=@u AND EstadoUsuario='Activo'", P("@u", usuario)).First() == 0)
+                return "El usuario activo no es válido para reservar viajes en la Proforma.";
+            var viajes = db.Database.SqlQuery<ViajeParaReservar>(
+                "SELECT v.Viaje_ID, v.ClienteID, v.Estado, " + OTRA_PROFORMA + " AS OtraProforma FROM dbo.VIAJES v WHERE v.Viaje_ID IN (" + string.Join(",", viajeIds) + ")",
+                P("@proforma", proformaId)).ToDictionary(v => v.Viaje_ID);
+            foreach (var id in viajeIds)
+            {
+                ViajeParaReservar v;
+                if (!viajes.TryGetValue(id, out v)) return "El viaje #" + id + " ya no existe.";
+                if (v.ClienteID != clienteId) return "El viaje #" + id + " pertenece a otro cliente.";
+                if (v.Estado == "Cancelado") return "El viaje #" + id + " está cancelado: no se puede incluir en la proforma.";
+                if (v.OtraProforma.HasValue) return "El viaje #" + id + " ya está incluido en la Proforma #" + v.OtraProforma + ". Eliminá esa Proforma antes de volver a utilizarlo.";
+            }
+            return null;
+        }
+
+        private static void ReservarViajes(DbContext db, int proformaId, string usuario, List<int> viajeIds)
+        {
+            db.Database.ExecuteSqlCommand("DELETE FROM dbo.PROFORMAS_VIAJES WHERE ProformaID=@proforma", P("@proforma", proformaId));
+            if (viajeIds.Count == 0) return;
+            db.Database.ExecuteSqlCommand(@"
+INSERT dbo.PROFORMAS_VIAJES (ProformaID, ViajeID, UsuarioAltaID)
+SELECT @proforma, Viaje_ID, (SELECT TOP (1) Usuario_ID FROM dbo.USUARIOS WHERE Nombre_Usuario = @usuario AND EstadoUsuario = 'Activo')
+FROM dbo.VIAJES WHERE Viaje_ID IN (" + string.Join(",", viajeIds) + ")", P("@proforma", proformaId), P("@usuario", usuario));
+        }
+
+        private static GenChk LeerCabecera(DbContext db, int id)
+        {
+            return db.Database.SqlQuery<GenChk>(
+                "SELECT Estado, ClienteID, ISNULL(TotalGeneral,0) AS Total, ISNULL(Tipo_Proforma,'Propia') AS Tipo_Proforma FROM PROFORMAS WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
         }
 
         [HttpPost]
@@ -300,10 +388,9 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 using (var db = new DbContext(Cn()))
                 {
-                    var h = db.Database.SqlQuery<GenChk>(
-                        "SELECT Estado, ClienteID, ISNULL(TotalGeneral,0) AS Total, ISNULL(Tipo_Proforma,'Propia') AS Tipo_Proforma FROM PROFORMAS WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
+                    var h = LeerCabecera(db, id);
                     if (h == null) return NotFound();
-                    if (h.Tipo_Proforma == "Plataforma") return Content(HttpStatusCode.BadRequest, new { error = "Es una proforma de plataforma: se maneja desde el bloque del Excel de la plataforma." });
+                    if (h.Tipo_Proforma == "Plataforma") return Content(HttpStatusCode.BadRequest, new { error = PROFORMA_DE_PLATAFORMA });
                     if (h.Estado != "Borrador") return Content(HttpStatusCode.BadRequest, new { error = "Solo se genera desde Borrador." });
 
                     var errores = new List<string>();
