@@ -478,6 +478,32 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
             }
         }
 
+        [HttpDelete]
+        [Route("{id:int}")]
+        public IHttpActionResult Eliminar(int id, [FromBody] UsuarioDto body)
+        {
+            try
+            {
+                using (var db = new DbContext(Cn()))
+                using (var transaccion = db.Database.BeginTransaction())
+                {
+                    var est = db.Database.SqlQuery<string>("SELECT Estado FROM PROFORMAS WITH (UPDLOCK) WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
+                    if (est == null) return NotFound();
+                    if (est != "Borrador") return Content(HttpStatusCode.BadRequest, new { error = "Solo se pueden eliminar borradores. Una proforma generada se anula." });
+                    db.Database.ExecuteSqlCommand(
+                        "DELETE FROM PROFORMAS_VIAJES WHERE ProformaID=@id; DELETE FROM PROFORMA_DETALLE WHERE Proforma_ID=@id; DELETE FROM PROFORMAS WHERE Proforma_ID=@id",
+                        P("@id", id));
+                    Auditar(db, body != null ? body.Usuario : null, "DELETE", id, "Estado=Borrador", "Proforma eliminada y viajes liberados");
+                    transaccion.Commit();
+                    return Ok(new { Message = "Proforma eliminada." });
+                }
+            }
+            catch (Exception ex)
+            {
+                return Content(HttpStatusCode.InternalServerError, new { error = "Error al eliminar la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
         [HttpPost]
         [Route("{id:int}/Anular")]
         public IHttpActionResult Anular(int id, [FromBody] UsuarioDto body)
@@ -485,15 +511,22 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
             try
             {
                 using (var db = new DbContext(Cn()))
+                using (var transaccion = db.Database.BeginTransaction())
                 {
-                    var est = db.Database.SqlQuery<string>("SELECT Estado FROM PROFORMAS WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
+                    var est = db.Database.SqlQuery<string>("SELECT Estado FROM PROFORMAS WITH (UPDLOCK) WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
                     if (est == null) return NotFound();
-                    if (est == "Aceptada") return Content(HttpStatusCode.BadRequest, new { error = "No se puede anular una proforma Aceptada." });
-                    if (est == "Anulada") return Content(HttpStatusCode.BadRequest, new { error = "La proforma ya esta anulada." });
+                    if (est == "Facturada") return Content(HttpStatusCode.Conflict, new { error = "La proforma tiene un comprobante vinculado. Para anularlo, emití una nota de crédito cancelatoria." });
+                    if (est == "Borrador") return Content(HttpStatusCode.BadRequest, new { error = "Un borrador no se anula: eliminalo." });
+                    if (est != "Generada" && est != "Aceptada") return Content(HttpStatusCode.BadRequest, new { error = "La proforma ya está " + est.ToLower() + "." });
+                    var usuario = body != null ? body.Usuario : null;
+                    db.Database.ExecuteSqlCommand("DELETE FROM PROFORMAS_VIAJES WHERE ProformaID=@id", P("@id", id));
                     db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET Estado='Anulada', Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Proforma_ID=@id",
-                        P("@u", body != null ? body.Usuario : null), P("@id", id));
-                    Auditar(db, body != null ? body.Usuario : null, "ANULAR", id, "Estado=" + est, "Estado=Anulada");
-                    return Ok(new { Message = "Proforma anulada." });
+                        P("@u", usuario), P("@id", id));
+                    int recalculados = TarifarioRevisar.AlAnularProforma(db, id, usuario).Count;
+                    Auditar(db, usuario, "ANULAR", id, "Estado=" + est, "Estado=Anulada");
+                    transaccion.Commit();
+                    return Ok(new { Message = "Proforma anulada. Sus viajes quedaron disponibles para otra proforma." +
+                        (recalculados == 0 ? "" : recalculados == 1 ? " Se recalculó 1 viaje con la tarifa corregida." : " Se recalcularon " + recalculados + " viajes con la tarifa corregida.") });
                 }
             }
             catch (Exception ex)
