@@ -39,6 +39,8 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Sucursal { get; set; }
             public DateTime? FechaEmision { get; set; }
             public DateTime? FechaVencimiento { get; set; }
+            public DateTime? FechaDesde { get; set; }
+            public DateTime? FechaHasta { get; set; }
             public int? ClienteID { get; set; }
             public string Cli_RazonSocial { get; set; }
             public string Cli_NombreComercial { get; set; }
@@ -129,10 +131,6 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 P("@cliente", (object)p.ClienteID), P("@moneda", string.IsNullOrWhiteSpace(p.Moneda) ? "ARS" : p.Moneda),
                 P("@sucursal", p.Sucursal), P("@femision", (object)p.FechaEmision), P("@fvto", (object)p.FechaVencimiento),
-                P("@razon", p.Cli_RazonSocial), P("@nombre", p.Cli_NombreComercial), P("@cuit", p.Cli_CUIT),
-                P("@condiva", p.Cli_CondIVA), P("@dir", p.Cli_Direccion), P("@ciudad", p.Cli_Ciudad),
-                P("@prov", p.Cli_Provincia), P("@cp", p.Cli_CP), P("@tel", p.Cli_Telefono),
-                P("@email", p.Cli_Email), P("@contacto", p.Cli_Contacto),
                 P("@tiposervicio", p.TipoServicio), P("@origen", p.Origen), P("@destino", p.Destino),
                 P("@fcarga", (object)p.FechaCarga), P("@fentrega", (object)p.FechaEntrega), P("@tipocarga", p.TipoCarga),
                 P("@peso", p.Peso), P("@volumen", p.Volumen), P("@bultos", p.Bultos),
@@ -143,13 +141,12 @@ namespace WebApi_TransporteSanchez.Controllers
                 P("@subtotal", p.Subtotal), P("@descuentos", p.Descuentos), P("@neto", p.SubtotalNeto),
                 P("@iva", p.IVA), P("@otros", p.OtrosImpuestos), P("@total", p.TotalGeneral),
                 P("@cantviajes", (p.Detalle != null ? p.Detalle.Count : 0).ToString()),
-                P("@fdesde", (object)p.FechaCarga), P("@fhasta", (object)p.FechaEntrega)
+                P("@fdesde", p.FechaDesde ?? DateTime.Today), P("@fhasta", p.FechaHasta ?? p.FechaDesde ?? DateTime.Today)
             };
         }
 
         private const string COLS =
             "ClienteID,Moneda,Sucursal,FechaEmision,FechaVencimiento," +
-            "Cli_RazonSocial,Cli_NombreComercial,Cli_CUIT,Cli_CondIVA,Cli_Direccion,Cli_Ciudad,Cli_Provincia,Cli_CP,Cli_Telefono,Cli_Email,Cli_Contacto," +
             "TipoServicio,Origen,Destino,FechaCarga,FechaEntrega,TipoCarga,Peso,Volumen,Bultos,VehiculoRequerido,ObsLogisticas," +
             "FormaPago,PlazoPago,Validez,TiempoServicio,ObsComerciales,CondParticulares,Observaciones," +
             "Subtotal,Descuentos,SubtotalNeto,IVA,OtrosImpuestos,TotalGeneral,ImporteTotal," +
@@ -157,7 +154,6 @@ namespace WebApi_TransporteSanchez.Controllers
 
         private const string VALS =
             "@cliente,@moneda,@sucursal,@femision,@fvto," +
-            "@razon,@nombre,@cuit,@condiva,@dir,@ciudad,@prov,@cp,@tel,@email,@contacto," +
             "@tiposervicio,@origen,@destino,@fcarga,@fentrega,@tipocarga,@peso,@volumen,@bultos,@vehiculo,@obslog," +
             "@formapago,@plazopago,@validez,@tiemposervicio,@obscom,@condpart,@observaciones," +
             "@subtotal,@descuentos,@neto,@iva,@otros,@total,@total," +
@@ -165,7 +161,6 @@ namespace WebApi_TransporteSanchez.Controllers
 
         private const string SETS =
             "ClienteID=@cliente,Moneda=@moneda,Sucursal=@sucursal,FechaEmision=@femision,FechaVencimiento=@fvto," +
-            "Cli_RazonSocial=@razon,Cli_NombreComercial=@nombre,Cli_CUIT=@cuit,Cli_CondIVA=@condiva,Cli_Direccion=@dir,Cli_Ciudad=@ciudad,Cli_Provincia=@prov,Cli_CP=@cp,Cli_Telefono=@tel,Cli_Email=@email,Cli_Contacto=@contacto," +
             "TipoServicio=@tiposervicio,Origen=@origen,Destino=@destino,FechaCarga=@fcarga,FechaEntrega=@fentrega,TipoCarga=@tipocarga,Peso=@peso,Volumen=@volumen,Bultos=@bultos,VehiculoRequerido=@vehiculo,ObsLogisticas=@obslog," +
             "FormaPago=@formapago,PlazoPago=@plazopago,Validez=@validez,TiempoServicio=@tiemposervicio,ObsComerciales=@obscom,CondParticulares=@condpart,Observaciones=@observaciones," +
             "Subtotal=@subtotal,Descuentos=@descuentos,SubtotalNeto=@neto,IVA=@iva,OtrosImpuestos=@otros,TotalGeneral=@total,ImporteTotal=@total," +
@@ -178,7 +173,7 @@ namespace WebApi_TransporteSanchez.Controllers
             "FormaPago,PlazoPago,Validez,TiempoServicio,ObsComerciales,CondParticulares,Observaciones," +
             "ISNULL(Subtotal,0) AS Subtotal,ISNULL(Descuentos,0) AS Descuentos,ISNULL(SubtotalNeto,0) AS SubtotalNeto," +
             "ISNULL(IVA,0) AS IVA,ISNULL(OtrosImpuestos,0) AS OtrosImpuestos,ISNULL(TotalGeneral,ISNULL(ImporteTotal,0)) AS TotalGeneral," +
-            "Usu_Alta,Usu_Modi,Fecha_Alta FROM PROFORMAS ";
+            "FechaDesde,FechaHasta,Usu_Alta,Usu_Modi,Fecha_Alta FROM PROFORMAS ";
 
         private static void InsertarDetalle(DbContext db, int pid, List<DetalleLineaDto> lineas)
         {
@@ -235,6 +230,7 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 using (var db = new DbContext(Cn()))
                 {
+                    DatosClienteProforma.ActualizarProforma(db, id);
                     var dto = db.Database.SqlQuery<ProformaDto>(SELECT_HEADER + " WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
                     if (dto == null) return NotFound();
                     dto.Detalle = LeerDetalle(db, id);
@@ -271,6 +267,7 @@ namespace WebApi_TransporteSanchez.Controllers
                                  "OUTPUT INSERTED.Proforma_ID VALUES (" + VALS + ",'Borrador',GETDATE(),@usualta,GETDATE())";
                     int nuevoId = db.Database.SqlQuery<int>(sql, ps.ToArray()).First();
                     InsertarDetalle(db, nuevoId, p.Detalle);
+                    DatosClienteProforma.ActualizarProforma(db, nuevoId);
                     Auditar(db, p.Usu_Alta, "INSERT", nuevoId, null, "Alta de proforma (Borrador)");
                     return Ok(new { Proforma_ID = nuevoId, Message = "Borrador guardado." });
                 }
@@ -300,6 +297,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     ps.Add(P("@id", id));
                     db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET " + SETS + ",Usu_Modi=@usumodi,Fecha_Modi=GETDATE() WHERE Proforma_ID=@id", ps.ToArray());
                     InsertarDetalle(db, id, p.Detalle);
+                    DatosClienteProforma.ActualizarProforma(db, id);
                     Auditar(db, p.Usu_Modi, "UPDATE", id, null, "Edicion de proforma (Borrador)");
                     return Ok(new { Message = "Proforma actualizada." });
                 }
@@ -332,6 +330,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     if (string.IsNullOrWhiteSpace(h.Destino)) errores.Add("Falta el destino.");
                     if (errores.Count > 0) return Content(HttpStatusCode.BadRequest, new { errores });
 
+                    DatosClienteProforma.ActualizarProforma(db, id);
                     int n = db.Database.SqlQuery<int>("SELECT NEXT VALUE FOR dbo.SEQ_PROFORMA").First();
                     string numero = "PF-" + n.ToString("D8");
                     string usu = body != null ? body.Usuario : null;
@@ -420,6 +419,7 @@ namespace WebApi_TransporteSanchez.Controllers
                                  "OUTPUT INSERTED.Proforma_ID VALUES (" + VALS + ",'Borrador',GETDATE(),@usualta,GETDATE())";
                     int nuevoId = db.Database.SqlQuery<int>(sql, ps.ToArray()).First();
                     InsertarDetalle(db, nuevoId, o.Detalle);
+                    DatosClienteProforma.ActualizarProforma(db, nuevoId);
                     Auditar(db, o.Usu_Alta, "DUPLICAR", nuevoId, "Origen Proforma_ID=" + id, "Alta de proforma duplicada (Borrador)");
                     return Ok(new { Proforma_ID = nuevoId, Message = "Proforma duplicada como borrador." });
                 }
