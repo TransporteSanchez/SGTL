@@ -1325,12 +1325,22 @@
             });
         }
     }
-    function tarjetaInicio(tablero) {
+    var grillaInicio = null;
+    function medidaInicio(tablero) {
+        if (tablero.tipo === 'kpi') return { w: 3, h: 2, min: 2 };
+        if (tablero.tipo === 'grafico') return { w: 6, h: 5, min: 4 };
+        if (tablero.tipo === 'lista') return { w: 6, h: 5, min: 3 };
+        if (tablero.id === 'provincias') return { w: 12, h: 10, min: 6 };
+        return { w: 12, h: 6, min: 4 };
+    }
+    function tarjetaInicio(tablero, lugar) {
         var titulo = tablero.tituloId
             ? '<h2 class="card-title h5 mb-0" id="' + tablero.tituloId + '">' + SGTL.escapar(tablero.titulo) + '</h2>'
             : '<h2 class="card-title h5 mb-0">' + SGTL.escapar(tablero.titulo) + '</h2>';
-        return '<div class="card rounded" data-tema="' + tablero.tema + '"><div class="card-header">' + titulo +
-            '</div><div class="card-body">' + tablero.cuerpo + '</div></div>';
+        return '<div class="grid-stack-item" gs-id="' + tablero.id + '" data-tema="' + tablero.tema + '" gs-x="' + lugar.x +
+            '" gs-y="' + lugar.y + '" gs-w="' + lugar.w + '" gs-h="' + lugar.h + '" gs-min-h="' + lugar.min + '">' +
+            '<div class="grid-stack-item-content"><div class="card rounded h-100"><div class="card-header">' + titulo +
+            '</div><div class="card-body">' + tablero.cuerpo + '</div></div></div></div>';
     }
     function restablecerInicio() {
         SGTL.confirmar({
@@ -1349,26 +1359,106 @@
     function armarInicio(datos) {
         var caja = nodo('dashTarjetas');
         var vacio = nodo('dashVacio');
-        if (!caja || !datos || !datos.Personalizado) return;
-        var lista = (datos.Favoritos || []).map(function (favorito) {
-            return SGTLTableros.POR_ID[favorito.Tablero];
-        }).filter(Boolean);
-        if (!lista.length) {
+        var personalizar = nodo('btnPersonalizar');
+        if (!caja || !datos || !window.SGTLTableros) return;
+        var temas = datos.TemasPermitidos || [];
+        var origen = datos.Personalizado
+            ? (datos.Favoritos || []).map(function (favorito) {
+                return { id: favorito.Tablero, x: favorito.X, y: favorito.Y, w: favorito.Ancho, h: favorito.Alto };
+            })
+            : SGTLTableros.INICIO.map(function (id) { return { id: id }; });
+        var armados = [];
+        var fondo = 0;
+        origen.forEach(function (item) {
+            var tablero = SGTLTableros.POR_ID[item.id];
+            if (!tablero || temas.indexOf(tablero.tema) === -1) return;
+            var base = medidaInicio(tablero);
+            var puesto = [item.x, item.y, item.w, item.h].every(function (valor) { return typeof valor === 'number'; });
+            if (puesto) {
+                var lugar = { x: item.x, y: item.y, w: item.w, h: Math.max(item.h, base.min), min: base.min };
+                if (lugar.y + lugar.h > fondo) fondo = lugar.y + lugar.h;
+                armados.push({ tablero: tablero, lugar: lugar });
+            } else armados.push({ tablero: tablero, base: base });
+        });
+        armados.forEach(function (item) {
+            if (item.lugar) return;
+            item.lugar = { x: 0, y: fondo, w: item.base.w, h: item.base.h, min: item.base.min };
+            fondo += item.base.h;
+        });
+        if (!armados.length) {
             caja.classList.add('d-none');
             if (vacio) vacio.classList.remove('d-none');
+            if (personalizar) personalizar.classList.add('d-none');
             return;
         }
         if (vacio) vacio.classList.add('d-none');
         caja.classList.remove('d-none');
-        caja.innerHTML = lista.map(tarjetaInicio).join('');
+        if (personalizar) personalizar.classList.remove('d-none');
+        caja.innerHTML = armados.map(function (item) { return tarjetaInicio(item.tablero, item.lugar); }).join('');
+    }
+    function iniciarGrilla() {
+        var caja = nodo('dashTarjetas');
+        if (!caja || caja.classList.contains('d-none') || typeof GridStack === 'undefined') return;
+        grillaInicio = GridStack.init({
+            column: 12, cellHeight: 62, margin: 8, float: false, staticGrid: true, handle: '.card-header',
+            columnOpts: { breakpointForWindow: true, breakpoints: [{ w: 768, c: 1 }] }
+        }, caja);
+        grillaInicio.on('resizestop', function () { alMostrar(); });
+    }
+    function editarInicio(editando) {
+        var caja = nodo('dashTarjetas');
+        if (grillaInicio) grillaInicio.setStatic(!editando);
+        if (caja) caja.classList.toggle('editando', editando);
+        var personalizar = nodo('btnPersonalizar');
+        if (personalizar) personalizar.classList.toggle('d-none', editando || !caja || caja.classList.contains('d-none'));
+        ['btnAgregarTableros', 'btnRestablecerLayout', 'btnCancelarLayout', 'btnGuardarLayout', 'ayudaPersonalizar'].forEach(function (id) {
+            var elemento = nodo(id);
+            if (elemento) elemento.classList.toggle('d-none', !editando);
+        });
+    }
+    function guardarInicio() {
+        if (!grillaInicio) return;
+        var items = grillaInicio.engine.nodes.map(function (nodoGrilla) {
+            var id = nodoGrilla.id || (nodoGrilla.el && nodoGrilla.el.getAttribute('gs-id'));
+            return { Tablero: id, X: nodoGrilla.x, Y: nodoGrilla.y, Ancho: nodoGrilla.w, Alto: nodoGrilla.h };
+        }).filter(function (item) { return item.Tablero; }).sort(function (a, b) { return a.Y - b.Y || a.X - b.X; });
+        var listo = SGTL.procesando(nodo('btnGuardarLayout'), 'Guardando…');
+        fetch(SGTL.api + '/tableros/favoritos', {
+            method: 'PUT',
+            headers: SGTL.encabezados({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ Favoritos: items })
+        }).then(function (respuesta) {
+            return respuesta.json().catch(function () { return null; }).then(function (cuerpo) {
+                if (!respuesta.ok) {
+                    var error = new Error(SGTL.mensajeError({ status: respuesta.status, responseJSON: cuerpo || {} }, 'No se pudo guardar el inicio.'));
+                    if (respuesta.status === 403 && cuerpo && cuerpo.mensaje) error.message = cuerpo.mensaje;
+                    throw error;
+                }
+                listo();
+                SGTL.toastExito('Inicio guardado.');
+                editarInicio(false);
+            });
+        }).catch(function (error) {
+            listo();
+            SGTL.toastError(error.message || 'No se pudo guardar el inicio.');
+        });
     }
     function iniciar() {
         prepararPeriodo();
         var restablecer = nodo('dashRestablecer');
         if (restablecer) restablecer.addEventListener('click', restablecerInicio);
+        var otroRestablecer = nodo('btnRestablecerLayout');
+        if (otroRestablecer) otroRestablecer.addEventListener('click', restablecerInicio);
+        var personalizar = nodo('btnPersonalizar');
+        if (personalizar) personalizar.addEventListener('click', function () { editarInicio(true); });
+        var guardar = nodo('btnGuardarLayout');
+        if (guardar) guardar.addEventListener('click', guardarInicio);
+        var cancelar = nodo('btnCancelarLayout');
+        if (cancelar) cancelar.addEventListener('click', function () { window.location.reload(); });
         pedir('/tableros/favoritos').then(function (datos) {
             armarInicio(datos);
             aplicarTemas((datos && datos.TemasPermitidos) || []);
+            iniciarGrilla();
             var marcado = document.querySelector('input[name="periodo"]:checked');
             elegirPeriodo(marcado ? marcado.value : 'trimestre');
         }).catch(function (error) {
