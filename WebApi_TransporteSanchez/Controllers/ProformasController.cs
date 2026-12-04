@@ -8,6 +8,7 @@ using System.Linq;
 using System.Net;
 using System.Web.Http;
 using WebApi_TransporteSanchez.Proformas;
+using WebApi_TransporteSanchez.Tarifas;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
@@ -442,8 +443,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 using (var db = new DbContext(Cn()))
                 {
                     var hastaFin = d2.Date.AddDays(1).AddTicks(-1);
-                    var fijas = db.Set<TARIFAS_FIJAS>().Select(t => new { t.TarifaFija_ID, t.ValorFijoNeto }).ToList().ToDictionary(t => t.TarifaFija_ID, t => t.ValorFijoNeto);
-                    var kms = db.Set<TARIFAS_KM>().Select(t => new { t.TarifaKm_ID, t.ValorKm }).ToList().ToDictionary(t => t.TarifaKm_ID, t => t.ValorKm);
+                    var importes = CargarTarifas(db);
                     var filas = (from v in db.Set<VIAJES>()
                                  join o in db.Set<ORIGEN>() on v.OrigenID equals o.Origen_ID into oj
                                  from o in oj.DefaultIfEmpty()
@@ -451,15 +451,13 @@ namespace WebApi_TransporteSanchez.Controllers
                                  from de in dj.DefaultIfEmpty()
                                  where v.ClienteID == clienteId && v.Fecha_Inicio >= d1.Date && v.Fecha_Inicio <= hastaFin
                                  orderby v.Fecha_Inicio
-                                 select new { v.Viaje_ID, v.Fecha_Inicio, Origen = o != null ? o.Descripcion : "", Destino = de != null ? de.Descripcion : "", v.Num_Remito, v.Distancia_KM, v.TarifaFijaID, v.TarifaKmID }).ToList();
+                                 select new { v.Viaje_ID, v.Fecha_Inicio, Origen = o != null ? o.Descripcion : "", Destino = de != null ? de.Descripcion : "", v.Num_Remito }).ToList();
 
                     var lineas = new List<DetalleLineaDto>();
                     int orden = 1;
                     foreach (var f in filas)
                     {
-                        decimal importe = 0;
-                        if (f.TarifaFijaID.HasValue && f.TarifaFijaID.Value > 0 && fijas.ContainsKey(f.TarifaFijaID.Value)) importe = fijas[f.TarifaFijaID.Value];
-                        else if (f.TarifaKmID.HasValue && f.TarifaKmID.Value > 0 && kms.ContainsKey(f.TarifaKmID.Value)) importe = kms[f.TarifaKmID.Value] * ParseDec(f.Distancia_KM);
+                        decimal importe = ImporteViaje(importes, f.Viaje_ID).Importe ?? 0;
                         lineas.Add(new DetalleLineaDto
                         {
                             Orden = orden++, Codigo = "V" + f.Viaje_ID, Concepto = "Viaje " + f.Origen + " -> " + f.Destino,
@@ -476,11 +474,40 @@ namespace WebApi_TransporteSanchez.Controllers
             }
         }
 
-        private static decimal ParseDec(string raw)
+        internal class ImporteViajeResultado
         {
-            if (string.IsNullOrWhiteSpace(raw)) return 0;
-            decimal v;
-            return decimal.TryParse(raw.Trim().Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out v) ? v : 0;
+            public int Viaje_ID { get; set; }
+            public decimal? Importe { get; set; }
+            public string TarifaUsada { get; set; }
+        }
+
+        private class PresupuestoAceptado { public int ViajeID { get; set; } public int Presupuesto_ID { get; set; } public string Datos { get; set; } }
+
+        internal static Dictionary<int, ImporteViajeResultado> CargarTarifas(DbContext db)
+        {
+            var importes = db.Database.SqlQuery<ImporteViajeResultado>(
+                "SELECT Viaje_ID, Importe, ISNULL(Importe_Detalle, '') AS TarifaUsada FROM dbo.VIAJES WHERE Importe IS NOT NULL")
+                .ToDictionary(v => v.Viaje_ID);
+            var presupuestos = db.Database.SqlQuery<PresupuestoAceptado>(
+                "SELECT ViajeID, Presupuesto_ID, Datos FROM dbo.PRESUPUESTOS WHERE ViajeID IS NOT NULL AND Estado = 'Aceptado' ORDER BY Presupuesto_ID DESC");
+            foreach (var presupuesto in presupuestos.Where(x => !importes.ContainsKey(x.ViajeID)))
+            {
+                decimal importe;
+                bool valido = TarifarioCalculo.ImportePresupuesto(presupuesto.Datos, out importe);
+                importes[presupuesto.ViajeID] = new ImporteViajeResultado
+                {
+                    Viaje_ID = presupuesto.ViajeID,
+                    Importe = valido ? importe : (decimal?)null,
+                    TarifaUsada = "Presupuesto #" + presupuesto.Presupuesto_ID + (valido ? " · " + TarifarioCalculo.Pesos(importe) : " sin importe válido")
+                };
+            }
+            return importes;
+        }
+
+        internal static ImporteViajeResultado ImporteViaje(Dictionary<int, ImporteViajeResultado> importes, int viajeId)
+        {
+            ImporteViajeResultado resultado;
+            return importes.TryGetValue(viajeId, out resultado) ? resultado : new ImporteViajeResultado { Viaje_ID = viajeId, TarifaUsada = "Sin tarifa" };
         }
     }
 }

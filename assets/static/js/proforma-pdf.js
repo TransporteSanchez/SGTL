@@ -39,14 +39,12 @@
         var M = 20;
         var y = M;
 
-        // Encabezado
         if (logoDataUri) {
             try { doc.addImage(logoDataUri, 'PNG', M, y, 45, 18); } catch (e) { }
         } else {
             doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(20);
             doc.text(EMPRESA.razon || 'Transporte Sánchez', M, y + 8);
         }
-        // Recuadro derecho: datos proforma
         var bx = W - M - 60, by = y, bw = 60, bh = 26;
         doc.setDrawColor(180); doc.setLineWidth(0.3); doc.roundedRect(bx, by, bw, bh, 2, 2);
         doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(20);
@@ -57,14 +55,12 @@
         doc.text('Estado: ' + txt(p.Estado), bx + 3, by + 25);
 
         y += 30;
-        // Empresa
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(80);
         var emp = [EMPRESA.razon, EMPRESA.cuit ? ('CUIT: ' + EMPRESA.cuit) : '', EMPRESA.direccion, [EMPRESA.ciudad, EMPRESA.provincia].filter(Boolean).join(', '),
             [EMPRESA.telefono ? ('Tel: ' + EMPRESA.telefono) : '', EMPRESA.email, EMPRESA.web].filter(Boolean).join('  ·  ')].filter(Boolean);
         emp.forEach(function (linea) { doc.text(linea, M, y); y += 4; });
         y += 2;
 
-        // Cliente
         doc.setDrawColor(200); doc.setFillColor(247, 248, 250);
         var chY = y, chH = 30;
         doc.roundedRect(M, chY, W - 2 * M, chH, 2, 2, 'FD');
@@ -82,7 +78,6 @@
         doc.text('Contacto: ' + txt(p.Cli_Contacto), colB, ry + 15);
         y = chY + chH + 5;
 
-        // Servicio
         doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(40);
         doc.text('DATOS DEL SERVICIO', M, y); y += 5;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(60);
@@ -90,7 +85,6 @@
         doc.text('Tipo de carga: ' + txt(p.TipoCarga), colA, y); doc.text('Peso / Volumen: ' + [p.Peso, p.Volumen].filter(Boolean).join(' / '), colB, y); y += 5;
         doc.text('Fecha de carga: ' + txt(fdate(p.FechaCarga)), colA, y); doc.text('Entrega estimada: ' + txt(fdate(p.FechaEntrega)), colB, y); y += 6;
 
-        // Conceptos
         var filas = (p.Detalle || []).map(function (l) {
             return [ (l.Cantidad != null ? l.Cantidad : ''), txt(l.Codigo), txt(l.Concepto) + (l.Descripcion ? ('\n' + l.Descripcion) : ''),
                 money(l.PrecioUnitario), (Number(l.DescuentoPct) || 0) + '%', (Number(l.IvaPct) || 0) + '%', money(l.Subtotal) ];
@@ -109,11 +103,9 @@
             }
         });
 
-        // Totales / condiciones / observaciones
         y = doc.lastAutoTable.finalY + 6;
         function saltoSiHaceFalta(alto) { if (y + alto > H - 28) { doc.addPage(); y = M; } }
 
-        // Totales (derecha)
         saltoSiHaceFalta(46);
         var tx = W - M - 70, tw = 70;
         function fila(l, v, bold) {
@@ -129,7 +121,6 @@
         fila('TOTAL GENERAL', money(p.TotalGeneral), true);
         y += 4;
 
-        // Condiciones comerciales
         var cond = [];
         if (p.FormaPago) cond.push('Forma de pago: ' + p.FormaPago);
         if (p.PlazoPago) cond.push('Plazo de pago: ' + p.PlazoPago);
@@ -144,7 +135,6 @@
             cond.forEach(function (c) { var ls = doc.splitTextToSize(c, W - 2 * M); saltoSiHaceFalta(ls.length * 4); doc.text(ls, M, y); y += ls.length * 4 + 1; });
             y += 2;
         }
-        // Observaciones
         if (p.Observaciones) {
             var obs = doc.splitTextToSize(p.Observaciones, W - 2 * M);
             saltoSiHaceFalta(8 + obs.length * 4);
@@ -154,7 +144,6 @@
             doc.text(obs, M, y); y += obs.length * 4;
         }
 
-        // Pie de página
         var usuario = null; try { usuario = localStorage.getItem('username'); } catch (e) { }
         var ahora = new Date();
         var emitido = ('0' + ahora.getDate()).slice(-2) + '/' + ('0' + (ahora.getMonth() + 1)).slice(-2) + '/' + ahora.getFullYear() +

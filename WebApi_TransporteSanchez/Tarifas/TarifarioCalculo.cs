@@ -290,7 +290,7 @@ namespace WebApi_TransporteSanchez.Tarifas
 
         private class PresupuestoRow { public int Presupuesto_ID { get; set; } public string Datos { get; set; } }
 
-        private static bool ImportePresupuesto(string datos, out decimal importe)
+        internal static bool ImportePresupuesto(string datos, out decimal importe)
         {
             importe = 0;
             try
