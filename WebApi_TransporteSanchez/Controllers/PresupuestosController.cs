@@ -1590,6 +1590,210 @@ namespace WebApi_TransporteSanchez.Controllers
             return Guardar(id, entrada);
         }
 
+        public sealed class EliminacionEntrada
+        {
+            public string Version { get; set; }
+        }
+
+        [HttpGet, Route("{id:int}/AlEliminar")]
+        public IHttpActionResult AlEliminar(int id)
+        {
+            return ProcesarEliminacion(id, null, false);
+        }
+
+        [HttpDelete, Route("{id:int}")]
+        public IHttpActionResult Eliminar(
+            int id,
+            [FromBody] EliminacionEntrada entrada)
+        {
+            return ProcesarEliminacion(id, entrada, true);
+        }
+
+        private IHttpActionResult ProcesarEliminacion(
+            int id,
+            EliminacionEntrada entrada,
+            bool eliminar)
+        {
+            return Ejecutar(db =>
+            {
+                if (id <= 0)
+                    return BadRequest("Indicá un presupuesto válido.");
+
+                if (eliminar && (entrada == null
+                    || string.IsNullOrWhiteSpace(entrada.Version)
+                    || entrada.Version.Length > 200))
+                    return BadRequest("Volvé a abrir la confirmación antes de eliminar.");
+
+                using (var tx = db.Database.BeginTransaction(
+                    IsolationLevel.Serializable))
+                {
+                    var fila = db.Database.SqlQuery<FilaEdicion>(
+                        @"SELECT Presupuesto_ID AS Id, Datos, Estado,
+                                 ViajeID, FechaAlta
+                          FROM dbo.PRESUPUESTOS WITH (UPDLOCK, HOLDLOCK)
+                          WHERE Presupuesto_ID = @id",
+                        new SqlParameter("@id", id)
+                    ).SingleOrDefault();
+
+                    if (fila == null) return NotFound();
+
+                    bool tieneHistoriaDeViaje = fila.ViajeID.HasValue
+                        || db.Database.SqlQuery<int>(
+                            @"SELECT COUNT(*) FROM dbo.VIAJES
+                              WHERE Cancelado_Presupuesto_ID = @id",
+                            new SqlParameter("@id", id)
+                        ).Single() > 0;
+
+                    if (tieneHistoriaDeViaje)
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "No se puede eliminar un presupuesto que ya generó un viaje, aunque esté cancelado."
+                        });
+
+                    if (!new[] { "Pendiente", "Aceptado", "Rechazado" }
+                        .Contains(fila.Estado))
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El estado del presupuesto no permite eliminarlo. Actualizá el listado."
+                        });
+
+                    OrdenDelDia.Plan plan = null;
+
+                    if (fila.Estado == "Aceptado")
+                    {
+                        var sujeto = OrdenDelDia.SujetoDePresupuesto(db, id);
+
+                        if (sujeto != null && sujeto.Aplica)
+                            plan = OrdenDelDia.Planificar(
+                                db, null, sujeto,
+                                "se eliminó el presupuesto #" + id);
+                    }
+
+                    if (plan != null
+                        && plan.Cambios.Any(c => !c.ImporteNuevo.HasValue))
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "No se puede eliminar todavía: no se pudieron calcular los precios de los otros viajes del día. Revisá las tarifas y probá de nuevo."
+                        });
+
+                    // Incluye el grupo para no confirmar efectos que cambiaron.
+                    string version = VersionDatos(JsonConvert.SerializeObject(new
+                    {
+                        fila.Id,
+                        fila.Datos,
+                        fila.Estado,
+                        fila.ViajeID,
+                        Cambios = plan == null ? null : plan.Cambios
+                            .OrderBy(c => c.Quien.Clase)
+                            .ThenBy(c => c.Quien.Id).ToList(),
+                        Evaluados = plan == null ? null : plan.Evaluados
+                            .OrderBy(i => i.Clase)
+                            .ThenBy(i => i.Id).ToList()
+                    }));
+
+                    string mensajeOrden = plan == null
+                        ? ""
+                        : OrdenDelDia.QuePasa(plan);
+
+                    if (!eliminar)
+                    {
+                        tx.Commit();
+                        return Ok(new
+                        {
+                            Id = id,
+                            Version = version,
+                            Mensaje = mensajeOrden
+                        });
+                    }
+
+                    if (!string.Equals(
+                        entrada.Version, version, StringComparison.Ordinal))
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El presupuesto o los viajes del día cambiaron. Cerrá esta ventana y volvé a elegir Eliminar."
+                        });
+
+                    int eliminados;
+                    try
+                    {
+                        eliminados = db.Database.ExecuteSqlCommand(
+                            @"DELETE FROM dbo.PRESUPUESTOS
+                              WHERE Presupuesto_ID = @id
+                                AND ViajeID IS NULL AND Estado = @estado",
+                            new SqlParameter("@id", id),
+                            new SqlParameter("@estado", fila.Estado));
+                    }
+                    catch (SqlException ex)
+                    {
+                        if (ex.Number != 547) throw;
+
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El presupuesto tiene registros relacionados que impiden eliminarlo. Conservá el presupuesto y revisá esas relaciones."
+                        });
+                    }
+
+                    if (eliminados != 1)
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El presupuesto cambió. Cerrá esta ventana y volvé a elegir Eliminar."
+                        });
+
+                    TarifarioRevisar.Resolver(
+                        db, db.UsuarioAuditoria,
+                        "Se eliminó el presupuesto #" + id + ".",
+                        presupuestoId: id);
+
+                    if (plan != null)
+                    {
+                        var hecho = OrdenDelDia.Aplicar(
+                            db, plan, db.UsuarioAuditoria,
+                            ConnectionStringHelper.GetConnectionString(
+                                "SGTLEntities"),
+                            auditoriaEnTransaccion: true);
+
+                        if (hecho.Actualizados.Count + hecho.ParaRevisar.Count
+                            != plan.Cambios.Count)
+                            throw new InvalidOperationException(
+                                "No se completaron los cambios del orden del día.");
+                    }
+
+                    string anteriores = JsonConvert.SerializeObject(new
+                    {
+                        Presupuesto_ID = fila.Id,
+                        fila.Estado,
+                        fila.Datos,
+                        fila.ViajeID,
+                        fila.FechaAlta
+                    });
+
+                    db.Database.ExecuteSqlCommand(
+                        @"INSERT INTO dbo.AUDITORIA
+                          (Fecha, Usuario, Accion, Entidad, Clave,
+                           Valores_Anteriores, Valores_Nuevos, Origen)
+                          VALUES
+                          (GETDATE(), @usuario, N'DELETE', N'PRESUPUESTOS',
+                           @clave, @antes, NULL, N'Presupuestos')",
+                        new SqlParameter("@usuario", db.UsuarioAuditoria),
+                        new SqlParameter("@clave", "Presupuesto_ID="
+                            + id.ToString(CultureInfo.InvariantCulture)),
+                        new SqlParameter("@antes", SqlDbType.NVarChar, -1)
+                        {
+                            Value = anteriores
+                        });
+
+                    tx.Commit();
+
+                    return Ok(new
+                    {
+                        Message = "Presupuesto #" + id + " eliminado."
+                            + (string.IsNullOrEmpty(mensajeOrden)
+                                ? "" : " " + mensajeOrden)
+                    });
+                }
+            });
+        }
+
         public sealed class CambioEstadoEntrada
         {
             public string Estado { get; set; }
