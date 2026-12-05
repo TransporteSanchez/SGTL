@@ -40,6 +40,7 @@
     let guardandoPresupuesto = false;
     let abriendoEdicion = false;
     let abriendoDetalle = false;
+    let eliminandoPresupuesto = false;
     let calculandoRuta = false;
     let minutosRuta = null;
     let solicitudRuta = 0;
@@ -115,6 +116,14 @@
 
         el('btnAltaOrigenPresupuesto').disabled = bloquearAlta;
         el('btnAltaDestinoPresupuesto').disabled = bloquearAlta;
+
+        el('btnRecalcularRuta').disabled =
+            guardandoPresupuesto ||
+            calculandoRuta ||
+            !el('modalPresupuesto').classList.contains('show') ||
+            !el('clientePresupuesto').value ||
+            !el('origenPresupuesto').value ||
+            !el('destinoPresupuesto').value;
 
         el('btnGuardarPresupuesto').disabled =
             guardandoPresupuesto ||
@@ -328,19 +337,12 @@
             destinoId === el('destinoPresupuesto').value;
 
         calculandoRuta = true;
-        minutosRuta = null;
 
         el('mapaPresupuesto').classList.add('invisible');
         el('mapaPresupuestoVacio').classList.remove('d-none');
 
         if (window.SGTLMapaPresupuestos) {
             window.SGTLMapaPresupuestos.limpiar();
-        }
-
-        if (!conservar) {
-            distanciaRuta = null;
-            el('distanciaPresupuesto').value = '';
-            invalidarImporte();
         }
 
         mostrarMensajeMapa('Calculando la ruta…');
@@ -412,8 +414,9 @@
             mostrarMensajeMapa(
                 (error.mensajeUsuario ||
                     'No se pudo calcular la ruta. Probá de nuevo.') +
-                (conservar
-                    ? ' Se mantiene la distancia guardada.'
+                (Number.isFinite(distanciaRuta) && distanciaRuta > 0
+                    ? ' Se conserva la última distancia válida de ' +
+                    SGTL.km(distanciaRuta) + ' km.'
                     : '')
             );
         } finally {
@@ -548,8 +551,8 @@
                 }),
                 SGTL.botonFila('eliminar', {
                     id: p.id,
-                    deshabilitado: true,
-                    motivo: 'La eliminación todavía no está disponible.'
+                    deshabilitado: conViaje,
+                    motivo: 'No se puede eliminar un presupuesto que ya generó un viaje, aunque esté cancelado.'
                 })
             ]);
 
@@ -1405,27 +1408,101 @@
         }
     }
 
+    async function eliminarPresupuesto(p, boton) {
+        if (eliminandoPresupuesto || p.viajeId ||
+            document.querySelector('.modal.show')) return;
+
+        eliminandoPresupuesto = true;
+        let recargar = false;
+        const listo = SGTL.procesando(boton);
+
+        try {
+            const previa = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' +
+                    encodeURIComponent(p.id) + '/AlEliminar',
+                type: 'GET',
+                cache: false
+            }, 'No se pudo revisar el presupuesto antes de eliminar. Probá de nuevo.');
+
+            if (!previa || String(previa.Id) !== String(p.id) ||
+                typeof previa.Version !== 'string' || !previa.Version.trim()) {
+                throw new Error('Respuesta de eliminación incompleta.');
+            }
+
+            if (document.querySelector('.modal.show')) return;
+
+            let confirmacionVigente = true;
+
+            await SGTL.confirmar({
+                titulo: '¿Eliminar el presupuesto #' + p.id + '?',
+                mensaje: ['No se puede deshacer.', previa.Mensaje]
+                    .filter(Boolean).join(' '),
+                verbo: 'Eliminar',
+                peligro: true,
+                accion: async () => {
+                    if (!confirmacionVigente) {
+                        throw {
+                            mensajeUsuario: 'Cerrá esta ventana y volvé a elegir Eliminar para revisar los datos actuales.'
+                        };
+                    }
+
+                    try {
+                        const respuesta = await SGTL.ajax({
+                            url: SGTL.api + '/Presupuestos/' +
+                                encodeURIComponent(p.id),
+                            type: 'DELETE',
+                            contentType: 'application/json; charset=utf-8',
+                            processData: false,
+                            data: JSON.stringify({ Version: previa.Version })
+                        }, 'No se pudo eliminar el presupuesto. Probá de nuevo.');
+
+                        confirmacionVigente = false;
+                        recargar = true;
+                        SGTL.toastExito(respuesta && respuesta.Message ||
+                            'Presupuesto #' + p.id + ' eliminado.');
+                    } catch (error) {
+                        const estadoHttp = error.xhr && error.xhr.status;
+
+                        if ([401, 403, 404, 409].includes(estadoHttp)) {
+                            confirmacionVigente = false;
+                            recargar = true;
+                            error.mensajeUsuario = (estadoHttp === 404
+                                ? 'El presupuesto ya no está disponible.'
+                                : error.mensajeUsuario ||
+                                'No se puede eliminar el presupuesto.') +
+                                ' Cerrá esta ventana y volvé a elegir Eliminar.';
+                        }
+
+                        throw error;
+                    }
+                }
+            });
+        } catch (error) {
+            const estadoHttp = error.xhr && error.xhr.status;
+            recargar = estadoHttp === 404 || estadoHttp === 409;
+
+            SGTL.toastError(estadoHttp === 404
+                ? 'El presupuesto ya no está disponible.'
+                : error.mensajeUsuario ||
+                'No se pudo preparar la eliminación. Probá de nuevo.');
+        } finally {
+            listo();
+            eliminandoPresupuesto = false;
+        }
+
+        if (recargar) await cargarListado();
+    }
+
     function abrirEnvio(p) {
-        SGTL.reiniciarFormulario(
-            '#formEnviarPresupuesto',
-            '#avisoEnviarPresupuesto'
-        );
+        if (!window.PresupuestoEmail ||
+            typeof window.PresupuestoEmail.abrir !== 'function') {
+            SGTL.toastError(
+                'No se pudo cargar el envío por e-mail. Recargá la pantalla y probá de nuevo.'
+            );
+            return;
+        }
 
-        el('resumenEnviarPresupuesto').textContent = resumen(p);
-
-        const cliente = catalogos.clientes.find(
-            c => String(c.Cliente_ID) === String(p.clienteId)
-        );
-
-        el('destinatarioPresupuesto').value =
-            p.email || (cliente && cliente.Email) || '';
-
-        SGTL.avisoFormulario(
-            '#avisoEnviarPresupuesto',
-            'El envío por e-mail todavía no está disponible.'
-        );
-
-        SGTL.modal('#modalEnviarPresupuesto', 'show');
+        PresupuestoEmail.abrir(p.id);
     }
 
     function cargarDatos(datos) {
@@ -1862,21 +1939,6 @@
             }
         );
 
-        const pendientes = [
-            [
-                'formEnviarPresupuesto',
-                'avisoEnviarPresupuesto',
-                'El envío por e-mail todavía no está disponible.'
-            ]
-        ];
-
-        pendientes.forEach(([form, aviso, mensaje]) => {
-            el(form).addEventListener('submit', evento => {
-                evento.preventDefault();
-                SGTL.avisoFormulario('#' + aviso, mensaje);
-            });
-        });
-
         [
             'btnGuardarEstadoPresupuesto',
             'btnGenerarViaje',
@@ -1893,6 +1955,7 @@
 
             if (!boton ||
                 boton.disabled ||
+                eliminandoPresupuesto ||
                 abriendoEdicion ||
                 abriendoDetalle ||
                 guardandoPresupuesto ||
@@ -1917,6 +1980,8 @@
                 abrirViaje(p, boton);
             } else if (boton.dataset.accion === 'enviar') {
                 abrirEnvio(p);
+            } else if (boton.dataset.accion === 'eliminar' && !p.viajeId) {
+                eliminarPresupuesto(p, boton);
             }
         });
 
