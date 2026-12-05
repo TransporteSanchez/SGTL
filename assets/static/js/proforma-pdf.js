@@ -1,49 +1,30 @@
 (function () {
-    var API = 'http://localhost:50222/api';
-
-
-    var EMPRESA = {
-        razon: 'Transporte Sánchez',
-        cuit: '',
-        direccion: '',
-        ciudad: '',
-        provincia: '',
-        telefono: '',
-        email: '',
-        web: ''
-    };
-
     function money(n) { n = Number(n) || 0; return '$ ' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     function fdate(iso) { if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
-    function txt(v) { return (v == null || v === '') ? '—' : String(v); }
+    function txt(v) { return (v == null || v === '') ? '-' : String(v); }
 
     function getJsPDF() { return (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : (window.jsPDF || null); }
 
-    function obtenerLogo() {
-        return fetch(API + '/GestionContenido/1')
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (d) {
-                var logo = d && d.Logo;
-                if (typeof logo === 'string' && /^data:image\/(png|jpe?g)/i.test(logo)) return logo;
-                return null;
-            })
-            .catch(function () { return null; });
-    }
-
-    function construir(p, logoDataUri) {
+    function construir(p, empresa) {
         var JsPDF = getJsPDF();
-        if (!JsPDF) { alert('No se pudo cargar el generador de PDF.'); return null; }
         var doc = new JsPDF({ unit: 'mm', format: 'a4' });
         var W = doc.internal.pageSize.getWidth();
         var H = doc.internal.pageSize.getHeight();
         var M = 20;
         var y = M;
 
-        if (logoDataUri) {
-            try { doc.addImage(logoDataUri, 'PNG', M, y, 45, 18); } catch (e) { }
-        } else {
-            doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(20);
-            doc.text(EMPRESA.razon || 'Transporte Sánchez', M, y + 8);
+        var nombreX = M, anchoNombre = W - 2 * M - 66;
+        if (empresa.logo) {
+            var medida = SGTLEmpresa.medidaLogo(empresa.logo, 45, 18);
+            try { doc.addImage(empresa.logo.datos, 'PNG', M, y, medida.ancho, medida.alto); nombreX += medida.ancho + 5; anchoNombre -= medida.ancho + 5; } catch (e) { }
+        }
+        var tamanio = 16, emp = empresa.lineas.slice();
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(tamanio); doc.setTextColor(20);
+        while (tamanio > 10 && doc.getTextWidth(empresa.nombre) > anchoNombre) doc.setFontSize(tamanio -= 0.5);
+        doc.text(doc.splitTextToSize(empresa.nombre, anchoNombre)[0], nombreX, y + 8);
+        if (empresa.nombre !== empresa.razonSocial) {
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90);
+            doc.text(doc.splitTextToSize(emp.shift(), anchoNombre), nombreX, y + 13.5);
         }
         var bx = W - M - 60, by = y, bw = 60, bh = 26;
         doc.setDrawColor(180); doc.setLineWidth(0.3); doc.roundedRect(bx, by, bw, bh, 2, 2);
@@ -56,8 +37,6 @@
 
         y += 30;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(80);
-        var emp = [EMPRESA.razon, EMPRESA.cuit ? ('CUIT: ' + EMPRESA.cuit) : '', EMPRESA.direccion, [EMPRESA.ciudad, EMPRESA.provincia].filter(Boolean).join(', '),
-            [EMPRESA.telefono ? ('Tel: ' + EMPRESA.telefono) : '', EMPRESA.email, EMPRESA.web].filter(Boolean).join('  ·  ')].filter(Boolean);
         emp.forEach(function (linea) { doc.text(linea, M, y); y += 4; });
         y += 2;
 
@@ -69,20 +48,20 @@
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(60);
         var colA = M + 3, colB = W / 2 + 5, ry = chY + 11;
         doc.text('Razón social: ' + txt(p.Cli_RazonSocial), colA, ry);
-        doc.text('CUIT: ' + txt(p.Cli_CUIT), colB, ry);
+        doc.text('CUIT: ' + txt(SGTLEmpresa.cuitConGuiones(p.Cli_CUIT)), colB, ry);
         doc.text('Cond. IVA: ' + txt(p.Cli_CondIVA), colA, ry + 5);
         doc.text('Dirección: ' + txt(p.Cli_Direccion), colB, ry + 5);
-        doc.text('Ciudad: ' + txt(p.Cli_Ciudad), colA, ry + 10);
+        var provincia = String(p.Cli_Provincia || '').toLowerCase() !== String(p.Cli_Ciudad || '').toLowerCase() ? p.Cli_Provincia : '';
+        doc.text('Ciudad: ' + txt([p.Cli_Ciudad, provincia].filter(Boolean).join(', ') + (p.Cli_CP ? ' (CP ' + p.Cli_CP + ')' : '')), colA, ry + 10);
         doc.text('Tel: ' + txt(p.Cli_Telefono), colB, ry + 10);
-        doc.text('Email: ' + txt(p.Cli_Email), colA, ry + 15);
-        doc.text('Contacto: ' + txt(p.Cli_Contacto), colB, ry + 15);
+        doc.text('E-mail: ' + txt(p.Cli_Email), colA, ry + 15);
         y = chY + chH + 5;
 
         doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(40);
         doc.text('DATOS DEL SERVICIO', M, y); y += 5;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(60);
         doc.text('Origen: ' + txt(p.Origen), colA, y); doc.text('Destino: ' + txt(p.Destino), colB, y); y += 5;
-        doc.text('Tipo de carga: ' + txt(p.TipoCarga), colA, y); doc.text('Peso / Volumen: ' + [p.Peso, p.Volumen].filter(Boolean).join(' / '), colB, y); y += 5;
+        doc.text('Tipo de carga: ' + txt(p.TipoCarga), colA, y); doc.text('Peso / Volumen: ' + txt([p.Peso, p.Volumen].filter(Boolean).join(' / ')), colB, y); y += 5;
         doc.text('Fecha de carga: ' + txt(fdate(p.FechaCarga)), colA, y); doc.text('Entrega estimada: ' + txt(fdate(p.FechaEntrega)), colB, y); y += 6;
 
         var filas = (p.Detalle || []).map(function (l) {
@@ -125,8 +104,6 @@
         if (p.FormaPago) cond.push('Forma de pago: ' + p.FormaPago);
         if (p.PlazoPago) cond.push('Plazo de pago: ' + p.PlazoPago);
         if (p.Validez) cond.push('Validez: ' + p.Validez);
-        if (p.TiempoServicio) cond.push('Tiempo estimado: ' + p.TiempoServicio);
-        if (p.CondParticulares) cond.push('Condiciones particulares: ' + p.CondParticulares);
         if (cond.length) {
             saltoSiHaceFalta(8 + cond.length * 4);
             doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(40);
@@ -135,8 +112,9 @@
             cond.forEach(function (c) { var ls = doc.splitTextToSize(c, W - 2 * M); saltoSiHaceFalta(ls.length * 4); doc.text(ls, M, y); y += ls.length * 4 + 1; });
             y += 2;
         }
-        if (p.Observaciones) {
-            var obs = doc.splitTextToSize(p.Observaciones, W - 2 * M);
+        var observaciones = p.Observaciones || [p.ObsComerciales, p.CondParticulares].filter(Boolean).join('\n');
+        if (observaciones) {
+            var obs = doc.splitTextToSize(observaciones, W - 2 * M);
             saltoSiHaceFalta(8 + obs.length * 4);
             doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(40);
             doc.text('OBSERVACIONES', M, y); y += 5;
@@ -164,25 +142,20 @@
         return doc;
     }
 
-    function generar(id, modo) {
-        Promise.all([
-            fetch(API + '/Proformas/' + id).then(function (r) { return r.ok ? r.json() : null; }),
-            obtenerLogo()
-        ]).then(function (res) {
-            var p = res[0], logo = res[1];
-            if (!p) { alert('No se pudo obtener la proforma.'); return; }
-            var doc = construir(p, logo);
-            if (!doc) return;
-            var nombre = 'Proforma_' + (p.Numero || ('ID' + p.Proforma_ID)) + '.pdf';
-            if (modo === 'imprimir') {
-                doc.autoPrint();
-                window.open(doc.output('bloburl'), '_blank');
-            } else {
-                doc.save(nombre);
-            }
-        }).catch(function () { alert('Error al generar el PDF.'); });
+    function preparar(id) {
+        if (!getJsPDF()) return Promise.reject({ mensajeUsuario: 'No se pudo cargar el generador de PDF. Recargá la pantalla.' });
+        return SGTL.ajax({ url: SGTL.api + '/Proformas/' + id, type: 'GET' }, 'No se pudo obtener la proforma. Probá de nuevo.').then(function (p) {
+            return SGTLEmpresa.obtener(p.Numero ? p.FechaEmision : null).then(function (empresa) {
+                return { doc: construir(p, empresa), nombre: 'Proforma_' + (p.Numero || ('ID' + p.Proforma_ID)) + '.pdf' };
+            }, function (error) { throw { mensajeUsuario: error.message }; });
+        });
     }
 
-    window.descargarProformaPDF = function (id) { generar(id, 'descargar'); };
-    window.imprimirProformaPDF = function (id) { generar(id, 'imprimir'); };
+    function textoError(error) {
+        return (error && error.mensajeUsuario) || 'No se pudo generar el PDF. Probá de nuevo.';
+    }
+
+    window.descargarProformaPDF = function (id) {
+        preparar(id).then(function (r) { r.doc.save(r.nombre); }, function (error) { SGTL.toastError(textoError(error)); });
+    };
 })();

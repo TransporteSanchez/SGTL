@@ -24,7 +24,7 @@ namespace WebApi_TransporteSanchez.Proformas
         {
             return @"
 SELECT c.Razon_Social AS RazonSocial, c.Nombre_Comercial AS NombreComercial, RTRIM(c.CUIT_Cliente) AS CUIT,
-       CASE c.Cond_Fiscal WHEN 1 THEN N'Responsable Inscripto' WHEN 2 THEN N'Monotributista' WHEN 3 THEN N'Exento' END AS CondIVA,
+       CASE c.Cond_Fiscal WHEN 1 THEN N'Responsable inscripto' WHEN 2 THEN N'Monotributista' WHEN 3 THEN N'Exento' END AS CondIVA,
        LTRIM(RTRIM(CONCAT(c.Calle, ' ', c.AlturaCalle))) AS Direccion, l.Nombre_Localidad AS Ciudad,
        pr.Nombre_Provincia AS Provincia, c.CodigoPostal AS CP, RTRIM(c.Telefono) AS Telefono, c.Email
 FROM dbo.CLIENTES c

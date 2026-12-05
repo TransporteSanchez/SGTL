@@ -91,5 +91,5 @@
                 throw new Error('No se pudieron leer los datos de la empresa para el PDF. Probá de nuevo.');
             });
     }
-    window.SGTLEmpresa = { obtener: obtener, armar: armar, fechaApi: fechaApi, medidaLogo: medidaLogo };
+    window.SGTLEmpresa = { obtener: obtener, armar: armar, fechaApi: fechaApi, medidaLogo: medidaLogo, cuitConGuiones: cuitConGuiones };
 })(window);
