@@ -113,6 +113,7 @@ namespace WebApi_TransporteSanchez.Controllers
             if (p.OtrosImpuestos < 0) p.OtrosImpuestos = 0;
             p.TotalGeneral = Redondear(p.SubtotalNeto + p.IVA + p.OtrosImpuestos);
         }
+
         private static List<SqlParameter> ParamsNegocio(ProformaDto p)
         {
             return new List<SqlParameter>
@@ -191,6 +192,12 @@ namespace WebApi_TransporteSanchez.Controllers
             catch { }
         }
 
+        private IHttpActionResult Fallo(Exception ex, string error)
+        {
+            Trace.TraceError("Proformas: {0}", ex);
+            return Content(HttpStatusCode.InternalServerError, new { error });
+        }
+
         [HttpGet]
         [Route("")]
         public IHttpActionResult Listar([FromUri] ConsultaProformas.Filtro filtro)
@@ -205,8 +212,7 @@ namespace WebApi_TransporteSanchez.Controllers
             }
             catch (Exception ex)
             {
-                Trace.TraceError("Proformas: {0}", ex.Message);
-                return Content(HttpStatusCode.InternalServerError, new { error = "No se pudieron consultar las proformas." });
+                return Fallo(ex, "No se pudieron consultar las proformas.");
             }
         }
 
@@ -227,7 +233,7 @@ namespace WebApi_TransporteSanchez.Controllers
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "Error al obtener la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo obtener la proforma.");
             }
         }
 
@@ -243,7 +249,7 @@ namespace WebApi_TransporteSanchez.Controllers
         [Route("")]
         public IHttpActionResult Crear([FromBody] ProformaDto p)
         {
-            if (p == null) return BadRequest("Datos invalidos.");
+            if (p == null) return BadRequest("Datos inválidos.");
             var error = ErrorDeDatos(p);
             if (error != null) return Content(HttpStatusCode.BadRequest, new { error });
             try
@@ -275,7 +281,7 @@ namespace WebApi_TransporteSanchez.Controllers
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "Error al crear la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo guardar el borrador.");
             }
         }
 
@@ -283,7 +289,7 @@ namespace WebApi_TransporteSanchez.Controllers
         [Route("{id:int}")]
         public IHttpActionResult Editar(int id, [FromBody] ProformaDto p)
         {
-            if (p == null) return BadRequest("Datos invalidos.");
+            if (p == null) return BadRequest("Datos inválidos.");
             var error = ErrorDeDatos(p);
             if (error != null) return Content(HttpStatusCode.BadRequest, new { error });
             try
@@ -315,7 +321,7 @@ namespace WebApi_TransporteSanchez.Controllers
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "Error al editar la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo guardar el borrador.");
             }
         }
 
@@ -348,9 +354,9 @@ namespace WebApi_TransporteSanchez.Controllers
         private static string ErrorDeReserva(DbContext db, int proformaId, int clienteId, string usuario, List<int> viajeIds)
         {
             if (viajeIds.Count == 0) return null;
-            if (viajeIds.Distinct().Count() != viajeIds.Count) return "Un mismo viaje no puede incluirse más de una vez en la Proforma.";
+            if (viajeIds.Distinct().Count() != viajeIds.Count) return "Un mismo viaje no puede incluirse más de una vez en la proforma.";
             if (db.Database.SqlQuery<int>("SELECT COUNT(*) FROM dbo.USUARIOS WHERE Nombre_Usuario=@u AND EstadoUsuario='Activo'", P("@u", usuario)).First() == 0)
-                return "El usuario activo no es válido para reservar viajes en la Proforma.";
+                return "El usuario activo no es válido para reservar viajes en la proforma.";
             var viajes = db.Database.SqlQuery<ViajeParaReservar>(
                 "SELECT v.Viaje_ID, v.ClienteID, v.Estado, " + OTRA_PROFORMA + " AS OtraProforma FROM dbo.VIAJES v WHERE v.Viaje_ID IN (" + string.Join(",", viajeIds) + ")",
                 P("@proforma", proformaId)).ToDictionary(v => v.Viaje_ID);
@@ -360,7 +366,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 if (!viajes.TryGetValue(id, out v)) return "El viaje #" + id + " ya no existe.";
                 if (v.ClienteID != clienteId) return "El viaje #" + id + " pertenece a otro cliente.";
                 if (v.Estado == "Cancelado") return "El viaje #" + id + " está cancelado: no se puede incluir en la proforma.";
-                if (v.OtraProforma.HasValue) return "El viaje #" + id + " ya está incluido en la Proforma #" + v.OtraProforma + ". Eliminá esa Proforma antes de volver a utilizarlo.";
+                if (v.OtraProforma.HasValue) return "El viaje #" + id + " ya está incluido en la proforma #" + v.OtraProforma + ".";
             }
             return null;
         }
@@ -420,7 +426,7 @@ FROM dbo.VIAJES WHERE Viaje_ID IN (" + string.Join(",", viajeIds) + ")", P("@pro
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "Error al generar la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo generar la proforma.");
             }
         }
 
@@ -464,7 +470,7 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
                     var est = db.Database.SqlQuery<string>("SELECT Estado FROM PROFORMAS WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
                     if (est == null) return NotFound();
                     if (est != "Generada" || body.Estado.Trim() != "Aceptada")
-                        return Content(HttpStatusCode.BadRequest, new { error = "Transicion no permitida: " + est + " -> " + body.Estado });
+                        return Content(HttpStatusCode.BadRequest, new { error = "Solo se puede marcar como aceptada una proforma generada." });
                     if (FaltaConcepto(db, id))
                         return Content(HttpStatusCode.BadRequest, new { error = "Completá el concepto de cada línea de la proforma antes de aceptarla." });
                     db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET Estado=@e, Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Proforma_ID=@id",
@@ -475,7 +481,7 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "Error al cambiar el estado.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo marcar la proforma como aceptada.");
             }
         }
 
@@ -501,7 +507,7 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "Error al eliminar la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo eliminar el borrador.");
             }
         }
 
@@ -532,39 +538,7 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "Error al anular la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
-            }
-        }
-
-        [HttpPost]
-        [Route("{id:int}/Duplicar")]
-        public IHttpActionResult Duplicar(int id, [FromBody] UsuarioDto body)
-        {
-            try
-            {
-                using (var db = new DbContext(Cn()))
-                {
-                    var o = db.Database.SqlQuery<ProformaDto>(SELECT_HEADER + " WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
-                    if (o == null) return NotFound();
-                    o.Detalle = LeerDetalle(db, id);
-                    foreach (var l in o.Detalle) l.Detalle_ID = null;
-                    o.Usu_Alta = body != null ? body.Usuario : o.Usu_Alta;
-                    ComputarTotales(o);
-
-                    var ps = ParamsNegocio(o);
-                    ps.Add(P("@usualta", string.IsNullOrWhiteSpace(o.Usu_Alta) ? "sistema" : o.Usu_Alta));
-                    string sql = "INSERT INTO PROFORMAS (" + COLS + ",Estado,FechaCreacion,Usu_Alta,Fecha_Alta) " +
-                                 "OUTPUT INSERTED.Proforma_ID VALUES (" + VALS + ",'Borrador',GETDATE(),@usualta,GETDATE())";
-                    int nuevoId = db.Database.SqlQuery<int>(sql, ps.ToArray()).First();
-                    InsertarDetalle(db, nuevoId, o.Detalle);
-                    DatosClienteProforma.ActualizarProforma(db, nuevoId);
-                    Auditar(db, o.Usu_Alta, "DUPLICAR", nuevoId, "Origen Proforma_ID=" + id, "Alta de proforma duplicada (Borrador)");
-                    return Ok(new { Proforma_ID = nuevoId, Message = "Proforma duplicada como borrador." });
-                }
-            }
-            catch (Exception ex)
-            {
-                return Content(HttpStatusCode.InternalServerError, new { error = "Error al duplicar la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo anular la proforma.");
             }
         }
 
@@ -590,7 +564,7 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
             DateTime d1, d2;
             if (!DateTime.TryParse(desde, CultureInfo.InvariantCulture, DateTimeStyles.None, out d1) ||
                 !DateTime.TryParse(hasta, CultureInfo.InvariantCulture, DateTimeStyles.None, out d2))
-                return BadRequest("Fechas invalidas.");
+                return BadRequest("Fechas inválidas.");
             try
             {
                 using (var db = new DbContext(Cn()))
@@ -668,7 +642,7 @@ ORDER BY v.Fecha_Inicio",
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "Error al prellenar desde viajes.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudieron traer los viajes.");
             }
         }
 
