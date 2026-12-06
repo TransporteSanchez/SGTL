@@ -330,21 +330,31 @@
                     <h2 id="tituloEstadoPresupuesto" class="modal-title h5">Cambiar estado</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
+
                 <div class="modal-body">
                     <div id="avisoEstadoPresupuesto" class="alert alert-light-danger d-none" role="alert"></div>
+
                     <p id="resumenEstadoPresupuesto" class="text-break"></p>
+
                     <div class="sgtl-dato">
                         <span class="sgtl-dato-etiqueta">Estado actual</span>
                         <div id="estadoActualPresupuesto" class="sgtl-dato-valor"></div>
                     </div>
+
                     <h3 id="tituloOpcionesEstado" class="h6">Estado nuevo</h3>
+
                     <div id="opcionesEstadoPresupuesto" class="sgtl-opciones-estado" role="radiogroup"
                         aria-labelledby="tituloOpcionesEstado"></div>
+
+                    <div id="impactoEstadoPresupuesto" class="alert alert-light-info d-none mt-3" role="status"
+                        aria-live="polite"></div>
                 </div>
+
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" id="btnGuardarEstadoPresupuesto" class="btn btn-primary"
-                        disabled>Guardar</button>
+
+                    <button type="submit" id="btnGuardarEstadoPresupuesto" class="btn btn-primary" disabled>Confirmar
+                        cambio</button>
                 </div>
             </form>
         </div>
