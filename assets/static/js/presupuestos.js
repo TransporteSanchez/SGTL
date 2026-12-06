@@ -1008,6 +1008,9 @@
                 '#avisoEstadoPresupuesto'
             );
 
+            SGTL.avisoFormulario('#impactoEstadoPresupuesto', '');
+            el('btnGuardarEstadoPresupuesto').textContent = 'Confirmar cambio';
+
             el('resumenEstadoPresupuesto').textContent = resumen(actual);
 
             el('estadoActualPresupuesto').innerHTML =
@@ -1032,10 +1035,13 @@
             presupuestoCambioEstado = {
                 id: actual.id,
                 estado: actual.estado,
-                version: detalle.Version
+                version: detalle.Version,
+                revision: 0,
+                consultando: false,
+                impacto: null
             };
 
-            el('btnGuardarEstadoPresupuesto').disabled = false;
+            el('btnGuardarEstadoPresupuesto').disabled = true;
 
             SGTL.modal('#modalEstadoPresupuesto', 'show');
         } catch (error) {
@@ -1051,6 +1057,128 @@
         } finally {
             listo();
             abriendoDetalle = false;
+        }
+    }
+
+    async function revisarImpactoEstadoPresupuesto() {
+        const presupuesto = presupuestoCambioEstado;
+
+        if (!presupuesto || guardandoCambioEstado) return;
+
+        const nuevoEstado = SGTL.estadoElegido(
+            '#opcionesEstadoPresupuesto'
+        );
+
+        const revision = ++presupuesto.revision;
+        const boton = el('btnGuardarEstadoPresupuesto');
+        const aviso = el('impactoEstadoPresupuesto');
+
+        presupuesto.impacto = null;
+        presupuesto.consultando = false;
+
+        boton.disabled = true;
+        boton.textContent = 'Confirmar cambio';
+
+        SGTL.avisoFormulario('#avisoEstadoPresupuesto', '');
+        SGTL.avisoFormulario(aviso, '');
+
+        if (!Object.keys(ESTADOS).includes(nuevoEstado) ||
+            nuevoEstado === presupuesto.estado) return;
+
+        presupuesto.consultando = true;
+
+        aviso.classList.remove('alert-light-warning');
+        aviso.classList.add('alert-light-info');
+
+        SGTL.avisoFormulario(
+            aviso,
+            'Revisando el impacto sobre los precios del día…'
+        );
+
+        const vigente = () =>
+            presupuestoCambioEstado === presupuesto &&
+            presupuesto.revision === revision &&
+            el('modalEstadoPresupuesto').classList.contains('show') &&
+            SGTL.estadoElegido('#opcionesEstadoPresupuesto') === nuevoEstado;
+
+        try {
+            const datos = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' +
+                    encodeURIComponent(presupuesto.id) + '/Estado/Previa',
+                type: 'POST',
+                contentType: 'application/json; charset=utf-8',
+                processData: false,
+                data: JSON.stringify({
+                    Estado: nuevoEstado,
+                    EstadoActual: presupuesto.estado,
+                    Version: presupuesto.version
+                })
+            }, 'No se pudo revisar el impacto del cambio. Probá de nuevo.');
+
+            if (!vigente()) return;
+
+            if (!datos ||
+                String(datos.Id) !== String(presupuesto.id) ||
+                datos.Estado !== nuevoEstado ||
+                datos.EstadoActual !== presupuesto.estado ||
+                datos.Version !== presupuesto.version ||
+                typeof datos.VersionImpacto !== 'string' ||
+                !datos.VersionImpacto.trim() ||
+                typeof datos.Mensaje !== 'string' ||
+                !datos.Mensaje.trim() ||
+                typeof datos.RequiereRevision !== 'boolean') {
+
+                throw new Error('Respuesta de impacto incompleta.');
+            }
+
+            presupuesto.impacto = {
+                estado: nuevoEstado,
+                version: datos.VersionImpacto
+            };
+
+            aviso.classList.toggle(
+                'alert-light-warning',
+                datos.RequiereRevision
+            );
+
+            aviso.classList.toggle(
+                'alert-light-info',
+                !datos.RequiereRevision
+            );
+
+            SGTL.avisoFormulario(aviso, datos.Mensaje);
+            boton.disabled = false;
+        } catch (error) {
+            if (!vigente()) return;
+
+            const estadoHttp = error.xhr && error.xhr.status;
+
+            const requiereReabrir =
+                [401, 403, 404, 409].includes(estadoHttp);
+
+            if (requiereReabrir) {
+                presupuestoCambioEstado = null;
+            }
+
+            SGTL.avisoFormulario(aviso, '');
+
+            SGTL.avisoFormulario(
+                '#avisoEstadoPresupuesto',
+                (estadoHttp === 404
+                    ? 'El presupuesto ya no está disponible.'
+                    : error.mensajeUsuario ||
+                    'No se pudo revisar el impacto del cambio. Probá de nuevo.') +
+                (requiereReabrir
+                    ? ' Cerrá esta ventana y volvé a abrir Cambiar estado.'
+                    : '')
+            );
+
+            boton.textContent = 'Revisar cambio';
+            boton.disabled = requiereReabrir;
+        } finally {
+            if (presupuesto.revision === revision) {
+                presupuesto.consultando = false;
+            }
         }
     }
 
@@ -1089,6 +1217,17 @@
 
         const presupuesto = presupuestoCambioEstado;
 
+        if (presupuesto.consultando) return;
+
+        if (!presupuesto.impacto ||
+            presupuesto.impacto.estado !== nuevoEstado) {
+
+            await revisarImpactoEstadoPresupuesto();
+            return;
+        }
+
+        const versionImpacto = presupuesto.impacto.version;
+
         const opciones = Array.from(
             el('opcionesEstadoPresupuesto')
                 .querySelectorAll('input[type="radio"]')
@@ -1121,7 +1260,8 @@
                 data: JSON.stringify({
                     Estado: nuevoEstado,
                     EstadoActual: presupuesto.estado,
-                    Version: presupuesto.version
+                    Version: presupuesto.version,
+                    VersionImpacto: versionImpacto
                 })
             }, 'No se pudo cambiar el estado del presupuesto. Probá de nuevo.');
 
@@ -1131,11 +1271,15 @@
             const estadoHttp = error.xhr && error.xhr.status;
 
             const requiereReabrir =
-                estadoHttp === 404 || estadoHttp === 409;
+                [401, 403, 404, 409].includes(estadoHttp);
 
             if (requiereReabrir) {
                 presupuestoCambioEstado = null;
-                recargarListado = true;
+
+                SGTL.avisoFormulario('#impactoEstadoPresupuesto', '');
+
+                recargarListado =
+                    estadoHttp === 404 || estadoHttp === 409;
             }
 
             const mensaje = estadoHttp === 404
@@ -1898,6 +2042,11 @@
         el('formEstadoPresupuesto').addEventListener(
             'submit',
             guardarEstadoPresupuesto
+        );
+
+        el('opcionesEstadoPresupuesto').addEventListener(
+            'change',
+            revisarImpactoEstadoPresupuesto
         );
 
         el('modalEstadoPresupuesto').addEventListener(
