@@ -1799,12 +1799,27 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Estado { get; set; }
             public string EstadoActual { get; set; }
             public string Version { get; set; }
+            public string VersionImpacto { get; set; }
+
+        }
+
+        [HttpPost, Route("{id:int}/Estado/Previa")]
+        public IHttpActionResult PrepararCambioEstado(int id, [FromBody] CambioEstadoEntrada entrada)
+        {
+            return ProcesarCambioEstado(id, entrada, false);
         }
 
         [HttpPut, Route("{id:int}/Estado")]
-        public IHttpActionResult CambiarEstado(
+        public IHttpActionResult CambiarEstado(int id,
+               [FromBody] CambioEstadoEntrada entrada)
+        {
+            return ProcesarCambioEstado(id, entrada, true);
+        }
+
+        private IHttpActionResult ProcesarCambioEstado(
             int id,
-            [FromBody] CambioEstadoEntrada entrada)
+            CambioEstadoEntrada entrada,
+            bool confirmar)
         {
             return Ejecutar(db =>
             {
@@ -1815,9 +1830,9 @@ namespace WebApi_TransporteSanchez.Controllers
 
                 var estados = new[]
                 {
-            "Pendiente",
-            "Aceptado",
-            "Rechazado"
+                  "Pendiente",
+                  "Aceptado",
+                  "Rechazado"
         };
 
                 if (entrada == null || !estados.Contains(entrada.Estado))
@@ -1833,18 +1848,20 @@ namespace WebApi_TransporteSanchez.Controllers
                     );
                 }
 
+                if (confirmar && (string.IsNullOrWhiteSpace(entrada.VersionImpacto) || entrada.VersionImpacto.Length > 200))
+                {
+                    return BadRequest(
+                        "Revisá el impacto antes de confirmar el cambio de estado."
+                    );
+                }
+
                 using (var tx = db.Database.BeginTransaction(
                     IsolationLevel.Serializable))
                 {
                     var fila = db.Database.SqlQuery<FilaEdicion>(
-                        @"SELECT
-                Presupuesto_ID AS Id,
-                Datos,
-                Estado,
-                ViajeID,
-                FechaAlta
-                FROM dbo.PRESUPUESTOS WITH (UPDLOCK, HOLDLOCK)
-                WHERE Presupuesto_ID = @id",
+                        @"SELECT Presupuesto_ID AS Id,Datos,Estado,ViajeID,FechaAlta
+                        FROM dbo.PRESUPUESTOS WITH (UPDLOCK, HOLDLOCK)
+                        WHERE Presupuesto_ID = @id",
                         new SqlParameter("@id", id)
                     ).SingleOrDefault();
 
@@ -1951,8 +1968,8 @@ namespace WebApi_TransporteSanchez.Controllers
 
                         bool existeTarifario = db.Database.SqlQuery<int>(
                             @"SELECT COUNT(*)
-                    FROM dbo.TARIFARIOS
-                    WHERE Tarifario_ID = @id",
+                            FROM dbo.TARIFARIOS
+                            WHERE Tarifario_ID = @id",
                             new SqlParameter("@id", tarifarioId)
                         ).Single() > 0;
 
@@ -2028,13 +2045,173 @@ namespace WebApi_TransporteSanchez.Controllers
                         }
                     }
 
+                    if (plan != null)
+                    {
+                        foreach (var cambio in plan.Cambios.Where(c =>
+                            c.Quien.Este
+                            && c.Quien.Clase == OrdenDelDia.Presupuesto
+                            && c.Quien.Id == id))
+                        {
+                            var datosPropios = JObject.Parse(fila.Datos);
+
+                            cambio.Quien.CamionID = (int)datosPropios["camionId"];
+                            cambio.Quien.Km = (string)datosPropios["distancia"];
+                            cambio.Quien.TarifarioID = (int)datosPropios["tarifarioId"];
+                            cambio.Quien.Datos = fila.Datos;
+
+                            var precioPropio = OrdenDelDia.ImporteCon(
+                                db,
+                                cambio.Quien,
+                                cambio.VueltaNueva
+                            );
+
+                            cambio.ImporteNuevo = precioPropio != null && precioPropio.Ok
+                                ? precioPropio.Importe
+                                : (decimal?)null;
+                        }
+                    }
+
+                    if (plan != null
+                        && plan.Cambios.Any(c => !c.ImporteNuevo.HasValue))
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "No se pudieron calcular todos los precios del día. Revisá las tarifas antes de confirmar."
+                        });
+                    }
+
+                    OrdenDelDia.Pendiente revisionPropia = null;
+                    decimal? importePrevisto = null;
+
+                    if (entrada.Estado == "Pendiente" && fila.Estado == "Aceptado")
+                    {
+                        revisionPropia = db.Database.SqlQuery<OrdenDelDia.Pendiente>(
+                            @"SELECT TOP (1) r.Revisar_ID, r.Vuelta_Nueva
+                            FROM dbo.TARIFARIO_REVISAR r
+                            INNER JOIN dbo.TARIFARIO_CAMBIOS c ON c.Cambio_ID = r.Cambio_ID
+                            WHERE c.Tipo = N'Orden del día'
+                            AND r.Tipo = N'Presupuesto'
+                            AND r.Presupuesto_ID = @id
+                            AND r.Resuelto_Fecha IS NULL
+                            AND r.Vuelta_Nueva IS NOT NULL
+                            ORDER BY r.Revisar_ID DESC",
+                            new SqlParameter("@id", id)
+                        ).FirstOrDefault();
+
+                        if (revisionPropia != null)
+                        {
+                            if (sujeto == null)
+                            {
+                                return Content(HttpStatusCode.Conflict, new
+                                {
+                                    Message = "Revisá los datos del presupuesto antes de volver a pendiente."
+                                });
+                            }
+
+                            var datosPrecio = JObject.Parse(fila.Datos);
+
+                            int camionId;
+                            int.TryParse((string)datosPrecio["camionId"], out camionId);
+
+                            var calculo = OrdenDelDia.ImporteCon(
+                                db,
+                                new OrdenDelDia.Integrante
+                                {
+                                    Clase = OrdenDelDia.Presupuesto,
+                                    Id = id,
+                                    Inicio = sujeto.Inicio,
+                                    ClienteID = sujeto.ClienteID,
+                                    CamionID = camionId,
+                                    Km = (string)datosPrecio["distancia"]
+                                },
+                                revisionPropia.Vuelta_Nueva
+                            );
+
+                            if (calculo == null || !calculo.Ok)
+                            {
+                                return Content(HttpStatusCode.Conflict, new
+                                {
+                                    Message = "No se pudo calcular el precio del presupuesto. Revisá las tarifas antes de confirmar."
+                                });
+                            }
+
+                            importePrevisto = calculo.ImporteBase;
+                        }
+                    }
+
+                    string mensajeImpacto = plan != null && plan.Cambios.Any()
+                        ? OrdenDelDia.QuePasa(plan)
+                        : "Los precios de los demás viajes y presupuestos se mantienen.";
+
+                    if (importePrevisto.HasValue)
+                    {
+                        mensajeImpacto +=
+                            " El presupuesto vuelve a pendiente con el precio actualizado a "
+                            + OrdenDelDia.Pesos(importePrevisto)
+                            + ". Volvé a enviárselo al cliente.";
+                    }
+
+                    bool requiereRevision = importePrevisto.HasValue
+                        || (plan != null && plan.Cambios.Any(
+                            c => c.Via != OrdenDelDia.SeActualiza));
+
+                    string versionImpacto = VersionDatos(
+                        JsonConvert.SerializeObject(new
+                        {
+                            id,
+                            EstadoActual = fila.Estado,
+                            EstadoNuevo = entrada.Estado,
+                            fila.Datos,
+                            Cambios = plan == null
+                                ? null
+                                : plan.Cambios
+                                    .OrderBy(c => c.Quien.Clase)
+                                    .ThenBy(c => c.Quien.Id)
+                                    .ToList(),
+                            Evaluados = plan == null
+                                ? null
+                                : plan.Evaluados
+                                    .OrderBy(i => i.Clase)
+                                    .ThenBy(i => i.Id)
+                                    .ToList(),
+                            RevisionPropia = revisionPropia,
+                            ImportePrevisto = importePrevisto
+                        })
+                    );
+
+                    if (!confirmar)
+                    {
+                        tx.Commit();
+
+                        return Ok(new
+                        {
+                            Id = id,
+                            Estado = entrada.Estado,
+                            EstadoActual = fila.Estado,
+                            Version = VersionDatos(fila.Datos),
+                            VersionImpacto = versionImpacto,
+                            Mensaje = mensajeImpacto,
+                            RequiereRevision = requiereRevision
+                        });
+                    }
+
+                    if (!string.Equals(
+                        entrada.VersionImpacto,
+                        versionImpacto,
+                        StringComparison.Ordinal))
+                    {
+                        return Content(HttpStatusCode.Conflict, new
+                        {
+                            Message = "El impacto sobre los precios cambió. Cerrá esta ventana y volvé a revisar antes de confirmar."
+                        });
+                    }
+
                     int actualizados = db.Database.ExecuteSqlCommand(
                         @"UPDATE dbo.PRESUPUESTOS
-                SET Estado = @estado,
-                    FechaModificacion = GETDATE()
-                WHERE Presupuesto_ID = @id
-                  AND Estado = @anterior
-                  AND ViajeID IS NULL",
+                        SET Estado = @estado,FechaModificacion = GETDATE()
+                        WHERE Presupuesto_ID = @id
+                        AND Estado = @anterior
+                        AND ViajeID IS NULL",
                         new SqlParameter("@estado", entrada.Estado),
                         new SqlParameter("@anterior", fila.Estado),
                         new SqlParameter("@id", id)
@@ -2055,14 +2232,13 @@ namespace WebApi_TransporteSanchez.Controllers
                     {
                         bool tieneRevision = db.Database.SqlQuery<int>(
                             @"SELECT COUNT(*)
-                    FROM dbo.TARIFARIO_REVISAR r
-                    INNER JOIN dbo.TARIFARIO_CAMBIOS c
-                        ON c.Cambio_ID = r.Cambio_ID
-                    WHERE c.Tipo = N'Orden del día'
-                      AND r.Tipo = N'Presupuesto'
-                      AND r.Presupuesto_ID = @id
-                      AND r.Resuelto_Fecha IS NULL
-                      AND r.Vuelta_Nueva IS NOT NULL",
+                            FROM dbo.TARIFARIO_REVISAR r
+                            INNER JOIN dbo.TARIFARIO_CAMBIOS c ON c.Cambio_ID = r.Cambio_ID
+                            WHERE c.Tipo = N'Orden del día'
+                            AND r.Tipo = N'Presupuesto'
+                            AND r.Presupuesto_ID = @id
+                            AND r.Resuelto_Fecha IS NULL
+                            AND r.Vuelta_Nueva IS NOT NULL",
                             new SqlParameter("@id", id)
                         ).Single() > 0;
 
@@ -2081,22 +2257,36 @@ namespace WebApi_TransporteSanchez.Controllers
                         }
                     }
 
+                    if (importeNuevo != importePrevisto)
+                    {
+                        throw new InvalidOperationException(
+                            "El precio aplicado no coincide con el precio revisado."
+                        );
+                    }
+
                     if (plan != null)
                     {
-                        OrdenDelDia.Aplicar(
+                        var hecho = OrdenDelDia.Aplicar(
                             db,
                             plan,
                             db.UsuarioAuditoria,
-                            ConnectionStringHelper.GetConnectionString(
-                                "SGTLEntities"
-                            )
+                            ConnectionStringHelper.GetConnectionString("SGTLEntities"),
+                            auditoriaEnTransaccion: true
                         );
+
+                        if (hecho.Actualizados.Count + hecho.ParaRevisar.Count
+                            != plan.Cambios.Count)
+                        {
+                            throw new InvalidOperationException(
+                                "No se completaron los cambios del orden del día."
+                            );
+                        }
                     }
 
                     string datosActuales = db.Database.SqlQuery<string>(
                         @"SELECT Datos
-                FROM dbo.PRESUPUESTOS
-                WHERE Presupuesto_ID = @id",
+                        FROM dbo.PRESUPUESTOS
+                        WHERE Presupuesto_ID = @id",
                         new SqlParameter("@id", id)
                     ).Single();
 
@@ -2113,12 +2303,9 @@ namespace WebApi_TransporteSanchez.Controllers
                     });
 
                     db.Database.ExecuteSqlCommand(
-                        @"INSERT INTO dbo.AUDITORIA
-                (Fecha, Usuario, Accion, Entidad, Clave,
-                 Valores_Anteriores, Valores_Nuevos, Origen)
-                VALUES
-                (GETDATE(), @usuario, N'UPDATE', N'PRESUPUESTOS',
-                 @clave, @antes, @despues, N'Presupuestos')",
+                        @"INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
+                        VALUES
+                        (GETDATE(), @usuario, N'UPDATE', N'PRESUPUESTOS', @clave, @antes, @despues, N'Presupuestos')",
                         new SqlParameter("@usuario", db.UsuarioAuditoria),
                         new SqlParameter(
                             "@clave",
@@ -2156,11 +2343,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         Version = version,
                         ImporteActualizado = importeNuevo,
                         Orden = orden,
-                        Message = importeNuevo.HasValue
-                            ? "Presupuesto en pendiente, con el precio actualizado a "
-                                + OrdenDelDia.Pesos(importeNuevo)
-                                + ". Volvé a enviárselo al cliente."
-                            : "Estado del presupuesto actualizado."
+                        Message = "Estado del presupuesto actualizado. " + mensajeImpacto
                     });
                 }
             });
