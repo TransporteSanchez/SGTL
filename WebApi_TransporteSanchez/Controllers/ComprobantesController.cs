@@ -1,20 +1,18 @@
-using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.Entity.Core.EntityClient;
 using System.Data.SqlClient;
 using System.Globalization;
-using System.IdentityModel.Tokens.Jwt;
 using System.Linq;
 using System.Net;
-using System.Security.Claims;
-using System.Text;
 using System.Web.Http;
+using WebApi_TransporteSanchez.Facturacion;
+using WebApi_TransporteSanchez.Security;
+using static WebApi_TransporteSanchez.Facturacion.BaseFacturacion;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
-    [RoutePrefix("api")]
+    [FiltroSesionSegura, RoutePrefix("api")]
     public class ComprobantesController : ApiController
     {
         public class EmitirComprobanteRequest
@@ -63,12 +61,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public decimal IVAPendiente { get; set; }
             public decimal OtrosImpuestosPendiente { get; set; }
             public decimal IvaPct { get; set; }
-        }
-
-        private class UsuarioSesion
-        {
-            public int UsuarioID { get; set; }
-            public string NombreUsuario { get; set; }
         }
 
         private class ClienteComprobante
@@ -166,32 +158,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public decimal Total { get; set; }
         }
 
-        private class AccesoException : Exception
-        {
-            public HttpStatusCode StatusCode { get; private set; }
-            public AccesoException(HttpStatusCode statusCode, string message) : base(message)
-            {
-                StatusCode = statusCode;
-            }
-        }
-
-        private static string SqlConnectionString()
-        {
-            var entity = new EntityConnectionStringBuilder(
-                ConnectionStringHelper.GetConnectionString("SGTLEntities"));
-            return entity.ProviderConnectionString;
-        }
-
-        private static SqlParameter P(string name, object value)
-        {
-            return new SqlParameter(name, value ?? DBNull.Value);
-        }
-
-        private static decimal Redondear(decimal value)
-        {
-            return decimal.Round(value, 2, MidpointRounding.AwayFromZero);
-        }
-
         private static void CalcularComposicionPendiente(FacturaReferencia factura,
             out decimal neto, out decimal iva, out decimal otros)
         {
@@ -249,82 +215,9 @@ namespace WebApi_TransporteSanchez.Controllers
             iva = importe - neto - otros;
         }
 
-        private static DateTime FechaArgentina()
-        {
-            try
-            {
-                var zona = TimeZoneInfo.FindSystemTimeZoneById("Argentina Standard Time");
-                return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zona).Date;
-            }
-            catch (TimeZoneNotFoundException)
-            {
-                return DateTime.UtcNow.AddHours(-3).Date;
-            }
-        }
-
         private static string Numero(string tipo, string letra, string sucursal, int numero)
         {
             return tipo + "-" + letra + "-" + sucursal + "-" + numero.ToString("D8", CultureInfo.InvariantCulture);
-        }
-
-        private string ObtenerNombreUsuarioToken()
-        {
-            var authorization = Request != null ? Request.Headers.Authorization : null;
-            if (authorization == null || !string.Equals(authorization.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase)
-                || string.IsNullOrWhiteSpace(authorization.Parameter))
-                throw new AccesoException(HttpStatusCode.Unauthorized, "Iniciá sesión para continuar.");
-            try
-            {
-                var handler = new JwtSecurityTokenHandler();
-                SecurityToken validatedToken;
-                var principal = handler.ValidateToken(authorization.Parameter, new TokenValidationParameters
-                {
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JwtConfig.SecretKey)),
-                    ValidateIssuer = true,
-                    ValidIssuer = JwtConfig.Issuer,
-                    ValidateAudience = true,
-                    ValidAudience = JwtConfig.Audience,
-                    ValidateLifetime = true,
-                    ClockSkew = TimeSpan.FromMinutes(1)
-                }, out validatedToken);
-                var claim = principal.FindFirst(ClaimTypes.NameIdentifier);
-                if (claim == null || string.IsNullOrWhiteSpace(claim.Value))
-                    throw new SecurityTokenException("La sesión no es válida. Volvé a iniciar sesión.");
-                return claim.Value;
-            }
-            catch (Exception ex) when (!(ex is AccesoException))
-            {
-                throw new AccesoException(HttpStatusCode.Unauthorized, "Tu sesión venció. Volvé a iniciar sesión.");
-            }
-        }
-
-        private UsuarioSesion ValidarAcceso(SqlConnection connection, SqlTransaction transaction, string permiso,
-            string accion = "emitir este comprobante")
-        {
-            string nombreUsuario = ObtenerNombreUsuarioToken();
-            const string sql = @"
-SELECT TOP (1) u.Usuario_ID,
-       CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(u.Rol,''))))='admin' OR EXISTS (
-           SELECT 1 FROM dbo.GRUPOS_USUARIOS gu
-           JOIN dbo.GRUPOS_PERMISOS gp ON gp.GrupoID=gu.GrupoID
-           JOIN dbo.PERMISOS p ON p.Permiso_ID=gp.PermisoID
-           WHERE gu.UsuarioID=u.Usuario_ID AND p.Codigo=@permiso) THEN 1 ELSE 0 END AS Autorizado
-FROM dbo.USUARIOS u
-WHERE u.Nombre_Usuario=@usuario AND u.EstadoUsuario='Activo';";
-            using (var command = new SqlCommand(sql, connection, transaction))
-            {
-                command.Parameters.Add(P("@usuario", nombreUsuario));
-                command.Parameters.Add(P("@permiso", permiso));
-                using (var reader = command.ExecuteReader())
-                {
-                    if (!reader.Read())
-                        throw new AccesoException(HttpStatusCode.Unauthorized, "El usuario no existe o está inactivo.");
-                    if (reader.GetInt32(1) != 1)
-                        throw new AccesoException(HttpStatusCode.Forbidden, "No tenés permiso para " + accion + ".");
-                    return new UsuarioSesion { UsuarioID = reader.GetInt32(0), NombreUsuario = nombreUsuario };
-                }
-            }
         }
 
         private static ClienteComprobante LeerCliente(SqlConnection connection, SqlTransaction transaction, int clienteId)
@@ -554,10 +447,10 @@ WHERE ComprobanteCreditoID=@credito AND Vigente=1;";
         {
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
-                    ValidarAcceso(connection, null, "CC_CONSULTAR");
+                    Autorizar(Request, connection, null, "CC_CONSULTAR", "emitir este comprobante");
                     const string sql = @"
 SELECT c.Comprobante_ID,c.Tipo,c.NumeroCorrelativo,c.Letra,c.Sucursal,c.FechaEmision,c.FechaVencimiento,c.Neto,c.IVA,c.OtrosImpuestos,c.Total,
        COALESCE(SUM(CASE WHEN a.Vigente=1 THEN a.Importe ELSE 0 END),0) AS Aplicado
@@ -605,9 +498,9 @@ ORDER BY c.FechaVencimiento,c.FechaEmision,c.Comprobante_ID;";
                     return Ok(facturas);
                 }
             }
-            catch (AccesoException ex)
+            catch (ErrorDeAcceso ex)
             {
-                return Content(ex.StatusCode, new { error = ex.Message });
+                return Content(ex.Estado, new { error = ex.Message });
             }
             catch (Exception)
             {
@@ -622,10 +515,10 @@ ORDER BY c.FechaVencimiento,c.FechaEmision,c.Comprobante_ID;";
         {
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
-                    ValidarAcceso(connection, null, "NC_EMITIR");
+                    Autorizar(Request, connection, null, "NC_EMITIR", "emitir este comprobante");
                     const string sql = @"
 SELECT TOP (1)
        p.Proforma_ID AS ProformaID,p.Numero AS ProformaNumero,
@@ -696,9 +589,9 @@ ORDER BY c.Comprobante_ID DESC;";
                     });
                 }
             }
-            catch (AccesoException ex)
+            catch (ErrorDeAcceso ex)
             {
-                return Content(ex.StatusCode, new { error = ex.Message });
+                return Content(ex.Estado, new { error = ex.Message });
             }
             catch (Exception)
             {
@@ -739,20 +632,19 @@ ORDER BY c.Comprobante_ID DESC;";
 
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
                     using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
                     {
                         try
                         {
-                            ObtenerNombreUsuarioToken();
                             var configuracion = FacturacionComprobantesConfiguracion.Obtener(connection, transaction, request.Tipo, request.Letra);
                             string impacto = configuracion.Impacto;
                             if (impacto != "C" && impacto != "D" || cancelatorioProforma && impacto != "C")
                                 throw new InvalidOperationException("El tipo de comprobante no admite esta emisión.");
                             string permiso = impacto == "C" ? "NC_EMITIR" : request.Tipo == "ND" ? "ND_EMITIR" : "FAC_EMITIR";
-                            var usuario = ValidarAcceso(connection, transaction, permiso);
+                            var usuario = Autorizar(Request, connection, transaction, permiso, "emitir este comprobante");
                             bool notaCreditoCorriente = impacto == "C" && !cancelatorioProforma;
                             bool creditoSinAplicar = notaCreditoCorriente && request.Aplicaciones.Count == 0;
                             bool debitoReferenciado = impacto == "D" && request.ComprobanteReferenciaID.HasValue;
@@ -978,7 +870,7 @@ SELECT Comprobante_ID FROM @comprobantesInsertados;", connection, transaction))
                                     P("@otros", request.OtrosImpuestos),P("@total", total),P("@concepto", request.Concepto),
                                     P("@observaciones", request.Observaciones),P("@referencia", request.ComprobanteReferenciaID),
                                     P("@tipoReferencia", referencia == null ? null : referencia.Tipo),
-                                    P("@clave", request.ClaveOperacion),P("@usuario", usuario.UsuarioID)
+                                    P("@clave", request.ClaveOperacion),P("@usuario", usuario.Usuario_ID)
                                 });
                                 comprobanteId = Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
                             }
@@ -999,7 +891,7 @@ VALUES (@comprobante,@cliente,@tipo,'EMISION',@impacto,@total,@emision,@concepto
                                 {
                                     P("@comprobante", comprobanteId),P("@cliente", request.ClienteID),P("@tipo", request.Tipo),
                                     P("@impacto", impacto),P("@total", total),P("@emision", emision),P("@concepto", request.Concepto),
-                                    P("@usuario", usuario.UsuarioID),P("@neto", request.Neto),P("@ivaPct", request.IvaPct),
+                                    P("@usuario", usuario.Usuario_ID),P("@neto", request.Neto),P("@ivaPct", request.IvaPct),
                                     P("@iva", iva),P("@totalDetalle", request.Neto + iva)
                                 });
                                 command.ExecuteNonQuery();
@@ -1019,7 +911,7 @@ VALUES (@cliente,@credito,'C',@deuda,'D',@importe,@fecha,1,@usuario);", connecti
                                         {
                                             P("@cliente", request.ClienteID),P("@credito", comprobanteId),
                                             P("@deuda", aplicacion.Factura.ComprobanteID),P("@importe", aplicacion.Importe),P("@fecha", emision),
-                                            P("@usuario", usuario.UsuarioID)
+                                            P("@usuario", usuario.Usuario_ID)
                                         });
                                         command.ExecuteNonQuery();
                                     }
@@ -1057,9 +949,9 @@ VALUES
                                     string motivo = "Crédito cancelatorio " + Numero(request.Tipo, letra, sucursal, correlativo) + ": " + request.Concepto;
                                     command.Parameters.AddRange(new[]
                                     {
-                                        P("@usuario", usuario.UsuarioID),P("@motivo", motivo.Length > 500 ? motivo.Substring(0, 500) : motivo),
+                                        P("@usuario", usuario.Usuario_ID),P("@motivo", motivo.Length > 500 ? motivo.Substring(0, 500) : motivo),
                                         P("@proforma", request.ProformaID.Value),P("@factura", referencia.ComprobanteID),
-                                        P("@nombreUsuario", usuario.NombreUsuario),P("@claveProforma", "Proforma_ID=" + request.ProformaID.Value),
+                                        P("@nombreUsuario", usuario.Nombre_Usuario),P("@claveProforma", "Proforma_ID=" + request.ProformaID.Value),
                                         P("@detalleProforma", "Estado=Anulada; " + motivo + "; viajes liberados")
                                     });
                                     command.ExecuteNonQuery();
@@ -1075,7 +967,7 @@ VALUES
                             {
                                 command.Parameters.AddRange(new[]
                                 {
-                                    P("@nombreUsuario", usuario.NombreUsuario),P("@claveAuditoria", "Comprobante_ID=" + comprobanteId),
+                                    P("@nombreUsuario", usuario.Nombre_Usuario),P("@claveAuditoria", "Comprobante_ID=" + comprobanteId),
                                     P("@detalleAuditoria", Numero(request.Tipo, letra, sucursal, correlativo) + " por "
                                         + total.ToString("0.00", CultureInfo.InvariantCulture))
                                 });
@@ -1100,9 +992,9 @@ VALUES
                     }
                 }
             }
-            catch (AccesoException ex)
+            catch (ErrorDeAcceso ex)
             {
-                return Content(ex.StatusCode, new { error = ex.Message });
+                return Content(ex.Estado, new { error = ex.Message });
             }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
             {
@@ -1139,21 +1031,20 @@ VALUES
 
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
                     using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
                     {
                         try
                         {
-                            ObtenerNombreUsuarioToken();
                             var credito = LeerCreditoImputable(connection, transaction, id);
                             if (credito == null)
                             {
                                 transaction.Rollback();
                                 return NotFound();
                             }
-                            var usuario = ValidarAcceso(connection, transaction,
+                            var usuario = Autorizar(Request, connection, transaction,
                                 credito.Tipo == "REC" ? "REC_EMITIR" : "NC_EMITIR",
                                 credito.Tipo == "REC" ? "imputar el recibo" : "imputar el crédito");
                             if (credito.Impacto != "C" || credito.ReferenciaID.HasValue)
@@ -1234,7 +1125,7 @@ VALUES (@cliente,@credito,'C',@deuda,'D',@importe,@fecha,1,@usuario);", connecti
                                     {
                                         P("@cliente", credito.ClienteID),P("@credito", credito.ComprobanteID),
                                         P("@deuda", factura.ComprobanteID),P("@importe", incremento),
-                                        P("@fecha", fecha),P("@usuario", usuario.UsuarioID)
+                                        P("@fecha", fecha),P("@usuario", usuario.Usuario_ID)
                                     });
                                     command.ExecuteNonQuery();
                                 }
@@ -1251,7 +1142,7 @@ VALUES (GETDATE(),@usuario,'IMPUTAR','COMPROBANTES',@clave,@anterior,@nuevo,'Cue
                                 {
                                     command.Parameters.AddRange(new[]
                                     {
-                                        P("@usuario", usuario.NombreUsuario),P("@clave", "Comprobante_ID=" + credito.ComprobanteID),
+                                        P("@usuario", usuario.Nombre_Usuario),P("@clave", "Comprobante_ID=" + credito.ComprobanteID),
                                         P("@anterior", "Importe aplicado=" + (importeAplicado - incrementoTotal).ToString("0.00", CultureInfo.InvariantCulture)),
                                         P("@nuevo", Numero(credito.Tipo, credito.Letra, credito.Sucursal, credito.NumeroCorrelativo)
                                             + "; Importe aplicado=" + importeAplicado.ToString("0.00", CultureInfo.InvariantCulture))
@@ -1275,9 +1166,9 @@ VALUES (GETDATE(),@usuario,'IMPUTAR','COMPROBANTES',@clave,@anterior,@nuevo,'Cue
                     }
                 }
             }
-            catch (AccesoException ex)
+            catch (ErrorDeAcceso ex)
             {
-                return Content(ex.StatusCode, new { error = ex.Message });
+                return Content(ex.Estado, new { error = ex.Message });
             }
             catch (Exception)
             {

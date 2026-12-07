@@ -1,20 +1,18 @@
-using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.Entity.Core.EntityClient;
 using System.Data.SqlClient;
 using System.Globalization;
-using System.IdentityModel.Tokens.Jwt;
 using System.Linq;
 using System.Net;
-using System.Security.Claims;
-using System.Text;
 using System.Web.Http;
+using WebApi_TransporteSanchez.Facturacion;
+using WebApi_TransporteSanchez.Security;
+using static WebApi_TransporteSanchez.Facturacion.BaseFacturacion;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
-    [RoutePrefix("api")]
+    [FiltroSesionSegura, RoutePrefix("api")]
     public class RecibosController : ApiController
     {
         public class AplicacionReciboRequest
@@ -51,12 +49,6 @@ namespace WebApi_TransporteSanchez.Controllers
         public class AnularReciboRequest
         {
             public string Motivo { get; set; }
-        }
-
-        private class UsuarioSesion
-        {
-            public int UsuarioID { get; set; }
-            public string NombreUsuario { get; set; }
         }
 
         private class ClienteRecibo
@@ -98,32 +90,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Observaciones { get; set; }
         }
 
-        private class AccesoException : Exception
-        {
-            public HttpStatusCode StatusCode { get; private set; }
-            public AccesoException(HttpStatusCode statusCode, string message) : base(message)
-            {
-                StatusCode = statusCode;
-            }
-        }
-
-        private static string SqlConnectionString()
-        {
-            var entity = new EntityConnectionStringBuilder(
-                ConnectionStringHelper.GetConnectionString("SGTLEntities"));
-            return entity.ProviderConnectionString;
-        }
-
-        private static SqlParameter P(string name, object value)
-        {
-            return new SqlParameter(name, value ?? DBNull.Value);
-        }
-
-        private static decimal Redondear(decimal value)
-        {
-            return decimal.Round(value, 2, MidpointRounding.AwayFromZero);
-        }
-
         private static string NormalizarCampoComprobante(string valor)
         {
             return string.IsNullOrWhiteSpace(valor) ? null : valor.Trim().ToUpperInvariant();
@@ -134,82 +100,9 @@ namespace WebApi_TransporteSanchez.Controllers
             return string.IsNullOrEmpty(valor) || valor.All(char.IsDigit);
         }
 
-        private static DateTime FechaArgentina()
-        {
-            try
-            {
-                var zona = TimeZoneInfo.FindSystemTimeZoneById("Argentina Standard Time");
-                return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zona).Date;
-            }
-            catch (TimeZoneNotFoundException)
-            {
-                return DateTime.UtcNow.AddHours(-3).Date;
-            }
-        }
-
         private static string NumeroRecibo(string letra, string sucursal, int numero)
         {
             return "REC-" + letra + "-" + sucursal + "-" + numero.ToString("D8", CultureInfo.InvariantCulture);
-        }
-
-        private string ObtenerNombreUsuarioToken()
-        {
-            var authorization = Request != null ? Request.Headers.Authorization : null;
-            if (authorization == null || !string.Equals(authorization.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase)
-                || string.IsNullOrWhiteSpace(authorization.Parameter))
-                throw new AccesoException(HttpStatusCode.Unauthorized, "Iniciá sesión para continuar.");
-
-            try
-            {
-                var handler = new JwtSecurityTokenHandler();
-                SecurityToken validatedToken;
-                var principal = handler.ValidateToken(authorization.Parameter, new TokenValidationParameters
-                {
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JwtConfig.SecretKey)),
-                    ValidateIssuer = true,
-                    ValidIssuer = JwtConfig.Issuer,
-                    ValidateAudience = true,
-                    ValidAudience = JwtConfig.Audience,
-                    ValidateLifetime = true,
-                    ClockSkew = TimeSpan.FromMinutes(1)
-                }, out validatedToken);
-                var claim = principal.FindFirst(ClaimTypes.NameIdentifier);
-                if (claim == null || string.IsNullOrWhiteSpace(claim.Value))
-                    throw new SecurityTokenException("La sesión no es válida. Volvé a iniciar sesión.");
-                return claim.Value;
-            }
-            catch (Exception ex) when (!(ex is AccesoException))
-            {
-                throw new AccesoException(HttpStatusCode.Unauthorized, "Tu sesión venció. Volvé a iniciar sesión.");
-            }
-        }
-
-        private UsuarioSesion ValidarAcceso(SqlConnection connection, SqlTransaction transaction, string permiso = "REC_EMITIR")
-        {
-            string nombreUsuario = ObtenerNombreUsuarioToken();
-            const string sql = @"
-SELECT TOP (1) u.Usuario_ID,
-       CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(u.Rol,''))))='admin' OR EXISTS (
-           SELECT 1 FROM dbo.GRUPOS_USUARIOS gu
-           JOIN dbo.GRUPOS_PERMISOS gp ON gp.GrupoID=gu.GrupoID
-           JOIN dbo.PERMISOS p ON p.Permiso_ID=gp.PermisoID
-           WHERE gu.UsuarioID=u.Usuario_ID AND p.Codigo=@permiso) THEN 1 ELSE 0 END AS Autorizado
-FROM dbo.USUARIOS u
-WHERE u.Nombre_Usuario=@usuario AND u.EstadoUsuario='Activo';";
-            using (var command = new SqlCommand(sql, connection, transaction))
-            {
-                command.Parameters.Add(P("@usuario", nombreUsuario));
-                command.Parameters.Add(P("@permiso", permiso));
-                using (var reader = command.ExecuteReader())
-                {
-                    if (!reader.Read())
-                        throw new AccesoException(HttpStatusCode.Unauthorized, "El usuario no existe o está inactivo.");
-                    if (reader.GetInt32(1) != 1)
-                        throw new AccesoException(HttpStatusCode.Forbidden, "No tenés permiso para hacer esta acción sobre recibos.");
-                    return new UsuarioSesion { UsuarioID = reader.GetInt32(0), NombreUsuario = nombreUsuario };
-                }
-            }
         }
 
         private static ClienteRecibo LeerCliente(SqlConnection connection, SqlTransaction transaction, int clienteId)
@@ -392,14 +285,14 @@ WHERE ComprobanteCreditoID=@id AND Vigente=1 GROUP BY ComprobanteDeudaID;", conn
 
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
                     using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
                     {
                         try
                         {
-                            var usuario = ValidarAcceso(connection, transaction);
+                            var usuario = Autorizar(Request, connection, transaction, "REC_EMITIR", "hacer esta acción sobre recibos");
                             var configuracion = FacturacionComprobantesConfiguracion.Obtener(connection, transaction, "REC", request.Letra);
                             var letra = request.Letra;
                             var sucursal = request.Sucursal;
@@ -508,7 +401,7 @@ SELECT Comprobante_ID FROM @comprobantesInsertados;",
                                     P("@razon", cliente.RazonSocial),P("@cuit", cliente.CUIT),P("@domicilio", cliente.Domicilio),
                                     P("@condFiscal", cliente.CondicionFiscal),P("@letra", request.Letra),P("@sucursal", request.Sucursal),
                                     P("@numeroComprobante", FacturacionComprobantesConfiguracion.NumeroVisible(correlativo)),P("@total", request.Total),P("@concepto", concepto),
-                                    P("@observaciones", request.Observaciones),P("@clave", request.ClaveOperacion),P("@usuario", usuario.UsuarioID)
+                                    P("@observaciones", request.Observaciones),P("@clave", request.ClaveOperacion),P("@usuario", usuario.Usuario_ID)
                                 });
                                 comprobanteId = Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
                             }
@@ -527,7 +420,7 @@ VALUES (@comprobante,@cliente,'REC','EMISION','C',@importe,@fecha,@concepto,@usu
                                 {
                                     P("@comprobante", comprobanteId),P("@cliente", request.ClienteID),P("@forma", forma),
                                     P("@referencia", request.Referencia),P("@fecha", fecha),P("@importe", request.Total),
-                                    P("@concepto", concepto),P("@usuario", usuario.UsuarioID)
+                                    P("@concepto", concepto),P("@usuario", usuario.Usuario_ID)
                                 });
                                 command.ExecuteNonQuery();
                             }
@@ -544,7 +437,7 @@ VALUES (@cliente,@recibo,'C',@deuda,'D',@importe,@fecha,1,@usuario);", connectio
                                     {
                                         P("@cliente", request.ClienteID),P("@recibo", comprobanteId),
                                         P("@deuda", aplicacion.ComprobanteID),P("@importe", aplicacion.Importe),
-                                        P("@fecha", fecha),P("@usuario", usuario.UsuarioID)
+                                        P("@fecha", fecha),P("@usuario", usuario.Usuario_ID)
                                     });
                                     command.ExecuteNonQuery();
                                 }
@@ -559,7 +452,7 @@ VALUES
                             {
                                 command.Parameters.AddRange(new[]
                                 {
-                                    P("@nombreUsuario", usuario.NombreUsuario),P("@claveAuditoria", "Comprobante_ID=" + comprobanteId),
+                                    P("@nombreUsuario", usuario.Nombre_Usuario),P("@claveAuditoria", "Comprobante_ID=" + comprobanteId),
                                     P("@detalleAuditoria", "Recibo " + NumeroRecibo(letra, sucursal, correlativo) + " por "
                                         + request.Total.ToString("0.00", CultureInfo.InvariantCulture))
                                 });
@@ -588,9 +481,9 @@ VALUES
                     }
                 }
             }
-            catch (AccesoException ex)
+            catch (ErrorDeAcceso ex)
             {
-                return Content(ex.StatusCode, new { error = ex.Message });
+                return Content(ex.Estado, new { error = ex.Message });
             }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
             {
@@ -614,12 +507,12 @@ VALUES
         {
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
                     using (var transaction = connection.BeginTransaction(IsolationLevel.ReadCommitted))
                     {
-                        var usuario = ValidarAcceso(connection, transaction, "REC_EMITIR");
+                        var usuario = Autorizar(Request, connection, transaction, "REC_EMITIR", "hacer esta acción sobre recibos");
                         int clienteId;
                         int numero;
                         string estado;
@@ -718,7 +611,7 @@ ORDER BY d.FechaEmision,d.Comprobante_ID;", connection, transaction))
                     }
                 }
             }
-            catch (AccesoException ex) { return Content(ex.StatusCode, new { error = ex.Message }); }
+            catch (ErrorDeAcceso ex) { return Content(ex.Estado, new { error = ex.Message }); }
             catch (Exception) { return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo obtener el recibo." }); }
         }
 
@@ -743,14 +636,14 @@ ORDER BY d.FechaEmision,d.Comprobante_ID;", connection, transaction))
 
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
                     using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
                     {
                         try
                         {
-                            var usuario = ValidarAcceso(connection, transaction, "REC_EMITIR");
+                            var usuario = Autorizar(Request, connection, transaction, "REC_EMITIR", "hacer esta acción sobre recibos");
                             var configuracion = FacturacionComprobantesConfiguracion.Obtener(connection, transaction, "REC", request.Letra);
                             var letra = request.Letra;
                             var sucursal = request.Sucursal;
@@ -805,9 +698,9 @@ VALUES (GETDATE(),@nombre,'EDITAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta C
                                 command.Parameters.AddRange(new[]
                                 {
                                     P("@fecha", fecha), P("@letra", request.Letra), P("@sucursal", request.Sucursal),
-                                    P("@observaciones", observaciones), P("@usuario", usuario.UsuarioID),
+                                    P("@observaciones", observaciones), P("@usuario", usuario.Usuario_ID),
                                     P("@forma", forma), P("@referencia", referencia), P("@id", id),
-                                    P("@nombre", usuario.NombreUsuario), P("@clave", "Comprobante_ID=" + id),
+                                    P("@nombre", usuario.Nombre_Usuario), P("@clave", "Comprobante_ID=" + id),
                                     P("@detalle", "Recibo " + NumeroRecibo(letra, sucursal, numero) + " editado")
                                 });
                                 command.ExecuteNonQuery();
@@ -819,7 +712,7 @@ VALUES (GETDATE(),@nombre,'EDITAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta C
                     }
                 }
             }
-            catch (AccesoException ex) { return Content(ex.StatusCode, new { error = ex.Message }); }
+            catch (ErrorDeAcceso ex) { return Content(ex.Estado, new { error = ex.Message }); }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
             {
                 return Content(HttpStatusCode.Conflict,
@@ -837,14 +730,14 @@ VALUES (GETDATE(),@nombre,'EDITAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta C
             if (motivo.Length > 500) return BadRequest("El motivo de anulación no puede superar los 500 caracteres.");
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
                     using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
                     {
                         try
                         {
-                            var usuario = ValidarAcceso(connection, transaction, "REC_ANULAR");
+                            var usuario = Autorizar(Request, connection, transaction, "REC_ANULAR", "hacer esta acción sobre recibos");
                             int clienteId;
                             int numero;
                             decimal total;
@@ -893,9 +786,9 @@ VALUES (GETDATE(),@nombre,'ANULAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta C
                             {
                                 command.Parameters.AddRange(new[]
                                 {
-                                    P("@usuario", usuario.UsuarioID),P("@motivo", motivo),P("@id", id),P("@cliente", clienteId),
+                                    P("@usuario", usuario.Usuario_ID),P("@motivo", motivo),P("@id", id),P("@cliente", clienteId),
                                     P("@total", total),P("@fecha", fechaAnulacion),P("@concepto", "Anulación de " + NumeroRecibo(letra, sucursal, numero)),
-                                    P("@movimiento", movimientoOriginal),P("@nombre", usuario.NombreUsuario),
+                                    P("@movimiento", movimientoOriginal),P("@nombre", usuario.Nombre_Usuario),
                                     P("@clave", "Comprobante_ID=" + id),P("@detalle", "Recibo " + NumeroRecibo(letra, sucursal, numero) + " anulado: " + motivo)
                                 });
                                 command.ExecuteNonQuery();
@@ -907,7 +800,7 @@ VALUES (GETDATE(),@nombre,'ANULAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta C
                     }
                 }
             }
-            catch (AccesoException ex) { return Content(ex.StatusCode, new { error = ex.Message }); }
+            catch (ErrorDeAcceso ex) { return Content(ex.Estado, new { error = ex.Message }); }
             catch (InvalidOperationException ex) { return Content(HttpStatusCode.Conflict, new { error = ex.Message }); }
             catch (Exception) { return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo anular el recibo. No se guardó ningún cambio." }); }
         }
@@ -918,14 +811,14 @@ VALUES (GETDATE(),@nombre,'ANULAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta C
         {
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
                     using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
                     {
                         try
                         {
-                            var usuario = ValidarAcceso(connection, transaction, "REC_ANULAR");
+                            var usuario = Autorizar(Request, connection, transaction, "REC_ANULAR", "hacer esta acción sobre recibos");
                             int numero;
                             string tipo;
                             string estado;
@@ -960,7 +853,7 @@ VALUES (GETDATE(),@nombre,'ELIMINAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta
                             {
                                 command.Parameters.AddRange(new[]
                                 {
-                                    P("@id", id),P("@nombre", usuario.NombreUsuario),P("@clave", "Comprobante_ID=" + id),
+                                    P("@id", id),P("@nombre", usuario.Nombre_Usuario),P("@clave", "Comprobante_ID=" + id),
                                     P("@detalle", "Recibo " + NumeroRecibo(letra, sucursal, numero) + " eliminado luego de su anulación")
                                 });
                                 command.ExecuteNonQuery();
@@ -972,7 +865,7 @@ VALUES (GETDATE(),@nombre,'ELIMINAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta
                     }
                 }
             }
-            catch (AccesoException ex) { return Content(ex.StatusCode, new { error = ex.Message }); }
+            catch (ErrorDeAcceso ex) { return Content(ex.Estado, new { error = ex.Message }); }
             catch (Exception) { return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo eliminar el recibo. No se guardó ningún cambio." }); }
         }
     }

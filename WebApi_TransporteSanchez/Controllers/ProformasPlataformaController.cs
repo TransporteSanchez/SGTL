@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Data.SqlClient;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Net;
@@ -568,6 +569,12 @@ WHERE Proforma_ID=@id;",
             return dto;
         }
 
+        private IHttpActionResult Fallo(Exception ex, string error)
+        {
+            Trace.TraceError("Proformas de plataforma: {0}", ex);
+            return Content(HttpStatusCode.InternalServerError, new { error });
+        }
+
         [HttpPost]
         [Route("Importar")]
         public IHttpActionResult Importar([FromBody] ImportarDto d)
@@ -662,7 +669,7 @@ VALUES
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo importar la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo importar la proforma.");
             }
         }
 
@@ -697,7 +704,7 @@ VALUES
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo volver a controlar la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo volver a controlar la proforma.");
             }
         }
 
@@ -755,7 +762,7 @@ VALUES
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo reemplazar el archivo.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo reemplazar el archivo.");
             }
         }
 
@@ -790,7 +797,7 @@ WHERE Proforma_ID=@id AND Estado='Borrador';",
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo guardar el borrador.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo guardar el borrador.");
             }
         }
 
@@ -838,7 +845,7 @@ WHERE Proforma_ID=@id AND Estado='Borrador';",
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo registrar el reclamo.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo registrar el reclamo.");
             }
         }
 
@@ -864,7 +871,7 @@ WHERE Proforma_ID=@id AND Estado='Borrador';",
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo cerrar el reclamo.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo cerrar el reclamo.");
             }
         }
 
@@ -955,7 +962,7 @@ UPDATE dbo.PROFORMA_PLATAFORMA_LINEA SET Reclamada=0 WHERE Proforma_ID=@id;", P(
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo generar la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo generar la proforma.");
             }
         }
 
@@ -981,7 +988,7 @@ UPDATE dbo.PROFORMA_PLATAFORMA_LINEA SET Reclamada=0 WHERE Proforma_ID=@id;", P(
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo consultar la plataforma del cliente.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo consultar la plataforma del cliente.");
             }
         }
 
@@ -1010,7 +1017,7 @@ UPDATE dbo.PROFORMA_PLATAFORMA_LINEA SET Reclamada=0 WHERE Proforma_ID=@id;", P(
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "No se pudieron consultar los viajes sin proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudieron consultar los viajes sin proforma.");
             }
         }
 
@@ -1029,7 +1036,7 @@ UPDATE dbo.PROFORMA_PLATAFORMA_LINEA SET Reclamada=0 WHERE Proforma_ID=@id;", P(
             }
             catch (Exception ex)
             {
-                return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo abrir la proforma.", detalle = ex.InnerException?.Message ?? ex.Message });
+                return Fallo(ex, "No se pudo abrir la proforma.");
             }
         }
     }

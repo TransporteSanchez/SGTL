@@ -1,20 +1,18 @@
-using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.Entity.Core.EntityClient;
 using System.Data.SqlClient;
 using System.Globalization;
-using System.IdentityModel.Tokens.Jwt;
 using System.Linq;
 using System.Net;
-using System.Security.Claims;
-using System.Text;
 using System.Web.Http;
+using WebApi_TransporteSanchez.Facturacion;
+using WebApi_TransporteSanchez.Security;
+using static WebApi_TransporteSanchez.Facturacion.BaseFacturacion;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
-    [RoutePrefix("api")]
+    [FiltroSesionSegura, RoutePrefix("api")]
     public class FacturasController : ApiController
     {
         public class EmitirFacturaRequest
@@ -27,12 +25,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Letra { get; set; }
             public string Sucursal { get; set; }
             public string Observaciones { get; set; }
-        }
-
-        private class UsuarioSesion
-        {
-            public int UsuarioID { get; set; }
-            public string NombreUsuario { get; set; }
         }
 
         private class ProformaFactura
@@ -177,107 +169,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public decimal Neto { get; set; }
             public decimal IVA { get; set; }
             public decimal Total { get; set; }
-        }
-
-        private class AccesoException : Exception
-        {
-            public HttpStatusCode StatusCode { get; private set; }
-            public AccesoException(HttpStatusCode statusCode, string message) : base(message)
-            {
-                StatusCode = statusCode;
-            }
-        }
-
-        private static string SqlConnectionString()
-        {
-            var entity = new EntityConnectionStringBuilder(
-                ConnectionStringHelper.GetConnectionString("SGTLEntities"));
-            return entity.ProviderConnectionString;
-        }
-
-        private static SqlParameter P(string name, object value)
-        {
-            return new SqlParameter(name, value ?? DBNull.Value);
-        }
-
-        private static decimal Redondear(decimal value)
-        {
-            return decimal.Round(value, 2, MidpointRounding.AwayFromZero);
-        }
-
-        private static DateTime FechaArgentina()
-        {
-            try
-            {
-                var zona = TimeZoneInfo.FindSystemTimeZoneById("Argentina Standard Time");
-                return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zona).Date;
-            }
-            catch (TimeZoneNotFoundException)
-            {
-                return DateTime.UtcNow.AddHours(-3).Date;
-            }
-        }
-
-        private string ObtenerNombreUsuarioToken()
-        {
-            var authorization = Request != null ? Request.Headers.Authorization : null;
-            if (authorization == null || !string.Equals(authorization.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase)
-                || string.IsNullOrWhiteSpace(authorization.Parameter))
-                throw new AccesoException(HttpStatusCode.Unauthorized, "Iniciá sesión para continuar.");
-
-            try
-            {
-                var handler = new JwtSecurityTokenHandler();
-                SecurityToken validatedToken;
-                var principal = handler.ValidateToken(authorization.Parameter, new TokenValidationParameters
-                {
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JwtConfig.SecretKey)),
-                    ValidateIssuer = true,
-                    ValidIssuer = JwtConfig.Issuer,
-                    ValidateAudience = true,
-                    ValidAudience = JwtConfig.Audience,
-                    ValidateLifetime = true,
-                    ClockSkew = TimeSpan.FromMinutes(1)
-                }, out validatedToken);
-                var claim = principal.FindFirst(ClaimTypes.NameIdentifier);
-                if (claim == null || string.IsNullOrWhiteSpace(claim.Value))
-                    throw new SecurityTokenException("La sesión no es válida. Volvé a iniciar sesión.");
-                return claim.Value;
-            }
-            catch (Exception ex) when (!(ex is AccesoException))
-            {
-                throw new AccesoException(HttpStatusCode.Unauthorized, "Tu sesión venció. Volvé a iniciar sesión.");
-            }
-        }
-
-        private UsuarioSesion ValidarAcceso(SqlConnection connection, SqlTransaction transaction, string permiso)
-        {
-            string nombreUsuario = ObtenerNombreUsuarioToken();
-            const string sql = @"
-SELECT TOP (1) u.Usuario_ID,
-       CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(u.Rol,''))))='admin' OR EXISTS (
-           SELECT 1 FROM dbo.GRUPOS_USUARIOS gu
-           JOIN dbo.GRUPOS_PERMISOS gp ON gp.GrupoID=gu.GrupoID
-           JOIN dbo.PERMISOS p ON p.Permiso_ID=gp.PermisoID
-           WHERE gu.UsuarioID=u.Usuario_ID AND p.Codigo=@permiso) THEN 1 ELSE 0 END AS Autorizado
-FROM dbo.USUARIOS u
-WHERE u.Nombre_Usuario=@usuario AND u.EstadoUsuario='Activo';";
-            using (var command = new SqlCommand(sql, connection, transaction))
-            {
-                command.Parameters.Add(P("@usuario", nombreUsuario));
-                command.Parameters.Add(P("@permiso", permiso));
-                using (var reader = command.ExecuteReader())
-                {
-                    if (!reader.Read())
-                        throw new AccesoException(HttpStatusCode.Unauthorized, "El usuario no existe o está inactivo.");
-                    int usuarioId = reader.GetInt32(0);
-                    bool autorizado = reader.GetInt32(1) == 1;
-                    if (!autorizado)
-                        throw new AccesoException(HttpStatusCode.Forbidden, "No tenés permiso para hacer esta operación.");
-                    return new UsuarioSesion { UsuarioID = usuarioId, NombreUsuario = nombreUsuario };
-                }
-            }
         }
 
         private static ProformaFactura LeerProforma(SqlConnection connection, SqlTransaction transaction, int id, bool bloquear)
@@ -514,10 +405,10 @@ WHERE c.ClaveOperacion=@clave;";
         {
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
-                    ValidarAcceso(connection, null, "CC_CONSULTAR");
+                    Autorizar(Request, connection, null, "CC_CONSULTAR", "hacer esta operación");
                     ComprobanteImpresion comprobante = null;
                     const string sql = @"
 SELECT c.Comprobante_ID,c.ClienteID,c.Tipo,t.Descripcion AS TipoDescripcion,
@@ -679,9 +570,9 @@ ORDER BY ap.Aplicacion_ID;";
                     return Ok(comprobante);
                 }
             }
-            catch (AccesoException ex)
+            catch (ErrorDeAcceso ex)
             {
-                return Content(ex.StatusCode, new { error = ex.Message });
+                return Content(ex.Estado, new { error = ex.Message });
             }
             catch (Exception)
             {
@@ -696,10 +587,10 @@ ORDER BY ap.Aplicacion_ID;";
         {
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
-                    ValidarAcceso(connection, null, "CC_CONSULTAR");
+                    Autorizar(Request, connection, null, "CC_CONSULTAR", "hacer esta operación");
                     var proforma = LeerProforma(connection, null, id, false);
                     if (proforma == null) return NotFound();
                     var factura = BuscarFacturaPorProforma(connection, null, id);
@@ -728,9 +619,9 @@ ORDER BY ap.Aplicacion_ID;";
                     });
                 }
             }
-            catch (AccesoException ex)
+            catch (ErrorDeAcceso ex)
             {
-                return Content(ex.StatusCode, new { error = ex.Message });
+                return Content(ex.Estado, new { error = ex.Message });
             }
             catch (Exception)
             {
@@ -771,14 +662,14 @@ ORDER BY ap.Aplicacion_ID;";
 
             try
             {
-                using (var connection = new SqlConnection(SqlConnectionString()))
+                using (var connection = new SqlConnection(Conexion()))
                 {
                     connection.Open();
                     using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
                     {
                         try
                         {
-                            var usuario = ValidarAcceso(connection, transaction, "FAC_EMITIR");
+                            var usuario = Autorizar(Request, connection, transaction, "FAC_EMITIR", "hacer esta operación");
                             var configuracion = FacturacionComprobantesConfiguracion.Obtener(connection, transaction, request.Tipo, request.Letra);
                             if (configuracion.Impacto != "D")
                                 throw new InvalidOperationException("El tipo de comprobante seleccionado no genera deuda.");
@@ -888,7 +779,7 @@ SELECT Comprobante_ID FROM @comprobantesInsertados;", connection, transaction))
                                     P("@numeroComprobante", FacturacionComprobantesConfiguracion.NumeroVisible(correlativo)),P("@subtotal", totales.Subtotal),
                                     P("@descuentos", totales.Descuentos),P("@neto", totales.Neto),P("@iva", totales.IVA),
                                     P("@otros", totales.OtrosImpuestos),P("@total", totales.Total),P("@concepto", concepto),
-                                    P("@observaciones", request.Observaciones),P("@clave", request.ClaveOperacion),P("@usuario", usuario.UsuarioID)
+                                    P("@observaciones", request.Observaciones),P("@clave", request.ClaveOperacion),P("@usuario", usuario.Usuario_ID)
                                 });
                                 comprobanteId = Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
                             }
@@ -948,8 +839,8 @@ VALUES
                                 {
                                     P("@comprobante", comprobanteId),P("@proforma", id),P("@cliente", proforma.ClienteID),
                                     P("@tipo", request.Tipo),
-                                    P("@usuario", usuario.UsuarioID),P("@total", totales.Total),P("@fecha", fechaEmision),
-                                    P("@concepto", concepto),P("@nombreUsuario", usuario.NombreUsuario),
+                                    P("@usuario", usuario.Usuario_ID),P("@total", totales.Total),P("@fecha", fechaEmision),
+                                    P("@concepto", concepto),P("@nombreUsuario", usuario.Nombre_Usuario),
                                     P("@claveAuditoria", "Comprobante_ID=" + comprobanteId),
                                     P("@claveProformaAuditoria", "Proforma_ID=" + id),
                                     P("@detalleAuditoria", "Comprobante " + NumeroFactura(request.Tipo, letra, sucursal, correlativo) + " desde Proforma_ID=" + id)
@@ -980,9 +871,9 @@ VALUES
                     }
                 }
             }
-            catch (AccesoException ex)
+            catch (ErrorDeAcceso ex)
             {
-                return Content(ex.StatusCode, new { error = ex.Message });
+                return Content(ex.Estado, new { error = ex.Message });
             }
             catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
             {
