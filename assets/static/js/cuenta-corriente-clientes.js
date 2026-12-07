@@ -1484,6 +1484,247 @@
         if (accion === 'Nota de crédito') { abrirNuevoComprobante('credito'); return; }
         if (accion === 'Nota de débito') { abrirNuevoComprobante('debito'); return; }
     }
+    function textoFiltroListado() {
+        var cliente = clienteActual();
+        var filtros = ['Cliente: ' + (cliente ? etiquetaCliente(cliente) : 'Todos')];
+        filtros.push('Desde: ' + (porId('ccDesde').value ? fecha(porId('ccDesde').value) : 'Sin límite'));
+        filtros.push('Hasta: ' + (porId('ccHasta').value ? fecha(porId('ccHasta').value) : 'Sin límite'));
+        filtros.push('Estado: ' + (porId('ccEstado').selectedOptions[0].text || 'Todos'));
+        filtros.push('Comprobante: ' + (porId('ccTipo').selectedOptions[0].text || 'Todos'));
+        return filtros;
+    }
+    function cantidadListadoActual() {
+        return vistaActual === 'pendientes' ? pendientesFiltrados().length : paginacionMovimientos.total;
+    }
+    function abrirExportacionCuenta() {
+        var esPendiente = vistaActual === 'pendientes';
+        var cantidad = cantidadListadoActual();
+        porId('ccExportarResumen').textContent = (esPendiente ? 'Comprobantes sin relacionar' : 'Comprobantes de cuenta corriente') +
+            ': ' + cantidad + '. ' + textoFiltroListado().join(' · ');
+        SGTL.modal('#modalExportarCuenta', 'show');
+    }
+    function parametrosMovimientosParaExportar() {
+        var parametros = new URLSearchParams();
+        ['Desde', 'Hasta', 'Tipo', 'Estado'].forEach(function (nombre) {
+            var valor = porId('cc' + nombre).value;
+            if (valor) parametros.set(nombre.toLowerCase(), valor);
+        });
+        parametros.set('page', '1');
+        parametros.set('pageSize', '0');
+        agregarOrdenMovimientos(parametros);
+        return parametros.toString();
+    }
+    function obtenerMovimientosParaExportar() {
+        var cliente = clienteActual();
+        var ruta = cliente
+            ? '/clientes/' + cliente.ClienteID + '/cuenta-corriente?'
+            : '/cuenta-corriente/movimientos?';
+        return apiGet(ruta + parametrosMovimientosParaExportar()).then(function (resultado) {
+            return resultado.items || [];
+        });
+    }
+    function datosListadoPendientes() {
+        var incluirCliente = esConsultaGeneral();
+        var filas = pendientesFiltrados().map(function (item) {
+            var fila = [item.Comprobante, fecha(item.FechaEmision), fecha(item.FechaVencimiento), dinero(item.ImporteOriginal),
+                dinero(item.ImporteAplicado), dinero(item.SaldoPendiente), item.Situacion || '', item.Estado || ''];
+            if (incluirCliente) fila.unshift(item.Cliente || '');
+            return fila;
+        });
+        var cabecera = ['Comprobante', 'Emisión', 'Vencimiento', 'Importe original', 'Aplicado', 'Saldo pendiente', 'Situación', 'Estado'];
+        if (incluirCliente) cabecera.unshift('Cliente');
+        return { cabecera: cabecera, filas: filas, comprobantes: filas.length };
+    }
+    function datosListadoPendientesExcel() {
+        var incluirCliente = esConsultaGeneral();
+        var filas = pendientesFiltrados().map(function (item) {
+            var fila = [item.Comprobante, fecha(item.FechaEmision), fecha(item.FechaVencimiento), Number(item.ImporteOriginal || 0),
+                Number(item.ImporteAplicado || 0), Number(item.SaldoPendiente || 0), item.Situacion || '', item.Estado || ''];
+            if (incluirCliente) fila.unshift(item.Cliente || '');
+            return fila;
+        });
+        var cabecera = ['Comprobante', 'Emisión', 'Vencimiento', 'Importe original', 'Aplicado', 'Saldo pendiente', 'Situación', 'Estado'];
+        if (incluirCliente) cabecera.unshift('Cliente');
+        return { cabecera: cabecera, filas: filas, comprobantes: filas.length };
+    }
+    function datosListadoMovimientos(items) {
+        var incluirCliente = esConsultaGeneral();
+        var filas = items.reduce(function (acumulado, item) {
+            var filaComprobante = ['Comprobante', item.Comprobante, item.Concepto || '', fecha(item.Fecha), dinero(item.Debe),
+                dinero(item.Cancelado), dinero(item.Saldo), item.Estado || ''];
+            if (incluirCliente) filaComprobante.splice(1, 0, item.Cliente || '');
+            acumulado.push(filaComprobante);
+            var saldoProgresivo = Number(item.Debe || 0);
+            (item.Aplicaciones || []).forEach(function (aplicacion) {
+                saldoProgresivo = Math.max(0, saldoProgresivo - Number(aplicacion.Importe || 0));
+                var filaAplicacion = ['Aplicación', aplicacion.Comprobante, aplicacion.Concepto || '', fecha(aplicacion.Fecha), '—',
+                    dinero(aplicacion.Importe), dinero(saldoProgresivo), aplicacion.Estado || 'Aplicado'];
+                if (incluirCliente) filaAplicacion.splice(1, 0, aplicacion.Cliente || item.Cliente || '');
+                acumulado.push(filaAplicacion);
+            });
+            return acumulado;
+        }, []);
+        var cabecera = ['Nivel', 'Comprobante', 'Concepto', 'Fecha', 'Total', 'Cancelado', 'Saldo', 'Estado'];
+        if (incluirCliente) cabecera.splice(1, 0, 'Cliente');
+        return { cabecera: cabecera, filas: filas, comprobantes: items.length };
+    }
+    function datosListadoMovimientosExcel(items) {
+        var incluirCliente = esConsultaGeneral();
+        var filas = items.reduce(function (acumulado, item) {
+            var filaComprobante = ['Comprobante', item.Comprobante, item.Concepto || '', fecha(item.Fecha), Number(item.Debe || 0),
+                Number(item.Cancelado || 0), Number(item.Saldo || 0), item.Estado || ''];
+            if (incluirCliente) filaComprobante.splice(1, 0, item.Cliente || '');
+            acumulado.push(filaComprobante);
+            var saldoProgresivo = Number(item.Debe || 0);
+            (item.Aplicaciones || []).forEach(function (aplicacion) {
+                saldoProgresivo = Math.max(0, saldoProgresivo - Number(aplicacion.Importe || 0));
+                var filaAplicacion = ['Aplicación', aplicacion.Comprobante, aplicacion.Concepto || '', fecha(aplicacion.Fecha), null,
+                    Number(aplicacion.Importe || 0), saldoProgresivo, aplicacion.Estado || 'Aplicado'];
+                if (incluirCliente) filaAplicacion.splice(1, 0, aplicacion.Cliente || item.Cliente || '');
+                acumulado.push(filaAplicacion);
+            });
+            return acumulado;
+        }, []);
+        var cabecera = ['Nivel', 'Comprobante', 'Concepto', 'Fecha', 'Total', 'Cancelado', 'Saldo', 'Estado'];
+        if (incluirCliente) cabecera.splice(1, 0, 'Cliente');
+        return { cabecera: cabecera, filas: filas, comprobantes: items.length };
+    }
+    function estilosColumnasListado() {
+        if (vistaActual === 'pendientes') {
+            return esConsultaGeneral()
+                ? {
+                    0: { cellWidth: 35 }, 1: { cellWidth: 30 }, 2: { cellWidth: 18 }, 3: { cellWidth: 18 },
+                    4: { halign: 'right', cellWidth: 23 }, 5: { halign: 'right', cellWidth: 23 },
+                    6: { halign: 'right', cellWidth: 26 }, 7: { cellWidth: 'auto' }, 8: { cellWidth: 20 }
+                }
+                : {
+                    0: { cellWidth: 35 }, 1: { cellWidth: 21 }, 2: { cellWidth: 21 },
+                    3: { halign: 'right', cellWidth: 28 }, 4: { halign: 'right', cellWidth: 28 },
+                    5: { halign: 'right', cellWidth: 30 }, 6: { cellWidth: 'auto' }, 7: { cellWidth: 22 }
+                };
+        }
+        return esConsultaGeneral()
+            ? {
+                0: { cellWidth: 18 }, 1: { cellWidth: 34 }, 2: { cellWidth: 28 }, 3: { cellWidth: 'auto' },
+                4: { halign: 'center', cellWidth: 18 }, 5: { halign: 'right', cellWidth: 23 }, 6: { halign: 'right', cellWidth: 23 },
+                7: { halign: 'right', cellWidth: 23 }, 8: { cellWidth: 21 }
+            }
+            : {
+                0: { cellWidth: 22 }, 1: { cellWidth: 34 }, 2: { cellWidth: 'auto' }, 3: { halign: 'center', cellWidth: 19 },
+                4: { halign: 'right', cellWidth: 24 }, 5: { halign: 'right', cellWidth: 24 },
+                6: { halign: 'right', cellWidth: 25 }, 7: { cellWidth: 23 }
+            };
+    }
+    function generarListadoPdf(datos) {
+        if (!window.jspdf || !window.jspdf.jsPDF || !window.jspdf.jsPDF.API.autoTable) {
+            throw new Error('No está disponible el generador de PDF.');
+        }
+        var doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        var ancho = doc.internal.pageSize.getWidth();
+        var alto = doc.internal.pageSize.getHeight();
+        var margen = 10;
+        var titulo = vistaActual === 'pendientes' ? 'Listado de comprobantes sin relacionar' : 'Listado de cuenta corriente';
+        var fechaGeneracion = new Date().toLocaleString('es-AR');
+        var filtros = textoFiltroListado().join('   |   ');
+        var lineasFiltros = doc.splitTextToSize(filtros, ancho - (margen * 2));
+        var inicioTabla = 23 + (lineasFiltros.length * 4);
+
+        doc.setProperties({ title: titulo, subject: 'Cuenta corriente de clientes' });
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(33, 37, 41);
+        doc.text('Cuenta corriente de clientes', margen, 12);
+        doc.setFontSize(10); doc.text(titulo, margen, 18);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(80);
+        doc.text(lineasFiltros, margen, 23);
+        doc.text('Comprobantes: ' + datos.comprobantes, ancho - margen, 12, { align: 'right' });
+        doc.text('Generado: ' + fechaGeneracion, ancho - margen, 18, { align: 'right' });
+
+        doc.autoTable({
+            head: [datos.cabecera],
+            body: datos.filas.length ? datos.filas : [datos.cabecera.map(function (_, indice) {
+                return indice === 0 ? 'No hay comprobantes para los filtros seleccionados.' : '';
+            })],
+            startY: inicioTabla,
+            margin: { left: margen, right: margen, bottom: 16 },
+            styles: { fontSize: 7, cellPadding: 1.4, overflow: 'linebreak', valign: 'middle' },
+            headStyles: { fillColor: [33, 37, 41], textColor: 255, halign: 'center', fontStyle: 'bold' },
+            columnStyles: estilosColumnasListado(),
+            didParseCell: function (info) {
+                if (info.section === 'body' && String(info.cell.raw || '') === 'Aplicación') {
+                    info.cell.styles.textColor = [90, 90, 90];
+                }
+            }
+        });
+        var paginas = doc.getNumberOfPages();
+        for (var pagina = 1; pagina <= paginas; pagina += 1) {
+            doc.setPage(pagina);
+            doc.setDrawColor(210); doc.line(margen, alto - 11, ancho - margen, alto - 11);
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(100);
+            doc.text('Cuenta corriente de clientes', margen, alto - 6);
+            doc.text('Página ' + pagina + ' de ' + paginas, ancho - margen, alto - 6, { align: 'right' });
+        }
+        return doc;
+    }
+    function generarListadoExcel(datos) {
+        if (!window.XLSX || !window.XLSX.utils) throw new Error('No está disponible el generador de Excel.');
+        var titulo = vistaActual === 'pendientes' ? 'Listado de comprobantes sin relacionar' : 'Listado de cuenta corriente';
+        var filas = [
+            ['Cuenta corriente de clientes'],
+            [titulo],
+            ['Generado', new Date().toLocaleString('es-AR')],
+            ['Filtros', textoFiltroListado().join(' | ')],
+            [],
+            datos.cabecera
+        ].concat(datos.filas);
+        var libro = window.XLSX.utils.book_new();
+        var hoja = window.XLSX.utils.aoa_to_sheet(filas);
+        hoja['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(0, datos.cabecera.length - 1) } }];
+        hoja['!cols'] = datos.cabecera.map(function (cabecera, indice) {
+            var maximo = String(cabecera).length;
+            datos.filas.forEach(function (fila) { maximo = Math.max(maximo, String(fila[indice] == null ? '' : fila[indice]).length); });
+            return { wch: Math.min(Math.max(maximo + 2, 12), 42) };
+        });
+        var columnasImporte = { 'Importe original': true, 'Aplicado': true, 'Saldo pendiente': true, 'Total': true, 'Cancelado': true, 'Saldo': true };
+        datos.cabecera.forEach(function (cabecera, columna) {
+            if (!columnasImporte[cabecera]) return;
+            datos.filas.forEach(function (_, fila) {
+                var celda = hoja[window.XLSX.utils.encode_cell({ r: fila + 6, c: columna })];
+                if (celda && typeof celda.v === 'number') celda.z = '#,##0.00';
+            });
+        });
+        window.XLSX.utils.book_append_sheet(libro, hoja, 'Listado');
+        window.XLSX.writeFile(libro, nombreListado('xlsx'));
+    }
+    function datosListado(paraExcel) {
+        if (vistaActual === 'pendientes') return Promise.resolve(paraExcel ? datosListadoPendientesExcel() : datosListadoPendientes());
+        return obtenerMovimientosParaExportar().then(paraExcel ? datosListadoMovimientosExcel : datosListadoMovimientos);
+    }
+    function nombreListado(extension) {
+        return 'listado-cuenta-corriente-' + hoyIso() + '.' + extension;
+    }
+    function verListadoPdf() {
+        SGTL.verPdf({
+            titulo: vistaActual === 'pendientes' ? 'Listado de comprobantes sin relacionar' : 'Listado de cuenta corriente',
+            preparar: function () {
+                return datosListado(false).then(function (listado) {
+                    return { blob: generarListadoPdf(listado).output('blob'), nombre: nombreListado('pdf') };
+                }).catch(function (error) {
+                    throw { mensajeUsuario: textoError(error, 'No se pudo generar el PDF. Probá de nuevo.') };
+                });
+            }
+        });
+    }
+    function exportarListado(boton, paraExcel) {
+        var listo = SGTL.procesando(boton, 'Generando…');
+        datosListado(paraExcel).then(function (listado) {
+            if (paraExcel) generarListadoExcel(listado);
+            else generarListadoPdf(listado).save(nombreListado('pdf'));
+            listo();
+            SGTL.modal('#modalExportarCuenta', 'hide');
+        }).catch(function (error) {
+            listo();
+            SGTL.toastError(textoError(error, paraExcel ? 'No se pudo generar el Excel. Probá de nuevo.' : 'No se pudo generar el PDF. Probá de nuevo.'));
+        });
+    }
     function enlazarEventos() {
         ['cmpFechaEmision', 'cmpFechaVencimiento', 'reciboFecha', 'imputarFecha'].forEach(prepararFecha);
         if (window.SGTL) {
@@ -1521,6 +1762,10 @@
             cargarCuenta(1);
         });
         porId('btnNuevoRecibo').addEventListener('click', abrirNuevoRecibo);
+        porId('btnExportarCuenta').addEventListener('click', abrirExportacionCuenta);
+        porId('btnVistaPreviaListado').addEventListener('click', verListadoPdf);
+        porId('btnDescargarListadoExcel').addEventListener('click', function () { exportarListado(this, true); });
+        porId('btnDescargarListadoPdf').addEventListener('click', function () { exportarListado(this, false); });
         porId('btnEmitirRecibo').addEventListener('click', emitirRecibo);
         porId('btnDistribuirRecibo').addEventListener('click', distribuirRecibo);
         porId('btnDistribuirNC').addEventListener('click', distribuirNotaCredito);
