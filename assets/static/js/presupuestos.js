@@ -1,0 +1,2196 @@
+(function () {
+    'use strict';
+
+    const ESTADOS = {
+        Pendiente: {
+            color: 'gris',
+            texto: 'Espera la respuesta del cliente y permite editar los datos.'
+        },
+        Aceptado: {
+            color: 'amarillo',
+            texto: 'El cliente lo aceptó. Queda listo para generar el viaje.'
+        },
+        Rechazado: {
+            color: 'rojo',
+            texto: 'El cliente no lo aceptó. Queda guardado como rechazado.'
+        }
+    };
+
+    const catalogos = {
+        clientes: [],
+        origenes: [],
+        destinos: [],
+        camiones: [],
+        choferes: []
+    };
+
+    let registros = [];
+    let totalRegistros = 0;
+    let pedidoListado = 0;
+    let pagina = 1;
+    let tamanio = 15;
+    let filtros = {};
+    let validador;
+    let filtrosUI;
+    let cambios;
+    let calendarioInicio;
+    let calendarioFin;
+    let versionPresupuesto = null;
+    let distanciaRuta = null;
+    let guardandoPresupuesto = false;
+    let abriendoEdicion = false;
+    let abriendoDetalle = false;
+    let eliminandoPresupuesto = false;
+    let calculandoRuta = false;
+    let minutosRuta = null;
+    let solicitudRuta = 0;
+    let pedidoImporte = 0;
+    let ordenListado;
+    let presupuestoCambioEstado = null;
+    let guardandoCambioEstado = false;
+    let presupuestoParaViaje = null;
+    let generandoViajePresupuesto = false;
+    let validadorGenerarViaje;
+
+    const el = id => document.getElementById(id);
+
+    const normalizar = valor => String(valor || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLocaleLowerCase('es-AR')
+        .trim();
+
+    function fechaHora(valor) {
+        const partes = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(valor || '');
+
+        if (!partes || Number(partes[4]) > 23 || Number(partes[5]) > 59) {
+            return null;
+        }
+
+        const fecha = SGTL.leerFecha(
+            partes[3] + '/' + partes[2] + '/' + partes[1]
+        );
+
+        if (fecha) {
+            fecha.setHours(Number(partes[4]), Number(partes[5]), 0, 0);
+        }
+
+        return fecha;
+    }
+
+    function duracionEstimada(inicio, fin) {
+        const desde = fechaHora(inicio);
+        const hasta = fechaHora(fin);
+
+        if (!desde || !hasta || hasta < desde) return '';
+
+        const minutos = Math.round((hasta - desde) / 60000);
+        const horas = Math.floor(minutos / 60);
+        const resto = minutos % 60;
+
+        return horas
+            ? horas + ' h' + (resto ? ' ' + resto + ' min' : '')
+            : resto + ' min';
+    }
+
+    function completarSelect(id, filas, clave, nombre, textoVacio) {
+        const select = el(id);
+        const anterior = select.value;
+
+        select.replaceChildren(new Option(textoVacio, ''));
+
+        filas.forEach(fila => {
+            select.add(new Option(nombre(fila), String(fila[clave])));
+        });
+
+        select.value = filas.some(fila => String(fila[clave]) === anterior)
+            ? anterior
+            : '';
+
+        select.disabled = !filas.length;
+    }
+
+    function actualizarBotonGuardar() {
+        const editando = Boolean(el('presupuestoId').value);
+        const bloquearAlta = guardandoPresupuesto ||
+            !el('clientePresupuesto').value;
+
+        el('btnAltaOrigenPresupuesto').disabled = bloquearAlta;
+        el('btnAltaDestinoPresupuesto').disabled = bloquearAlta;
+
+        el('btnRecalcularRuta').disabled =
+            guardandoPresupuesto ||
+            calculandoRuta ||
+            !el('modalPresupuesto').classList.contains('show') ||
+            !el('clientePresupuesto').value ||
+            !el('origenPresupuesto').value ||
+            !el('destinoPresupuesto').value;
+
+        el('btnGuardarPresupuesto').disabled =
+            guardandoPresupuesto ||
+            calculandoRuta ||
+            !Number.isFinite(distanciaRuta) ||
+            distanciaRuta <= 0 ||
+            (editando && !versionPresupuesto);
+    }
+
+    function actualizarRecorrido() {
+        const cliente = el('clientePresupuesto').value;
+
+        completarSelect(
+            'origenPresupuesto',
+            catalogos.origenes.filter(o => String(o.ClienteID) === cliente),
+            'Origen_ID',
+            o => o.Descripcion,
+            'Seleccioná un origen'
+        );
+
+        completarSelect(
+            'destinoPresupuesto',
+            catalogos.destinos.filter(d => String(d.ClienteID) === cliente),
+            'Destino_ID',
+            d => d.Descripcion,
+            'Seleccioná un destino'
+        );
+        actualizarBotonGuardar();
+    }
+
+    function abrirAltaUbicacion(tipo) {
+        if (guardandoPresupuesto) return;
+
+        const clienteId = el('clientePresupuesto').value;
+        const cliente = catalogos.clientes.find(
+            c => String(c.Cliente_ID) === clienteId
+        );
+
+        if (!cliente) {
+            SGTL.avisoFormulario(
+                '#avisoFormPresupuesto',
+                'Seleccioná un cliente antes de registrar la ubicación.'
+            );
+            return;
+        }
+
+        const esOrigen = tipo === 'Origen';
+        const lista = esOrigen ? 'origenes' : 'destinos';
+        const campo = esOrigen
+            ? 'origenPresupuesto'
+            : 'destinoPresupuesto';
+        const clave = tipo + '_ID';
+
+        AltaRapidaUbicacion.abrir({
+            tipo: tipo,
+            clienteId: Number(clienteId),
+            clienteNombre: cliente.Razon_Social,
+            alCrear: registro => {
+                catalogos[lista] = catalogos[lista]
+                    .filter(item =>
+                        String(item[clave]) !== String(registro[clave])
+                    )
+                    .concat(registro);
+
+                if (el('clientePresupuesto').value !== clienteId) return;
+
+                actualizarRecorrido();
+                el(campo).value = String(registro[clave]);
+                el(campo).dispatchEvent(
+                    new Event('change', { bubbles: true })
+                );
+                validador.validar(campo);
+            }
+        });
+    }
+
+    function establecerDistancia(km, origenId, destinoId) {
+        const distancia = Number(km);
+
+        if (guardandoPresupuesto ||
+            !el('modalPresupuesto').classList.contains('show') ||
+            String(origenId) !== el('origenPresupuesto').value ||
+            String(destinoId) !== el('destinoPresupuesto').value ||
+            !Number.isFinite(distancia) ||
+            distancia <= 0) {
+            return false;
+        }
+
+        distanciaRuta = distancia;
+
+        el('distanciaPresupuesto').value =
+            SGTL.km(distancia);
+
+        el('mensajeMapaPresupuesto').textContent =
+            'Distancia calculada: ' + SGTL.km(distancia) + ' km.';
+
+        invalidarImporte();
+        validador.validar('distanciaPresupuesto');
+
+        el('distanciaPresupuesto').dispatchEvent(
+            new Event('change', { bubbles: true })
+        );
+
+        return true;
+    }
+
+    function mostrarMensajeMapa(texto) {
+        el('mensajeMapaPresupuesto').textContent = texto;
+
+        const parrafo =
+            el('mapaPresupuestoVacio').querySelector('p');
+
+        if (parrafo) parrafo.textContent = texto;
+    }
+
+    function limpiarRuta() {
+        solicitudRuta++;
+        calculandoRuta = false;
+        minutosRuta = null;
+        distanciaRuta = null;
+
+        el('distanciaPresupuesto').value = '';
+        el('mapaPresupuesto').classList.add('invisible');
+        el('mapaPresupuestoVacio').classList.remove('d-none');
+
+        if (window.SGTLMapaPresupuestos) {
+            window.SGTLMapaPresupuestos.limpiar();
+        }
+
+        mostrarMensajeMapa(
+            'Seleccioná origen y destino para calcular la distancia.'
+        );
+
+        actualizarBotonGuardar();
+    }
+
+    function validarFinRuta(valor) {
+        const inicio = fechaHora(el('inicioPresupuesto').value);
+        const fin = fechaHora(valor);
+
+        if (!fin) return 'Ingresá una fecha y hora válidas.';
+
+        if (inicio && fin < inicio) {
+            return 'El fin debe ser igual o posterior al inicio.';
+        }
+
+        if (inicio && minutosRuta) {
+            const llegada = new Date(
+                inicio.getTime() + minutosRuta * 60000
+            );
+
+            if (fin < llegada) {
+                return 'El fin debe ser ' +
+                    SGTL.fecha(llegada, { hora: true }) +
+                    ' o posterior, según la ruta estimada.';
+            }
+        }
+
+        return '';
+    }
+
+    async function calcularRuta(conservarDistancia) {
+        if (guardandoPresupuesto ||
+            !el('modalPresupuesto').classList.contains('show')) {
+            return;
+        }
+
+        const clienteId = el('clientePresupuesto').value;
+        const origenId = el('origenPresupuesto').value;
+        const destinoId = el('destinoPresupuesto').value;
+
+        if (!clienteId || !origenId || !destinoId) {
+            limpiarRuta();
+            invalidarImporte();
+            return;
+        }
+
+        const origen = catalogos.origenes.find(o =>
+            String(o.Origen_ID) === origenId &&
+            String(o.ClienteID) === clienteId
+        );
+
+        const destino = catalogos.destinos.find(d =>
+            String(d.Destino_ID) === destinoId &&
+            String(d.ClienteID) === clienteId
+        );
+
+        if (!origen || !destino) {
+            limpiarRuta();
+            invalidarImporte();
+
+            mostrarMensajeMapa(
+                'Volvé a seleccionar el origen y el destino del cliente.'
+            );
+            return;
+        }
+
+        const conservar = conservarDistancia &&
+            Number.isFinite(distanciaRuta) &&
+            distanciaRuta > 0;
+
+        const solicitud = ++solicitudRuta;
+
+        const vigente = () =>
+            solicitud === solicitudRuta &&
+            !guardandoPresupuesto &&
+            el('modalPresupuesto').classList.contains('show') &&
+            clienteId === el('clientePresupuesto').value &&
+            origenId === el('origenPresupuesto').value &&
+            destinoId === el('destinoPresupuesto').value;
+
+        calculandoRuta = true;
+
+        el('mapaPresupuesto').classList.add('invisible');
+        el('mapaPresupuestoVacio').classList.remove('d-none');
+
+        if (window.SGTLMapaPresupuestos) {
+            window.SGTLMapaPresupuestos.limpiar();
+        }
+
+        mostrarMensajeMapa('Calculando la ruta…');
+        actualizarBotonGuardar();
+
+        try {
+            if (!window.SGTLMapaPresupuestos) {
+                throw new Error('Módulo del mapa no disponible.');
+            }
+
+            const resultado =
+                await window.SGTLMapaPresupuestos.calcular(
+                    origen,
+                    destino
+                );
+
+            if (!vigente()) return;
+
+            el('mapaPresupuesto').classList.remove('invisible');
+
+            window.SGTLMapaPresupuestos.dibujar(resultado.ruta);
+
+            el('mapaPresupuestoVacio').classList.add('d-none');
+
+            minutosRuta = resultado.minutos;
+
+            if (!conservar) {
+                establecerDistancia(
+                    resultado.km,
+                    origenId,
+                    destinoId
+                );
+            }
+
+            const horas = Math.floor(resultado.minutos / 60);
+            const resto = resultado.minutos % 60;
+
+            const tiempo = horas
+                ? horas + ' h' +
+                (resto ? ' ' + resto + ' min' : '')
+                : resto + ' min';
+
+            const distancia = conservar
+                ? 'Ruta actual: ' + SGTL.km(resultado.km) +
+                ' km. Se conservan los ' +
+                SGTL.km(distanciaRuta) +
+                ' km guardados. Para actualizarlos, elegí Recalcular ruta.'
+                : 'Distancia: ' + SGTL.km(resultado.km) + ' km.';
+
+            mostrarMensajeMapa(
+                distancia +
+                ' Tiempo estimado: ' + tiempo + '. ' +
+                resultado.avisos.join(' ')
+            );
+
+            if (el('finPresupuesto').value) {
+                validador.validar('finPresupuesto');
+            }
+        } catch (error) {
+            if (!vigente()) return;
+
+            el('mapaPresupuesto').classList.add('invisible');
+            el('mapaPresupuestoVacio').classList.remove('d-none');
+
+            if (window.SGTLMapaPresupuestos) {
+                window.SGTLMapaPresupuestos.limpiar();
+            }
+
+            mostrarMensajeMapa(
+                (error.mensajeUsuario ||
+                    'No se pudo calcular la ruta. Probá de nuevo.') +
+                (Number.isFinite(distanciaRuta) && distanciaRuta > 0
+                    ? ' Se conserva la última distancia válida de ' +
+                    SGTL.km(distanciaRuta) + ' km.'
+                    : '')
+            );
+        } finally {
+            if (solicitud === solicitudRuta) {
+                calculandoRuta = false;
+                actualizarBotonGuardar();
+            }
+        }
+    }
+
+    function invalidarImporte() {
+        el('importePresupuesto').value = '';
+        el('vueltaPresupuestoLinea').textContent = '';
+        el('vueltaPresupuestoLinea').classList.add('d-none');
+
+        el('tarifaDetallePresupuesto').textContent =
+            'La tarifa se determina según el cliente, la fecha, el camión y la distancia.';
+
+        el('avisoCalculoPresupuesto').textContent =
+            'Completá cliente, recorrido, camión, tarifa e inicio para ver el importe.';
+
+        actualizarBotonGuardar();
+        calcularImporte();
+    }
+
+    async function calcularImporte() {
+        const pedido = ++pedidoImporte;
+        const datos = {
+            tarifa: el('tipoTarifaPresupuesto').value,
+            fechaInicio: el('inicioPresupuesto').value,
+            camionId: el('camionPresupuesto').value,
+            km: distanciaRuta,
+            clienteId: el('clientePresupuesto').value,
+            origenId: el('origenPresupuesto').value,
+            destinoId: el('destinoPresupuesto').value,
+            presupuesto: true,
+            presupuestoId: el('presupuestoId').value || 0
+        };
+
+        if (!datos.tarifa || !datos.fechaInicio || !datos.camionId ||
+            !datos.clienteId || !(distanciaRuta > 0)) {
+            return;
+        }
+
+        el('avisoCalculoPresupuesto').textContent = 'Calculando el importe…';
+
+        try {
+            const r = await SGTL.ajax({
+                url: SGTL.api + '/Tarifario/Calcular',
+                type: 'GET',
+                data: datos
+            }, 'No se pudo calcular el importe. Probá de nuevo.');
+
+            if (pedido !== pedidoImporte) return;
+
+            const linea = r.Orden && r.Orden.Linea || '';
+
+            el('importePresupuesto').value = SGTL.monto(r.Importe);
+            el('tarifaDetallePresupuesto').textContent = r.TarifaDetalle + '.';
+            el('vueltaPresupuestoLinea').textContent = linea;
+            el('vueltaPresupuestoLinea').classList.toggle('d-none', !linea);
+            el('avisoCalculoPresupuesto').textContent = 'El importe se confirma al guardar.';
+        } catch (error) {
+            if (pedido !== pedidoImporte) return;
+
+            const respuesta = error.xhr && error.xhr.responseJSON;
+
+            el('avisoCalculoPresupuesto').textContent =
+                respuesta && respuesta.Mensaje || error.mensajeUsuario;
+        }
+    }
+
+    function actualizarFechas() {
+        el('tiempoPresupuesto').value = duracionEstimada(
+            el('inicioPresupuesto').value,
+            el('finPresupuesto').value
+        );
+
+        if (validador && el('finPresupuesto').value) {
+            validador.validar('finPresupuesto');
+        }
+
+        invalidarImporte();
+    }
+
+    function prepararCalendario(id) {
+        const calendario = SGTL.selectorFecha('#' + id, {
+            enableTime: true,
+            time_24hr: true,
+            dateFormat: 'Y-m-d\\TH:i',
+            altInput: true,
+            altFormat: 'd/m/Y H:i',
+            onChange: actualizarFechas,
+            onClose: actualizarFechas
+        });
+
+        const etiqueta = document.querySelector('label[for="' + id + '"]');
+
+        if (calendario && calendario.altInput && etiqueta) {
+            calendario.altInput.id = id + 'Visible';
+            etiqueta.htmlFor = calendario.altInput.id;
+        }
+
+        return calendario;
+    }
+
+    function etiquetaEstado(p) {
+        const estado = p.estado || 'Pendiente';
+
+        const color = estado === 'Aceptado' &&
+            p.viajeId && p.viajeEstado !== 'Cancelado'
+            ? 'verde'
+            : (ESTADOS[estado] || {}).color || 'gris';
+
+        return SGTL.estado(estado, estado, color);
+    }
+
+    function celda(valor, clase) {
+        return '<td class="' + (clase || '') + '">' +
+            SGTL.escapar(valor == null || valor === '' ? '—' : valor) +
+            '</td>';
+    }
+
+    function dibujar() {
+        SGTL.tabla.paginacion('#paginacionPresupuestos', {
+            pagina: pagina,
+            tamanioPagina: tamanio,
+            total: totalRegistros,
+            alCambiarPagina: valor => {
+                pagina = valor;
+                cargarListado();
+            },
+            alCambiarTamanio: valor => {
+                tamanio = valor;
+                pagina = 1;
+                cargarListado();
+            }
+        });
+
+        if (!registros.length) {
+            SGTL.tabla.vacia(
+                '#filasPresupuestos',
+                8,
+                'No hay presupuestos para los filtros elegidos.'
+            );
+            return;
+        }
+
+        SGTL.tabla.llenar('#filasPresupuestos', registros.map(p => {
+            const conViaje = Boolean(p.viajeId);
+            const puedeGenerar = p.estado === 'Aceptado' &&
+                (!conViaje || p.viajeEstado === 'Cancelado');
+
+            const acciones = SGTL.accionesFila([
+                SGTL.botonFila('ver', {
+                    id: p.id
+                }),
+                SGTL.botonFila('editar', {
+                    id: p.id,
+                    deshabilitado: p.estado !== 'Pendiente' || conViaje,
+                    motivo: 'Solo se pueden editar presupuestos pendientes sin viaje generado.'
+                }),
+                SGTL.botonFila('pdf', {
+                    id: p.id
+                }),
+                SGTL.botonFila('estado', {
+                    id: p.id,
+                    deshabilitado: conViaje,
+                    motivo: 'El presupuesto ya tiene un viaje generado.'
+                }),
+                SGTL.botonFila('siguiente', {
+                    id: p.id,
+                    texto: 'Generar viaje',
+                    icono: 'bi-truck',
+                    deshabilitado: !puedeGenerar,
+                    motivo: 'Se necesita un presupuesto aceptado sin un viaje vigente.'
+                }),
+                SGTL.botonFila('enviar', {
+                    id: p.id
+                }),
+                SGTL.botonFila('eliminar', {
+                    id: p.id,
+                    deshabilitado: conViaje,
+                    motivo: 'No se puede eliminar un presupuesto que ya generó un viaje, aunque esté cancelado.'
+                })
+            ]);
+
+            return '<tr>' +
+                celda(p.id) +
+                celda(SGTL.fecha(p.fecha), 'text-center text-nowrap') +
+                celda(p.cliente) +
+                celda((p.origen || '—') + ' → ' + (p.destino || '—')) +
+                celda(SGTL.km(p.distancia), 'text-end text-nowrap') +
+                celda(SGTL.monto(p.importe), 'text-end text-nowrap') +
+                '<td class="text-center text-nowrap">' +
+                etiquetaEstado(p) +
+                '</td>' +
+                '<td class="text-center text-nowrap">' +
+                acciones +
+                '</td></tr>';
+        }).join(''));
+    }
+
+    function buscar() {
+        filtros = {
+            numero: el('fNumero').value.trim(),
+            cliente: el('fCliente').value,
+            estado: el('fEstado').value,
+            rango: SGTL.valorRango('#fFecha'),
+            recorrido: normalizar(el('fRecorrido').value)
+        };
+
+        pagina = 1;
+        cargarListado();
+    }
+
+    function prepararFormulario(p, version) {
+        versionPresupuesto = p ? version : null;
+
+        SGTL.reiniciarFormulario(
+            '#formPresupuesto',
+            '#avisoFormPresupuesto'
+        );
+
+        validador.reiniciar();
+        calendarioInicio.clear(false);
+        calendarioFin.clear(false);
+
+        el('tituloModalPresupuesto').textContent = p
+            ? 'Editar presupuesto #' + p.id
+            : 'Registrar presupuesto';
+
+        el('presupuestoId').value = p ? String(p.id) : '';
+        el('clientePresupuesto').value = p
+            ? String(p.clienteId)
+            : '';
+
+        SelectClientePredictivo.sincronizar('clientePresupuesto');
+        actualizarRecorrido();
+
+        if (p) {
+            const campos = {
+                origenPresupuesto: p.origenId,
+                destinoPresupuesto: p.destinoId,
+                camionPresupuesto: p.camionId,
+                choferPresupuesto: p.choferId,
+                emailPresupuesto: p.email,
+                tipoTarifaPresupuesto: p.tipoTarifa,
+                validezPresupuesto: p.validez,
+                pagoPresupuesto: p.pago,
+                condicionesPresupuesto: p.condiciones
+            };
+
+            Object.keys(campos).forEach(id => {
+                el(id).value = campos[id] == null
+                    ? ''
+                    : String(campos[id]);
+            });
+
+            calendarioInicio.setDate(p.fechaInicio || '', false);
+            calendarioFin.setDate(p.fechaFin || '', false);
+        }
+
+        limpiarRuta();
+        actualizarFechas();
+
+        if (p &&
+            Number.isFinite(Number(p.distancia)) &&
+            Number(p.distancia) > 0) {
+
+            distanciaRuta = Number(p.distancia);
+
+            el('distanciaPresupuesto').value =
+                SGTL.km(distanciaRuta);
+
+            el('importePresupuesto').value =
+                SGTL.monto(p.importe);
+
+            el('tarifaDetallePresupuesto').textContent =
+                p.tarifaDetalle || 'Tarifa del presupuesto guardado.';
+
+            el('avisoCalculoPresupuesto').textContent =
+                'Importe guardado. Se recalcula al guardar los cambios.';
+
+            el('mensajeMapaPresupuesto').textContent =
+                'Se conserva la distancia guardada mientras no cambies el origen o el destino.';
+        }
+
+        actualizarBotonGuardar();
+        cambios.limpiar();
+
+        if (el('clientePresupuesto').disabled) {
+            SGTL.avisoFormulario(
+                '#avisoFormPresupuesto',
+                'Todavía no están disponibles los clientes para preparar el presupuesto.'
+            );
+        }
+    }
+
+    async function abrirEdicion(p, boton) {
+        if (abriendoEdicion || abriendoDetalle ||
+            guardandoPresupuesto ||
+            document.querySelector('.modal.show')) return;
+
+        const nuevo = el('btnNuevoPresupuesto');
+
+        if (nuevo.disabled) {
+            SGTL.toastError(
+                'Esperá a que se carguen los datos del formulario. Si no se cargan, recargá la página.'
+            );
+            return;
+        }
+
+        abriendoEdicion = true;
+        nuevo.disabled = true;
+
+        const listo = SGTL.procesando(boton);
+
+        try {
+            const datos = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' +
+                    encodeURIComponent(p.id) + '/Edicion',
+                type: 'GET',
+                cache: false
+            }, 'No se pudo abrir el presupuesto para editar. Probá de nuevo.');
+
+            if (document.querySelector('.modal.show')) return;
+
+            if (!datos.Presupuesto ||
+                !datos.Version ||
+                String(datos.Presupuesto.id) !== String(p.id)) {
+                throw new Error('Respuesta de edición incompleta.');
+            }
+
+            prepararFormulario(
+                datos.Presupuesto,
+                datos.Version
+            );
+
+            SGTL.modal('#modalPresupuesto', 'show');
+        } catch (error) {
+            SGTL.toastError(
+                error.mensajeUsuario ||
+                'No se pudo abrir el presupuesto para editar. Probá de nuevo.'
+            );
+
+            if (error.xhr &&
+                [404, 409].includes(error.xhr.status)) {
+                await cargarListado();
+            }
+        } finally {
+            listo();
+            nuevo.disabled = false;
+            abriendoEdicion = false;
+        }
+    }
+
+    async function guardarPresupuesto(evento) {
+        if (evento) evento.preventDefault();
+
+        if (guardandoPresupuesto ||
+            calculandoRuta ||
+            !el('modalPresupuesto').classList.contains('show')) {
+            return;
+        }
+
+        validador.validarTodo();
+
+        if (!SGTL.revisarFormulario(
+            '#formPresupuesto',
+            '#avisoFormPresupuesto'
+        )) return;
+
+        const id = el('presupuestoId').value.trim();
+
+        if (id && !versionPresupuesto) {
+            SGTL.avisoFormulario(
+                '#avisoFormPresupuesto',
+                'Volvé a abrir el presupuesto antes de guardar.'
+            );
+            return;
+        }
+
+        if (!Number.isFinite(distanciaRuta) || distanciaRuta <= 0) {
+            SGTL.avisoFormulario(
+                '#avisoFormPresupuesto',
+                'Calculá la distancia con el mapa antes de guardar.'
+            );
+            return;
+        }
+
+        const datos = {
+            ClienteId: Number(el('clientePresupuesto').value),
+            OrigenId: Number(el('origenPresupuesto').value),
+            DestinoId: Number(el('destinoPresupuesto').value),
+            CamionId: Number(el('camionPresupuesto').value),
+            ChoferId: el('choferPresupuesto').value
+                ? Number(el('choferPresupuesto').value)
+                : null,
+            FechaInicio: el('inicioPresupuesto').value,
+            FechaFin: el('finPresupuesto').value,
+            Distancia: distanciaRuta,
+            TipoTarifa: el('tipoTarifaPresupuesto').value,
+            Email: el('emailPresupuesto').value.trim(),
+            Validez: el('validezPresupuesto').value.trim(),
+            Pago: el('pagoPresupuesto').value.trim(),
+            Condiciones: el('condicionesPresupuesto').value.trim(),
+            Version: id ? versionPresupuesto : null
+        };
+
+        const controles = Array.from(
+            el('formPresupuesto').querySelectorAll(
+                'input, select, textarea'
+            )
+        ).map(campo => ({
+            campo: campo,
+            deshabilitado: campo.disabled
+        }));
+
+        guardandoPresupuesto = true;
+        actualizarBotonGuardar();
+
+        const listo = SGTL.procesando('#btnGuardarPresupuesto');
+
+        controles.forEach(c => {
+            c.campo.disabled = true;
+        });
+
+        SGTL.avisoFormulario('#avisoFormPresupuesto', '');
+
+        let guardado = false;
+
+        try {
+            await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos' +
+                    (id ? '/' + encodeURIComponent(id) : ''),
+                type: id ? 'PUT' : 'POST',
+                contentType: 'application/json; charset=utf-8',
+                processData: false,
+                data: JSON.stringify(datos)
+            }, 'No se pudo guardar el presupuesto. Revisá los datos y probá de nuevo.');
+
+            guardado = true;
+        } catch (error) {
+            const mensaje = error.xhr && error.xhr.status === 503
+                ? 'El servicio no está disponible. Probá de nuevo más tarde.'
+                : error.mensajeUsuario ||
+                'No se pudo guardar el presupuesto. Probá de nuevo.';
+
+            SGTL.avisoFormulario(
+                '#avisoFormPresupuesto',
+                mensaje
+            );
+        } finally {
+            controles.forEach(c => {
+                c.campo.disabled = c.deshabilitado;
+            });
+
+            listo();
+            guardandoPresupuesto = false;
+            actualizarBotonGuardar();
+        }
+
+        if (guardado) {
+            cambios.limpiar();
+
+            SGTL.modal('#modalPresupuesto', 'hide');
+
+            SGTL.toastExito(
+                id
+                    ? 'Presupuesto actualizado.'
+                    : 'Presupuesto registrado.'
+            );
+
+            await cargarListado();
+        }
+    }
+
+    function datoDetalle(nombre, valor, ancho) {
+        const texto = SGTL.escapar(valor == null ? '' : valor)
+            .replace(/\r\n?|\n/g, '<br>');
+
+        return '<div class="' + (ancho ? 'col-12' : 'col-6') + ' sgtl-dato">' +
+            '<span class="sgtl-dato-etiqueta">' + SGTL.escapar(nombre) + '</span>' +
+            '<div class="sgtl-dato-valor">' + texto + '</div></div>';
+    }
+
+    function bloqueDetalle(titulo, datos, ancho) {
+        return '<section class="sgtl-bloque' +
+            (ancho ? ' sgtl-detalle-ancho' : '') + '">' +
+            '<h3 class="sgtl-bloque-titulo">' + SGTL.escapar(titulo) + '</h3>' +
+            '<div class="row">' + datos.join('') + '</div></section>';
+    }
+
+    function mostrarDetalle(datos) {
+        const p = datos.Presupuesto;
+        const distancia = SGTL.km(p.distancia);
+        const tiposTarifa = {
+            fija: 'Fija',
+            km: 'Por kilómetro'
+        };
+
+        const viaje = p.viajeId
+            ? '#' + p.viajeId + (p.viajeEstado
+                ? ' · ' + SGTL.textoEstadoViaje(p.viajeEstado)
+                : '')
+            : 'Sin generar';
+
+        el('tituloDetallePresupuesto').innerHTML =
+            '<span>Ver detalle del presupuesto #' + SGTL.escapar(p.id) + '</span>' +
+            etiquetaEstado(p);
+
+        el('bloquesDetallePresupuesto').innerHTML =
+            bloqueDetalle('Cliente y recorrido', [
+                datoDetalle('Cliente', p.cliente, true),
+                datoDetalle('Origen', p.origen),
+                datoDetalle('Destino', p.destino),
+                datoDetalle('Distancia', distancia ? distancia + ' km' : ''),
+                datoDetalle('E-mail', p.email)
+            ], true) +
+            bloqueDetalle('Fechas y asignación', [
+                datoDetalle('Fecha del presupuesto', SGTL.fecha(p.fecha), true),
+                datoDetalle('Inicio', SGTL.fecha(p.fechaInicio, { hora: true })),
+                datoDetalle('Fin', SGTL.fecha(p.fechaFin, { hora: true })),
+                datoDetalle('Duración prevista', p.tiempo, true),
+                datoDetalle('Camión', p.camion),
+                datoDetalle('Chofer', p.chofer || 'Sin asignar'),
+                datoDetalle('Viaje generado', viaje, true)
+            ]) +
+            bloqueDetalle('Importe y tarifa', [
+                datoDetalle('Importe', SGTL.monto(p.importe), true),
+                datoDetalle('Tipo de tarifa', tiposTarifa[p.tipoTarifa] || p.tipoTarifa),
+                datoDetalle('Vuelta', p.vuelta),
+                datoDetalle('Detalle de la tarifa', p.tarifaDetalle, true)
+            ]) +
+            bloqueDetalle('Condiciones comerciales', [
+                datoDetalle('Validez', p.validez),
+                datoDetalle('Forma de pago', p.pago),
+                datoDetalle('Condiciones', p.condiciones, true)
+            ], true);
+
+        el('registroDetallePresupuesto').textContent = SGTL.textoRegistro(
+            null, SGTL.fecha(datos.FechaAlta, { hora: true }),
+            null, SGTL.fecha(datos.FechaModificacion, { hora: true })
+        );
+
+        SGTL.modal('#modalDetallePresupuesto', 'show');
+    }
+
+    async function abrirDetalle(p, boton) {
+        if (abriendoDetalle || abriendoEdicion || guardandoPresupuesto ||
+            document.querySelector('.modal.show')) return;
+
+        abriendoDetalle = true;
+        const listo = SGTL.procesando(boton);
+
+        try {
+            const datos = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' + encodeURIComponent(p.id),
+                type: 'GET',
+                cache: false
+            }, 'No se pudo abrir el detalle del presupuesto. Probá de nuevo.');
+
+            if (document.querySelector('.modal.show')) return;
+
+            if (!datos || !datos.Presupuesto ||
+                String(datos.Presupuesto.id) !== String(p.id)) {
+                throw new Error('Respuesta de detalle incompleta.');
+            }
+
+            mostrarDetalle(datos);
+        } catch (error) {
+            const noExiste = error.xhr && error.xhr.status === 404;
+
+            SGTL.toastError(noExiste
+                ? 'El presupuesto ya no está disponible.'
+                : error.mensajeUsuario ||
+                'No se pudo abrir el detalle del presupuesto. Probá de nuevo.');
+
+            if (noExiste) await cargarListado();
+        } finally {
+            listo();
+            abriendoDetalle = false;
+        }
+    }
+
+    function resumen(p) {
+        return '#' + p.id + ' · ' + (p.cliente || '') + ' · ' +
+            (p.origen || '') + ' → ' + (p.destino || '');
+    }
+
+    async function abrirEstado(p, boton) {
+        if (abriendoDetalle ||
+            abriendoEdicion ||
+            guardandoPresupuesto ||
+            guardandoCambioEstado ||
+            document.querySelector('.modal.show')) return;
+
+        abriendoDetalle = true;
+        presupuestoCambioEstado = null;
+        el('btnGuardarEstadoPresupuesto').disabled = true;
+
+        const listo = SGTL.procesando(boton);
+
+        try {
+            const detalle = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' +
+                    encodeURIComponent(p.id),
+                type: 'GET',
+                cache: false
+            }, 'No se pudo abrir el presupuesto para cambiar el estado. Probá de nuevo.');
+
+            if (document.querySelector('.modal.show')) return;
+
+            const actual = detalle && detalle.Presupuesto;
+
+            if (!actual ||
+                String(actual.id) !== String(p.id) ||
+                typeof detalle.Version !== 'string' ||
+                !detalle.Version.trim() ||
+                !Object.keys(ESTADOS).includes(actual.estado)) {
+
+                throw new Error('Respuesta de detalle incompleta.');
+            }
+
+            if (actual.viajeId) {
+                SGTL.toastError(
+                    'El presupuesto ya tiene un viaje generado y no permite cambiar el estado.'
+                );
+
+                await cargarListado();
+                return;
+            }
+
+            SGTL.reiniciarFormulario(
+                '#formEstadoPresupuesto',
+                '#avisoEstadoPresupuesto'
+            );
+
+            SGTL.avisoFormulario('#impactoEstadoPresupuesto', '');
+            el('btnGuardarEstadoPresupuesto').textContent = 'Confirmar cambio';
+
+            el('resumenEstadoPresupuesto').textContent = resumen(actual);
+
+            el('estadoActualPresupuesto').innerHTML =
+                etiquetaEstado(actual);
+
+            SGTL.opcionesEstado(
+                '#opcionesEstadoPresupuesto',
+                'estadoPresupuestoNuevo',
+                Object.keys(ESTADOS)
+                    .filter(estado => estado !== actual.estado)
+                    .map(estado => ({
+                        valor: estado,
+                        etiqueta: SGTL.estado(
+                            estado,
+                            estado,
+                            ESTADOS[estado].color
+                        ),
+                        texto: ESTADOS[estado].texto
+                    }))
+            );
+
+            presupuestoCambioEstado = {
+                id: actual.id,
+                estado: actual.estado,
+                version: detalle.Version,
+                revision: 0,
+                consultando: false,
+                impacto: null
+            };
+
+            el('btnGuardarEstadoPresupuesto').disabled = true;
+
+            SGTL.modal('#modalEstadoPresupuesto', 'show');
+        } catch (error) {
+            const noExiste = error.xhr &&
+                error.xhr.status === 404;
+
+            SGTL.toastError(noExiste
+                ? 'El presupuesto ya no está disponible.'
+                : error.mensajeUsuario ||
+                'No se pudo abrir el presupuesto para cambiar el estado. Probá de nuevo.');
+
+            if (noExiste) await cargarListado();
+        } finally {
+            listo();
+            abriendoDetalle = false;
+        }
+    }
+
+    async function revisarImpactoEstadoPresupuesto() {
+        const presupuesto = presupuestoCambioEstado;
+
+        if (!presupuesto || guardandoCambioEstado) return;
+
+        const nuevoEstado = SGTL.estadoElegido(
+            '#opcionesEstadoPresupuesto'
+        );
+
+        const revision = ++presupuesto.revision;
+        const boton = el('btnGuardarEstadoPresupuesto');
+        const aviso = el('impactoEstadoPresupuesto');
+
+        presupuesto.impacto = null;
+        presupuesto.consultando = false;
+
+        boton.disabled = true;
+        boton.textContent = 'Confirmar cambio';
+
+        SGTL.avisoFormulario('#avisoEstadoPresupuesto', '');
+        SGTL.avisoFormulario(aviso, '');
+
+        if (!Object.keys(ESTADOS).includes(nuevoEstado) ||
+            nuevoEstado === presupuesto.estado) return;
+
+        presupuesto.consultando = true;
+
+        aviso.classList.remove('alert-light-warning');
+        aviso.classList.add('alert-light-info');
+
+        SGTL.avisoFormulario(
+            aviso,
+            'Revisando el impacto sobre los precios del día…'
+        );
+
+        const vigente = () =>
+            presupuestoCambioEstado === presupuesto &&
+            presupuesto.revision === revision &&
+            el('modalEstadoPresupuesto').classList.contains('show') &&
+            SGTL.estadoElegido('#opcionesEstadoPresupuesto') === nuevoEstado;
+
+        try {
+            const datos = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' +
+                    encodeURIComponent(presupuesto.id) + '/Estado/Previa',
+                type: 'POST',
+                contentType: 'application/json; charset=utf-8',
+                processData: false,
+                data: JSON.stringify({
+                    Estado: nuevoEstado,
+                    EstadoActual: presupuesto.estado,
+                    Version: presupuesto.version
+                })
+            }, 'No se pudo revisar el impacto del cambio. Probá de nuevo.');
+
+            if (!vigente()) return;
+
+            if (!datos ||
+                String(datos.Id) !== String(presupuesto.id) ||
+                datos.Estado !== nuevoEstado ||
+                datos.EstadoActual !== presupuesto.estado ||
+                datos.Version !== presupuesto.version ||
+                typeof datos.VersionImpacto !== 'string' ||
+                !datos.VersionImpacto.trim() ||
+                typeof datos.Mensaje !== 'string' ||
+                !datos.Mensaje.trim() ||
+                typeof datos.RequiereRevision !== 'boolean') {
+
+                throw new Error('Respuesta de impacto incompleta.');
+            }
+
+            presupuesto.impacto = {
+                estado: nuevoEstado,
+                version: datos.VersionImpacto
+            };
+
+            aviso.classList.toggle(
+                'alert-light-warning',
+                datos.RequiereRevision
+            );
+
+            aviso.classList.toggle(
+                'alert-light-info',
+                !datos.RequiereRevision
+            );
+
+            SGTL.avisoFormulario(aviso, datos.Mensaje);
+            boton.disabled = false;
+        } catch (error) {
+            if (!vigente()) return;
+
+            const estadoHttp = error.xhr && error.xhr.status;
+
+            const requiereReabrir =
+                [401, 403, 404, 409].includes(estadoHttp);
+
+            if (requiereReabrir) {
+                presupuestoCambioEstado = null;
+            }
+
+            SGTL.avisoFormulario(aviso, '');
+
+            SGTL.avisoFormulario(
+                '#avisoEstadoPresupuesto',
+                (estadoHttp === 404
+                    ? 'El presupuesto ya no está disponible.'
+                    : error.mensajeUsuario ||
+                    'No se pudo revisar el impacto del cambio. Probá de nuevo.') +
+                (requiereReabrir
+                    ? ' Cerrá esta ventana y volvé a abrir Cambiar estado.'
+                    : '')
+            );
+
+            boton.textContent = 'Revisar cambio';
+            boton.disabled = requiereReabrir;
+        } finally {
+            if (presupuesto.revision === revision) {
+                presupuesto.consultando = false;
+            }
+        }
+    }
+
+    async function guardarEstadoPresupuesto(evento) {
+        evento.preventDefault();
+
+        if (guardandoCambioEstado) return;
+
+        if (!presupuestoCambioEstado) {
+            SGTL.avisoFormulario(
+                '#avisoEstadoPresupuesto',
+                'Cerrá esta ventana y volvé a abrir Cambiar estado.'
+            );
+            return;
+        }
+
+        const nuevoEstado = SGTL.estadoElegido(
+            '#opcionesEstadoPresupuesto'
+        );
+
+        if (!Object.keys(ESTADOS).includes(nuevoEstado) ||
+            nuevoEstado === presupuestoCambioEstado.estado) {
+
+            SGTL.avisoFormulario(
+                '#avisoEstadoPresupuesto',
+                'Seleccioná un estado nuevo.'
+            );
+
+            const primeraOpcion = el('opcionesEstadoPresupuesto')
+                .querySelector('input[type="radio"]');
+
+            if (primeraOpcion) primeraOpcion.focus();
+
+            return;
+        }
+
+        const presupuesto = presupuestoCambioEstado;
+
+        if (presupuesto.consultando) return;
+
+        if (!presupuesto.impacto ||
+            presupuesto.impacto.estado !== nuevoEstado) {
+
+            await revisarImpactoEstadoPresupuesto();
+            return;
+        }
+
+        const versionImpacto = presupuesto.impacto.version;
+
+        const opciones = Array.from(
+            el('opcionesEstadoPresupuesto')
+                .querySelectorAll('input[type="radio"]')
+        );
+
+        guardandoCambioEstado = true;
+
+        const listo = SGTL.procesando(
+            '#btnGuardarEstadoPresupuesto'
+        );
+
+        opciones.forEach(opcion => {
+            opcion.disabled = true;
+        });
+
+        SGTL.avisoFormulario('#avisoEstadoPresupuesto', '');
+
+        let respuesta;
+        let guardado = false;
+        let recargarListado = false;
+
+        try {
+            respuesta = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' +
+                    encodeURIComponent(presupuesto.id) +
+                    '/Estado',
+                type: 'PUT',
+                contentType: 'application/json; charset=utf-8',
+                processData: false,
+                data: JSON.stringify({
+                    Estado: nuevoEstado,
+                    EstadoActual: presupuesto.estado,
+                    Version: presupuesto.version,
+                    VersionImpacto: versionImpacto
+                })
+            }, 'No se pudo cambiar el estado del presupuesto. Probá de nuevo.');
+
+            guardado = true;
+            recargarListado = true;
+        } catch (error) {
+            const estadoHttp = error.xhr && error.xhr.status;
+
+            const requiereReabrir =
+                [401, 403, 404, 409].includes(estadoHttp);
+
+            if (requiereReabrir) {
+                presupuestoCambioEstado = null;
+
+                SGTL.avisoFormulario('#impactoEstadoPresupuesto', '');
+
+                recargarListado =
+                    estadoHttp === 404 || estadoHttp === 409;
+            }
+
+            const mensaje = estadoHttp === 404
+                ? 'El presupuesto ya no está disponible.'
+                : error.mensajeUsuario ||
+                'No se pudo cambiar el estado del presupuesto. Probá de nuevo.';
+
+            SGTL.avisoFormulario(
+                '#avisoEstadoPresupuesto',
+                mensaje + (requiereReabrir
+                    ? ' Cerrá esta ventana y volvé a abrir Cambiar estado.'
+                    : '')
+            );
+        } finally {
+            listo();
+            guardandoCambioEstado = false;
+
+            opciones.forEach(opcion => {
+                opcion.disabled = false;
+            });
+
+            el('btnGuardarEstadoPresupuesto').disabled =
+                !presupuestoCambioEstado;
+        }
+
+        if (guardado) {
+            SGTL.modal('#modalEstadoPresupuesto', 'hide');
+
+            SGTL.toastExito(
+                respuesta && respuesta.Message ||
+                'Estado del presupuesto actualizado.'
+            );
+        }
+
+        if (recargarListado) {
+            await cargarListado();
+        }
+    }
+
+    async function abrirViaje(p, boton) {
+        if (abriendoDetalle ||
+            abriendoEdicion ||
+            guardandoPresupuesto ||
+            guardandoCambioEstado ||
+            generandoViajePresupuesto ||
+            document.querySelector('.modal.show')) return;
+
+        abriendoDetalle = true;
+        presupuestoParaViaje = null;
+        el('btnGenerarViaje').disabled = true;
+
+        const listo = SGTL.procesando(boton);
+
+        try {
+            const [detalle, datosCatalogos] = await Promise.all([
+                SGTL.ajax({
+                    url: SGTL.api + '/Presupuestos/' +
+                        encodeURIComponent(p.id),
+                    type: 'GET',
+                    cache: false
+                }, 'No se pudo abrir el presupuesto para generar el viaje. Probá de nuevo.'),
+
+                SGTL.ajax({
+                    url: SGTL.api + '/Presupuestos/Catalogos',
+                    type: 'GET',
+                    cache: false
+                }, 'No se pudieron cargar los choferes. Probá de nuevo.')
+            ]);
+
+            if (document.querySelector('.modal.show')) return;
+
+            const actual = detalle && detalle.Presupuesto;
+
+            if (!actual ||
+                String(actual.id) !== String(p.id) ||
+                typeof detalle.Version !== 'string' ||
+                !detalle.Version.trim() ||
+                !datosCatalogos ||
+                !Array.isArray(datosCatalogos.choferes)) {
+
+                throw new Error('Respuesta de generación incompleta.');
+            }
+
+            if (actual.estado !== 'Aceptado') {
+                SGTL.toastError(
+                    'El presupuesto debe estar aceptado para generar un viaje.'
+                );
+
+                await cargarListado();
+                return;
+            }
+
+            if (actual.viajeId &&
+                actual.viajeEstado !== 'Cancelado') {
+
+                SGTL.toastError(
+                    'El presupuesto ya tiene un viaje vigente.'
+                );
+
+                await cargarListado();
+                return;
+            }
+
+            SGTL.reiniciarFormulario(
+                '#formGenerarViaje',
+                '#avisoGenerarViaje'
+            );
+
+            validadorGenerarViaje.reiniciar();
+
+            el('resumenGenerarViaje').textContent = resumen(actual);
+
+            const choferes = datosCatalogos.choferes.filter(
+                chofer => chofer.EstadoChofer === 'Activo'
+            );
+
+            completarSelect(
+                'choferGenerarViaje',
+                choferes,
+                'Chofer_ID',
+                chofer => chofer.Apellido + ', ' + chofer.Nombre,
+                'Seleccioná un chofer'
+            );
+
+            el('choferGenerarViaje').value = actual.choferId
+                ? String(actual.choferId)
+                : '';
+
+            presupuestoParaViaje = {
+                id: actual.id,
+                version: detalle.Version,
+                viajeActualId: actual.viajeId || null
+            };
+
+            el('btnGenerarViaje').disabled = !choferes.length;
+
+            if (!choferes.length) {
+                SGTL.avisoFormulario(
+                    '#avisoGenerarViaje',
+                    'No hay choferes activos para generar el viaje.'
+                );
+            }
+
+            SGTL.modal('#modalGenerarViaje', 'show');
+        } catch (error) {
+            SGTL.toastError(
+                error.mensajeUsuario ||
+                'No se pudo preparar la generación del viaje. Probá de nuevo.'
+            );
+        } finally {
+            listo();
+            abriendoDetalle = false;
+        }
+    }
+
+    async function generarViajePresupuesto(evento) {
+        evento.preventDefault();
+
+        if (generandoViajePresupuesto) return;
+
+        if (!presupuestoParaViaje) {
+            SGTL.avisoFormulario(
+                '#avisoGenerarViaje',
+                'Cerrá esta ventana y volvé a abrir Generar viaje.'
+            );
+            return;
+        }
+
+        const campoChofer = el('choferGenerarViaje');
+
+        if (campoChofer.disabled) {
+            SGTL.avisoFormulario(
+                '#avisoGenerarViaje',
+                'No hay choferes activos disponibles.'
+            );
+            return;
+        }
+
+        validadorGenerarViaje.validarTodo();
+
+        if (!SGTL.revisarFormulario(
+            '#formGenerarViaje',
+            '#avisoGenerarViaje'
+        )) return;
+
+        const presupuesto = presupuestoParaViaje;
+        const choferId = Number(campoChofer.value);
+        const estabaDeshabilitado = campoChofer.disabled;
+
+        generandoViajePresupuesto = true;
+
+        const listo = SGTL.procesando('#btnGenerarViaje');
+
+        campoChofer.disabled = true;
+
+        SGTL.avisoFormulario('#avisoGenerarViaje', '');
+
+        let respuesta;
+        let generado = false;
+        let recargarListado = false;
+
+        try {
+            respuesta = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' +
+                    encodeURIComponent(presupuesto.id) +
+                    '/Viaje',
+                type: 'POST',
+                contentType: 'application/json; charset=utf-8',
+                processData: false,
+                data: JSON.stringify({
+                    ChoferId: choferId,
+                    Version: presupuesto.version,
+                    ViajeActualId: presupuesto.viajeActualId
+                })
+            }, 'No se pudo generar el viaje. Revisá los datos y probá de nuevo.');
+
+            generado = true;
+            recargarListado = true;
+        } catch (error) {
+            const estadoHttp = error.xhr && error.xhr.status;
+
+            const requiereReabrir =
+                estadoHttp === 404 || estadoHttp === 409;
+
+            if (requiereReabrir) {
+                presupuestoParaViaje = null;
+                recargarListado = true;
+            }
+
+            const mensaje = estadoHttp === 404
+                ? 'El presupuesto ya no está disponible.'
+                : error.mensajeUsuario ||
+                'No se pudo generar el viaje. Probá de nuevo.';
+
+            SGTL.avisoFormulario(
+                '#avisoGenerarViaje',
+                mensaje + (requiereReabrir
+                    ? ' Cerrá esta ventana y volvé a abrir Generar viaje cuando hayas revisado el presupuesto.'
+                    : '')
+            );
+        } finally {
+            listo();
+            generandoViajePresupuesto = false;
+            campoChofer.disabled = estabaDeshabilitado;
+
+            el('btnGenerarViaje').disabled =
+                !presupuestoParaViaje || campoChofer.disabled;
+        }
+
+        if (generado) {
+            SGTL.modal('#modalGenerarViaje', 'hide');
+
+            SGTL.toastExito(
+                respuesta && respuesta.Message ||
+                'Viaje generado.'
+            );
+
+            if (respuesta &&
+                respuesta.WhatsApp &&
+                respuesta.WhatsApp.Sent === false) {
+
+                SGTL.toastError(
+                    'El viaje se generó, pero no se pudo enviar el WhatsApp al chofer. Revisalo en Gestionar viajes.'
+                );
+            }
+        }
+
+        if (recargarListado) {
+            await cargarListado();
+        }
+    }
+
+    async function eliminarPresupuesto(p, boton) {
+        if (eliminandoPresupuesto || p.viajeId ||
+            document.querySelector('.modal.show')) return;
+
+        eliminandoPresupuesto = true;
+        let recargar = false;
+        const listo = SGTL.procesando(boton);
+
+        try {
+            const previa = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/' +
+                    encodeURIComponent(p.id) + '/AlEliminar',
+                type: 'GET',
+                cache: false
+            }, 'No se pudo revisar el presupuesto antes de eliminar. Probá de nuevo.');
+
+            if (!previa || String(previa.Id) !== String(p.id) ||
+                typeof previa.Version !== 'string' || !previa.Version.trim()) {
+                throw new Error('Respuesta de eliminación incompleta.');
+            }
+
+            if (document.querySelector('.modal.show')) return;
+
+            let confirmacionVigente = true;
+
+            await SGTL.confirmar({
+                titulo: '¿Eliminar el presupuesto #' + p.id + '?',
+                mensaje: ['No se puede deshacer.', previa.Mensaje]
+                    .filter(Boolean).join(' '),
+                verbo: 'Eliminar',
+                peligro: true,
+                accion: async () => {
+                    if (!confirmacionVigente) {
+                        throw {
+                            mensajeUsuario: 'Cerrá esta ventana y volvé a elegir Eliminar para revisar los datos actuales.'
+                        };
+                    }
+
+                    try {
+                        const respuesta = await SGTL.ajax({
+                            url: SGTL.api + '/Presupuestos/' +
+                                encodeURIComponent(p.id),
+                            type: 'DELETE',
+                            contentType: 'application/json; charset=utf-8',
+                            processData: false,
+                            data: JSON.stringify({ Version: previa.Version })
+                        }, 'No se pudo eliminar el presupuesto. Probá de nuevo.');
+
+                        confirmacionVigente = false;
+                        recargar = true;
+                        SGTL.toastExito(respuesta && respuesta.Message ||
+                            'Presupuesto #' + p.id + ' eliminado.');
+                    } catch (error) {
+                        const estadoHttp = error.xhr && error.xhr.status;
+
+                        if ([401, 403, 404, 409].includes(estadoHttp)) {
+                            confirmacionVigente = false;
+                            recargar = true;
+                            error.mensajeUsuario = (estadoHttp === 404
+                                ? 'El presupuesto ya no está disponible.'
+                                : error.mensajeUsuario ||
+                                'No se puede eliminar el presupuesto.') +
+                                ' Cerrá esta ventana y volvé a elegir Eliminar.';
+                        }
+
+                        throw error;
+                    }
+                }
+            });
+        } catch (error) {
+            const estadoHttp = error.xhr && error.xhr.status;
+            recargar = estadoHttp === 404 || estadoHttp === 409;
+
+            SGTL.toastError(estadoHttp === 404
+                ? 'El presupuesto ya no está disponible.'
+                : error.mensajeUsuario ||
+                'No se pudo preparar la eliminación. Probá de nuevo.');
+        } finally {
+            listo();
+            eliminandoPresupuesto = false;
+        }
+
+        if (recargar) await cargarListado();
+    }
+
+    function abrirEnvio(p) {
+        if (!window.PresupuestoEmail ||
+            typeof window.PresupuestoEmail.abrir !== 'function') {
+            SGTL.toastError(
+                'No se pudo cargar el envío por e-mail. Recargá la pantalla y probá de nuevo.'
+            );
+            return;
+        }
+
+        PresupuestoEmail.abrir(p.id);
+    }
+
+    function cargarDatos(datos) {
+        if (document.querySelector('.modal.show')) {
+            SGTL.toastError(
+                'Cerrá las ventanas abiertas antes de actualizar los datos.'
+            );
+            return false;
+        }
+
+        datos = datos || {};
+
+        Object.keys(catalogos).forEach(clave => {
+            catalogos[clave] = Array.isArray(datos[clave])
+                ? datos[clave].slice()
+                : [];
+        });
+
+        const clientes = catalogos.clientes.filter(
+            c => c.EstadoCliente !== false && c.EstadoCliente !== 0
+        );
+
+        const camiones = catalogos.camiones.filter(
+            c => c.EstadoCamion === 'Activo'
+        );
+
+        const choferes = catalogos.choferes.filter(
+            c => c.EstadoChofer === 'Activo'
+        );
+
+        completarSelect(
+            'clientePresupuesto',
+            clientes,
+            'Cliente_ID',
+            c => c.Razon_Social,
+            'Seleccioná un cliente'
+        );
+
+        completarSelect(
+            'fCliente',
+            catalogos.clientes,
+            'Cliente_ID',
+            c => c.Razon_Social,
+            'Todos'
+        );
+
+        completarSelect(
+            'camionPresupuesto',
+            camiones,
+            'Camion_ID',
+            c => c.Dominio,
+            'Seleccioná un camión'
+        );
+
+        ['choferPresupuesto', 'choferGenerarViaje'].forEach(id => {
+            completarSelect(
+                id,
+                choferes,
+                'Chofer_ID',
+                c => c.Apellido + ', ' + c.Nombre,
+                id === 'choferPresupuesto' ? 'Sin asignar' : 'Seleccioná un chofer'
+            );
+        });
+
+        SelectClientePredictivo.establecerDeshabilitado(
+            'clientePresupuesto',
+            !clientes.length
+        );
+
+        SelectClientePredictivo.sincronizar('clientePresupuesto');
+        actualizarRecorrido();
+        filtrosUI.actualizar();
+
+        return true;
+    }
+
+    async function cargarListado() {
+        const pedido = ++pedidoListado;
+        const rango = filtros.rango;
+
+        registros = [];
+
+        SGTL.avisoFormulario('#avisoListadoPresupuestos', '');
+        SGTL.tabla.cargando('#filasPresupuestos', 8);
+        SGTL.tabla.paginacion('#paginacionPresupuestos', {
+            total: 0
+        });
+
+        try {
+            const datos = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/Buscar',
+                type: 'GET',
+                data: {
+                    ...ordenListado.parametros(),
+                    numero: filtros.numero || '',
+                    clienteId: filtros.cliente || '',
+                    estado: filtros.estado || '',
+                    desde: rango ? rango.desde : '',
+                    hasta: rango ? rango.hasta : '',
+                    recorrido: filtros.recorrido || '',
+                    page: pagina,
+                    pageSize: tamanio
+                }
+            }, 'No se pudieron cargar los presupuestos. Probá de nuevo.');
+
+            if (pedido !== pedidoListado) return;
+
+            registros = datos.Presupuestos;
+            totalRegistros = datos.Total;
+            pagina = datos.Pagina;
+
+            dibujar();
+        } catch (error) {
+            if (pedido !== pedidoListado) return;
+
+            registros = [];
+            totalRegistros = 0;
+
+            SGTL.tabla.vacia(
+                '#filasPresupuestos',
+                8,
+                'No se pudieron cargar los presupuestos.'
+            );
+
+            SGTL.tabla.paginacion('#paginacionPresupuestos', {
+                total: 0
+            });
+
+            SGTL.avisoFormulario(
+                '#avisoListadoPresupuestos',
+                error.mensajeUsuario ||
+                'No se pudieron cargar los presupuestos. Probá de nuevo.'
+            );
+        }
+    }
+
+    async function cargarCatalogos() {
+        el('btnNuevoPresupuesto').disabled = true;
+
+        try {
+            const datos = await SGTL.ajax({
+                url: SGTL.api + '/Presupuestos/Catalogos',
+                type: 'GET'
+            }, 'No se pudieron cargar los datos para preparar presupuestos. Recargá la página para volver a intentar.');
+
+            if (cargarDatos(datos)) {
+                el('btnNuevoPresupuesto').disabled = false;
+            }
+        } catch (error) {
+            SGTL.toastError(
+                error.mensajeUsuario ||
+                'No se pudieron cargar los datos para preparar presupuestos. Recargá la página para volver a intentar.'
+            );
+        }
+    }
+
+    async function inicializarApariencia() {
+        const indicador = el('cargandoApariencia');
+
+        try {
+            const encabezado = window.loadHeader();
+            window.loadFooter();
+
+            const [contenido] = await Promise.all([
+                SGTL.ajax({
+                    url: SGTL.api + '/GestionContenido/1',
+                    type: 'GET'
+                }, 'No se pudo cargar la apariencia de SGTL.'),
+                encabezado,
+                window.loadSidebar()
+            ]);
+
+            const datos = contenido || {};
+            const textoPie = datos.ContenidoPiePagina || window.SGTL_CONTENIDO_DEFAULT.pie;
+            const contenedorPie = el('footer-container');
+
+            window.applyStyles(
+                datos.Logo,
+                datos.ColorFondo,
+                datos.ColorBotonesMenu,
+                textoPie
+            );
+
+            if (!contenedorPie.querySelector('.footer p')) {
+                const esperarPie = new MutationObserver(() => {
+                    const parrafo = contenedorPie.querySelector('.footer p');
+                    if (!parrafo) return;
+
+                    esperarPie.disconnect();
+                    parrafo.innerHTML = textoPie;
+                });
+
+                esperarPie.observe(contenedorPie, {
+                    childList: true,
+                    subtree: true
+                });
+            }
+
+            indicador.classList.add('d-none');
+            el('app').classList.remove('d-none');
+        } catch {
+            indicador.textContent =
+                'No se pudo cargar la pantalla. Recargá la página para volver a intentar.';
+        }
+    }
+
+    function iniciar() {
+        inicializarApariencia();
+        ordenListado = SGTL.tabla.habilitarOrden(
+            '#tablaPresupuestos',
+            () => {
+                pagina = 1;
+                cargarListado();
+            },
+            { orden: 'numero', direccion: 'desc' }
+        );
+
+        SelectClientePredictivo.inicializar('clientePresupuesto', {
+            idCampo: 'buscarClientePresupuesto',
+            placeholder: 'Buscá un cliente'
+        });
+
+        calendarioInicio = prepararCalendario('inicioPresupuesto');
+        calendarioFin = prepararCalendario('finPresupuesto');
+
+        validador = SGTL.validador([
+            {
+                id: 'buscarClientePresupuesto',
+                requerido: 'Seleccioná un cliente.',
+                validar: () => el('clientePresupuesto').value
+                    ? ''
+                    : 'Seleccioná un cliente de la lista.'
+            },
+            {
+                id: 'origenPresupuesto',
+                requerido: 'Seleccioná un origen.'
+            },
+            {
+                id: 'destinoPresupuesto',
+                requerido: 'Seleccioná un destino.'
+            },
+            {
+                id: 'inicioPresupuesto',
+                requerido: 'Completá la fecha y hora de inicio.',
+                validar: valor => fechaHora(valor)
+                    ? ''
+                    : 'Ingresá una fecha y hora válidas.'
+            },
+            {
+                id: 'finPresupuesto',
+                requerido: 'Completá la fecha y hora de fin.',
+                validar: validarFinRuta
+            },
+            {
+                id: 'camionPresupuesto',
+                requerido: 'Seleccioná un camión.'
+            },
+            {
+                id: 'tipoTarifaPresupuesto',
+                requerido: 'Seleccioná un tipo de tarifa.'
+            },
+            {
+                id: 'distanciaPresupuesto',
+                requerido: 'Calculá la distancia con el mapa.',
+                validar: () =>
+                    Number.isFinite(distanciaRuta) && distanciaRuta > 0
+                        ? ''
+                        : 'La distancia debe ser mayor que cero.'
+            },
+            {
+                id: 'emailPresupuesto',
+                validar: (valor, campo) => campo.validity.typeMismatch
+                    ? 'Ingresá un e-mail válido.'
+                    : ''
+            }
+        ]);
+
+        cambios = SGTL.cambiosSinGuardar('#modalPresupuesto');
+
+        SGTL.rangoFechas('#fFecha', {
+            onClose: fechas => {
+                if (fechas.length !== 1) buscar();
+            }
+        });
+
+        filtrosUI = SGTL.filtros([
+            '#fNumero',
+            '#fCliente',
+            '#fFecha',
+            '#fEstado',
+            '#fRecorrido'
+        ], buscar);
+
+        el('btnBuscarPresupuestos').disabled = false;
+
+        el('formBuscarPresupuestos').addEventListener('submit', evento => {
+            evento.preventDefault();
+            buscar();
+        });
+
+        ['fCliente', 'fEstado'].forEach(id => {
+            el(id).addEventListener('change', buscar);
+        });
+
+        el('fNumero').addEventListener('input', () => {
+            el('fNumero').value = el('fNumero').value.replace(/[^0-9]/g, '');
+            filtrosUI.actualizar();
+        });
+
+        el('clientePresupuesto').addEventListener('change', () => {
+            const cliente = catalogos.clientes.find(
+                c => String(c.Cliente_ID) === el('clientePresupuesto').value
+            );
+
+            el('emailPresupuesto').value = cliente && cliente.Email || '';
+            el('origenPresupuesto').value = '';
+            el('destinoPresupuesto').value = '';
+
+            actualizarRecorrido();
+            limpiarRuta();
+            invalidarImporte();
+            validador.validar('buscarClientePresupuesto');
+        });
+
+        ['origenPresupuesto', 'destinoPresupuesto'].forEach(id => {
+            el(id).addEventListener('change', () => {
+                limpiarRuta();
+                invalidarImporte();
+                calcularRuta(false);
+            });
+        });
+
+        el('modalPresupuesto').addEventListener(
+            'shown.bs.modal',
+            evento => {
+                if (evento.target === el('modalPresupuesto')) {
+                    calcularRuta(
+                        Number.isFinite(distanciaRuta) &&
+                        distanciaRuta > 0
+                    );
+                }
+            }
+        );
+
+        el('btnAltaOrigenPresupuesto').addEventListener(
+            'click',
+            () => abrirAltaUbicacion('Origen')
+        );
+
+        el('btnAltaDestinoPresupuesto').addEventListener(
+            'click',
+            () => abrirAltaUbicacion('Destino')
+        );
+
+        el('modalPresupuesto').addEventListener(
+            'hidden.bs.modal',
+            evento => {
+                if (evento.target === el('modalPresupuesto')) {
+                    limpiarRuta();
+                }
+            }
+        );
+
+        el('btnRecalcularRuta').addEventListener(
+            'click',
+            () => calcularRuta(false)
+        );
+
+        ['camionPresupuesto', 'tipoTarifaPresupuesto'].forEach(id => {
+            el(id).addEventListener('change', invalidarImporte);
+        });
+
+        el('modalPresupuesto').addEventListener('show.bs.modal', evento => {
+            if (evento.target === el('modalPresupuesto') &&
+                evento.relatedTarget === el('btnNuevoPresupuesto') &&
+                (abriendoEdicion || abriendoDetalle || guardandoPresupuesto)) {
+
+                evento.preventDefault();
+                return;
+            }
+
+            if (evento.target === el('modalPresupuesto') &&
+                evento.relatedTarget === el('btnNuevoPresupuesto')) {
+                prepararFormulario(null);
+            }
+        });
+
+        el('formPresupuesto').addEventListener(
+            'submit',
+            guardarPresupuesto
+        );
+
+        el('formEstadoPresupuesto').addEventListener(
+            'submit',
+            guardarEstadoPresupuesto
+        );
+
+        el('opcionesEstadoPresupuesto').addEventListener(
+            'change',
+            revisarImpactoEstadoPresupuesto
+        );
+
+        el('modalEstadoPresupuesto').addEventListener(
+            'hidden.bs.modal',
+            evento => {
+                if (evento.target !== el('modalEstadoPresupuesto')) return;
+
+                presupuestoCambioEstado = null;
+                el('btnGuardarEstadoPresupuesto').disabled = true;
+            }
+        );
+
+        validadorGenerarViaje = SGTL.validador([
+            {
+                id: 'choferGenerarViaje',
+                requerido: 'Seleccioná un chofer.',
+                validar: valor => {
+                    const id = Number(valor);
+
+                    return Number.isInteger(id) && id > 0
+                        ? ''
+                        : 'Seleccioná un chofer válido.';
+                }
+            }
+        ]);
+
+        el('formGenerarViaje').addEventListener(
+            'submit',
+            generarViajePresupuesto
+        );
+
+        el('modalGenerarViaje').addEventListener(
+            'hidden.bs.modal',
+            evento => {
+                if (evento.target !== el('modalGenerarViaje')) return;
+
+                presupuestoParaViaje = null;
+                el('btnGenerarViaje').disabled = true;
+            }
+        );
+
+        [
+            'btnGuardarEstadoPresupuesto',
+            'btnGenerarViaje',
+            'btnEnviarPresupuesto',
+            'btnEnviarDesdeVista',
+            'btnImprimirPresupuesto',
+            'btnDescargarPresupuesto',
+        ].forEach(id => {
+            el(id).disabled = true;
+        });
+
+        el('filasPresupuestos').addEventListener('click', evento => {
+            const boton = evento.target.closest('button[data-accion]');
+
+            if (!boton ||
+                boton.disabled ||
+                eliminandoPresupuesto ||
+                abriendoEdicion ||
+                abriendoDetalle ||
+                guardandoPresupuesto ||
+                document.querySelector('.modal.show')) return;
+
+            const p = registros.find(
+                registro => String(registro.id) === boton.dataset.id
+            );
+
+            if (!p) return;
+
+            if (boton.dataset.accion === 'ver') {
+                abrirDetalle(p, boton);
+            } else if (boton.dataset.accion === 'editar' &&
+                p.estado === 'Pendiente' && !p.viajeId) {
+                abrirEdicion(p, boton);
+            } else if (boton.dataset.accion === 'estado' && !p.viajeId) {
+                abrirEstado(p, boton);
+            } else if (boton.dataset.accion === 'siguiente' &&
+                p.estado === 'Aceptado' &&
+                (!p.viajeId || p.viajeEstado === 'Cancelado')) {
+                abrirViaje(p, boton);
+            } else if (boton.dataset.accion === 'enviar') {
+                abrirEnvio(p);
+            } else if (boton.dataset.accion === 'eliminar' && !p.viajeId) {
+                eliminarPresupuesto(p, boton);
+            }
+        });
+
+        limpiarRuta();
+        invalidarImporte();
+        cargarCatalogos();
+        buscar();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciar, { once: true });
+    } else {
+        iniciar();
+    }
+})();

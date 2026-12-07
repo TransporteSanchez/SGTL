@@ -405,9 +405,12 @@
     <Compile Include="Controllers\AuditoriaController.cs" />
     <Compile Include="Controllers\AutenticacionController.cs" />
     <Compile Include="Controllers\EmailAccesoController.cs" />
+    <Compile Include="Controllers\EmailEnvioPresupuestos.cs" />
     <Compile Include="Controllers\EmailGestionPerfilesController.cs" />
     <Compile Include="Controllers\EmailServidorController.cs" />
     <Compile Include="Controllers\EmpresaController.cs" />
+    <Compile Include="Controllers\EnviosPresupuestosController.cs" />
+    <Compile Include="Controllers\PresupuestosController.cs" />
     <Compile Include="Services\WhatsApp\EnlacesMapa.cs" />
     <Compile Include="Services\WhatsApp\TelefonosWhatsApp.cs" />
     <Compile Include="Services\WhatsApp\RegistroEnviosWhatsApp.cs" />

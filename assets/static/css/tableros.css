@@ -167,7 +167,7 @@
 
 .dash-mapa {
     width: 100%;
-    max-width: 28rem;
+    max-width: none;
     height: 32rem;
     background: transparent;
     isolation: isolate;

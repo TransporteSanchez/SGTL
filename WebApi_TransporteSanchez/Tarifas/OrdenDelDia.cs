@@ -497,7 +497,7 @@ WHERE p.Proforma_ID = @p AND p.Estado = 'Borrador'", P("@p", proformaId));
             public List<Cambio> ParaRevisar { get; set; }
         }
 
-        public static Aplicado Aplicar(DbContext db, Plan plan, string usuario, string cn)
+        public static Aplicado Aplicar(DbContext db,Plan plan,string usuario,string cn,bool auditoriaEnTransaccion = false)
         {
             var hecho = new Aplicado { Actualizados = new List<Cambio>(), ParaRevisar = new List<Cambio>() };
             int cambioId = 0;
@@ -513,7 +513,21 @@ WHERE p.Proforma_ID = @p AND p.Estado = 'Borrador'", P("@p", proformaId));
                     var r = ImporteCon(db, i, c.VueltaNueva);
                     if (!r.Ok) continue;
                     GuardarImporte(db, i.Id, c.VueltaNueva, r);
-                    SGTLAuditContext.RegistrarEvento(cn, u20, "UPDATE", "VIAJES", "Viaje_ID=" + i.Id, TextoAuditoria(c, plan.Causa));
+                    if (auditoriaEnTransaccion)
+                        db.Database.ExecuteSqlCommand(
+                            "INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen) " +
+                            "VALUES (GETDATE(), @usuario, N'UPDATE', N'VIAJES', @clave, NULL, @detalle, N'Orden del día')",
+                            P("@usuario", u20),
+                            P("@clave", "Viaje_ID=" + i.Id),
+                            P("@detalle", TextoAuditoria(c, plan.Causa)));
+                    else
+                        SGTLAuditContext.RegistrarEvento(
+                            cn,
+                            u20,
+                            "UPDATE",
+                            "VIAJES",
+                            "Viaje_ID=" + i.Id,
+                            TextoAuditoria(c, plan.Causa));
                     hecho.Actualizados.Add(c);
                     continue;
                 }
