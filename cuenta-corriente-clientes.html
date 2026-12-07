@@ -323,6 +323,33 @@
         </div>
     </div>
 
+    <div class="modal fade" id="modalEnviarComprobanteEmail" tabindex="-1" aria-labelledby="modalEnviarComprobanteEmailTitulo" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="modalEnviarComprobanteEmailTitulo">Enviar por e-mail</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger py-2 cc-error-modal" id="envioComprobanteFeedback" role="alert"></div>
+                    <label class="form-label" for="envioComprobanteDestino">Destinatario <span class="text-danger">*</span></label>
+                    <input id="envioComprobanteDestino" type="email" maxlength="320" class="form-control" autocomplete="email">
+                    <div class="invalid-feedback"></div>
+                    <div class="form-text">Se adjuntará el PDF del comprobante. Podés modificar el e-mail sugerido del cliente.</div>
+                    <div id="envioComprobanteProforma" class="form-check mt-3 d-none">
+                        <input id="envioComprobanteIncluirProforma" class="form-check-input" type="checkbox">
+                        <label class="form-check-label" for="envioComprobanteIncluirProforma">Incluir proforma</label>
+                        <div id="envioComprobanteProformaNumero" class="form-text"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" id="btnConfirmarEnvioComprobante" class="btn btn-primary" disabled><i class="bi bi-send me-1" aria-hidden="true"></i>Enviar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="modalExportarCuenta" tabindex="-1" aria-labelledby="modalExportarCuentaTitulo" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">
@@ -363,6 +390,7 @@
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
     <script src="assets/static/js/empresa-datos.js"></script>
+    <script src="assets/static/js/proforma-pdf.js"></script>
     <script src="assets/static/js/factura-pdf.js"></script>
     <script src="assets/static/js/facturacion-configuracion.js"></script>
     <script src="assets/extensions/sheetjs/xlsx.full.min.js"></script>

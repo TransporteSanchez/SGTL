@@ -23,6 +23,8 @@
     var creditoImputando = null;
     var facturasImputacion = [];
     var validadorImputacion = null;
+    var validadorEnvio = null;
+    var envioComprobante = null;
     var ivaComprobanteFijo = null;
     var vencimientoComprobanteEditado = false;
     var importeReciboEscrito = false;
@@ -266,6 +268,60 @@
         window.SGTL.modal(modal, 'hide');
     }
 
+    function abrirEnvioComprobante(id) {
+        var envio = envioComprobante = { id: id, proformaId: null };
+        var aviso = porId('envioComprobanteFeedback');
+        var boton = porId('btnConfirmarEnvioComprobante');
+        window.SGTL.reiniciarFormulario(porId('modalEnviarComprobanteEmail'), aviso);
+        porId('envioComprobanteDestino').value = '';
+        porId('envioComprobanteProforma').classList.add('d-none');
+        boton.disabled = true;
+        window.SGTL.modal(porId('modalEnviarComprobanteEmail'), 'show');
+        apiGet('/comprobantes/' + id + '/email').then(function (datos) {
+            if (envioComprobante !== envio) return;
+            envio.proformaId = datos.ProformaID || null;
+            porId('envioComprobanteDestino').value = datos.DestinatarioSugerido || '';
+            porId('envioComprobanteProforma').classList.toggle('d-none', !envio.proformaId);
+            porId('envioComprobanteIncluirProforma').checked = !!envio.proformaId;
+            porId('envioComprobanteProformaNumero').textContent = datos.ProformaNumero || '';
+            if (datos.Configurado) boton.disabled = false;
+            else window.SGTL.avisoFormulario(aviso, 'Un administrador tiene que elegir el perfil SMTP en Configuración > Gestionar e-mail > Perfil para facturación.');
+        }).catch(function (ex) {
+            if (envioComprobante === envio) window.SGTL.avisoFormulario(aviso, textoError(ex, 'No se pudo preparar el envío del comprobante. Probá de nuevo.'));
+        });
+    }
+
+    function enviarComprobantePorEmail() {
+        var envio = envioComprobante;
+        var aviso = porId('envioComprobanteFeedback');
+        if (!validadorEnvio.validarTodo()) {
+            window.SGTL.revisarFormulario(porId('modalEnviarComprobanteEmail'), aviso);
+            return;
+        }
+        window.SGTL.avisoFormulario(aviso, '');
+        var destino = porId('envioComprobanteDestino').value.trim();
+        var proformaId = porId('envioComprobanteIncluirProforma').checked ? envio.proformaId : null;
+        var mensaje = '';
+        window.SGTL.confirmar({
+            titulo: '¿Enviar el comprobante por e-mail?',
+            mensaje: 'Se enviará a ' + destino + (proformaId ? ' con el comprobante y la proforma adjuntos.' : ' con el comprobante adjunto.'),
+            verbo: 'Enviar',
+            accion: function () {
+                return Promise.all([
+                    window.generarComprobantePDFParaEmail(envio.id),
+                    proformaId ? window.generarProformaPDFParaEmail(proformaId) : null
+                ]).then(function (pdf) {
+                    return apiPost('/comprobantes/' + envio.id + '/email', {
+                        Destinatario: destino, PdfBase64: pdf[0],
+                        IncluirProforma: !!proformaId, ProformaID: proformaId, ProformaPdfBase64: pdf[1]
+                    });
+                }).then(function (resultado) { mensaje = resultado.mensaje; });
+            }
+        }).then(function (hecho) {
+            if (hecho) cerrarModalYNotificar('modalEnviarComprobanteEmail', mensaje);
+        });
+    }
+
     function clienteActual() {
         var id = Number(porId('ccCliente').value || 0);
         return clientes.find(function (item) { return item.ClienteID === id; }) || null;
@@ -333,6 +389,7 @@
         var mostrarImputacion = esRecibo || (esCredito && tipo !== 'NC');
         var nombreImputacion = esRecibo ? 'el recibo' : 'el crédito';
         var saldoCredito = Number(item.SaldoPendiente || 0);
+        var fiscal = tipo === 'FAC' || tipo === 'NC' || tipo === 'ND';
         var motivoImputacion = !esCredito
             ? 'No se puede imputar el comprobante: es una deuda'
             : item.ComprobanteReferenciaID
@@ -346,14 +403,17 @@
                 id: id, texto: 'Editar recibo', deshabilitado: !esRecibo || anulado,
                 motivo: anulado ? 'No se puede editar el recibo: está anulado' : 'No se puede editar el comprobante'
             }),
-            window.SGTL.botonFila('pdf', { id: id, texto: 'Ver PDF', deshabilitado: !tipo, motivo: 'No se puede ver el PDF: este tipo de comprobante no tiene' })
+            window.SGTL.botonFila('pdf', { id: id, texto: 'Ver PDF', deshabilitado: !tipo, motivo: 'No se puede ver el PDF: este tipo de comprobante no tiene' }),
+            window.SGTL.botonFila('enviar', {
+                id: id, deshabilitado: !tipo || estadoDocumental !== 'EMITIDO',
+                motivo: 'No se puede enviar ' + nombre + ' por e-mail: ' + (tipo ? 'está anulad' + (fiscal ? 'a' : 'o') : 'no tiene un tipo identificado')
+            })
         ];
         if (mostrarImputacion) botones.push(window.SGTL.botonFila('siguiente', {
                 id: id, texto: esRecibo ? 'Imputar recibo' : 'Imputar crédito', icono: 'bi-diagram-3',
                 deshabilitado: !esCredito || !!item.ComprobanteReferenciaID || estadoDocumental !== 'EMITIDO' || saldoCredito <= 0,
                 motivo: motivoImputacion
             }));
-        var fiscal = tipo === 'FAC' || tipo === 'NC' || tipo === 'ND';
         var motivoAnular = fiscal
             ? 'No se puede anular ' + nombre + ': ' + (tipo === 'FAC' ? 'se corrige con una nota de crédito' : 'solo se anulan los recibos')
             : esCredito
@@ -1817,6 +1877,10 @@
                     return '';
                 }
             }]);
+            validadorEnvio = window.SGTL.validador([{
+                id: 'envioComprobanteDestino', requerido: 'Completá el destinatario.',
+                validar: function (valor, campo) { return campo.checkValidity() ? '' : 'Indicá una dirección de destino válida.'; }
+            }]);
         }
         ['ccCliente', 'ccTipo', 'ccEstado'].forEach(function (id) {
             porId(id).addEventListener('change', function () { cargarCuenta(1); });
@@ -1843,6 +1907,7 @@
         porId('btnEmitirComprobante').addEventListener('click', emitirComprobante);
         porId('cmpSinImputar').addEventListener('change', actualizarOpcionCreditoSinImputar);
         porId('btnGuardarImputacion').addEventListener('click', guardarImputacionCredito);
+        porId('btnConfirmarEnvioComprobante').addEventListener('click', enviarComprobantePorEmail);
         porId('modalImputarCredito').addEventListener('hidden.bs.modal', function () { creditoImputando = null; });
         porId('cmpTipoSeleccion').addEventListener('change', seleccionarTipoComprobanteDirecto);
         porId('cmpCliente').addEventListener('change', function () {
@@ -1889,6 +1954,7 @@
             if (accion === 'ver') verComprobante(id, boton.getAttribute('data-tipo'));
             else if (accion === 'editar') abrirEditarRecibo(id);
             else if (accion === 'pdf') verComprobantePDF(id);
+            else if (accion === 'enviar') abrirEnvioComprobante(id);
             else if (accion === 'siguiente') abrirImputarCredito(id);
             else if (accion === 'anular') anularReciboActual(id);
         });
