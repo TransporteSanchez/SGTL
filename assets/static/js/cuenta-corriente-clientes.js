@@ -446,11 +446,12 @@
             select.innerHTML = '<option value="">Todos los clientes</option>' + opcionesClientes;
             porId('cmpCliente').innerHTML = '<option value="">Seleccioná un cliente</option>' + opcionesClientes;
             porId('reciboCliente').innerHTML = '<option value="">Seleccioná un cliente</option>' + opcionesClientes;
-            select.value = '';
+            select.value = new URLSearchParams(window.location.search).get('clienteId') || '';
             select.disabled = false;
             window.SelectClientePredictivo.inicializar(select, { placeholder: 'Todos los clientes' });
             window.SelectClientePredictivo.inicializar('cmpCliente', { placeholder: 'Seleccioná un cliente' });
             window.SelectClientePredictivo.inicializar('reciboCliente', { placeholder: 'Seleccioná un cliente' });
+            if (filtrosCuenta) filtrosCuenta.actualizar();
         });
     }
     function parametrosMovimientos() {
@@ -886,7 +887,7 @@
                     'data-pendiente-centavos="' + centavos(item.SaldoPendiente) + '" data-vencimiento="' + escapar(item.FechaVencimiento || '') + '" ' +
                     'data-emision="' + escapar(item.FechaEmision || '') + '" disabled value="0,00"></td></tr>';
             }).join('') || '<tr><td colspan="6" class="cc-empty">El cliente no tiene comprobantes pendientes.</td></tr>';
-            porId('reciboFacturas').querySelectorAll('.cc-recibo-aplicar').forEach(enlazarMascaraMonto);
+            porId('reciboFacturas').querySelectorAll('.cc-recibo-aplicar').forEach(SGTL.enlazarMascaraMonto);
             actualizarResumenRecibo(false);
         }).catch(function (ex) {
             porId('reciboFacturas').innerHTML = '<tr><td colspan="6" class="cc-empty">No se pudieron cargar los comprobantes pendientes.</td></tr>';
@@ -1135,7 +1136,7 @@
                 'data-id="' + Number(item.ComprobanteID) + '" data-pendiente-centavos="' + centavos(item.SaldoPendiente) + '" ' +
                 'data-vencimiento="' + escapar(vencimiento) + '" data-emision="' + escapar(item.FechaEmision || '') + '" disabled value="0,00"></td></tr>';
         }).join('') || '<tr><td colspan="6" class="cc-empty">El cliente no tiene comprobantes pendientes.</td></tr>';
-        cuerpo.querySelectorAll('.cc-nc-aplicar').forEach(enlazarMascaraMonto);
+        cuerpo.querySelectorAll('.cc-nc-aplicar').forEach(SGTL.enlazarMascaraMonto);
         actualizarResumenNotaCredito();
     }
     function aplicacionesNotaCredito() {
@@ -1489,7 +1490,7 @@
         }).join('');
         if (filas) window.SGTL.tabla.llenar('#imputarFacturas', filas);
         else window.SGTL.tabla.vacia('#imputarFacturas', 5, 'El cliente no tiene comprobantes internos con saldo pendiente.');
-        porId('imputarFacturas').querySelectorAll('.cc-imputar-aplicar').forEach(enlazarMascaraMonto);
+        porId('imputarFacturas').querySelectorAll('.cc-imputar-aplicar').forEach(SGTL.enlazarMascaraMonto);
         porId('btnGuardarImputacion').disabled = !facturasImputacion.length;
         actualizarResumenImputacionCredito();
     }

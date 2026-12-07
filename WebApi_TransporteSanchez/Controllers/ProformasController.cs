@@ -9,11 +9,12 @@ using System.Net;
 using System.Text.RegularExpressions;
 using System.Web.Http;
 using WebApi_TransporteSanchez.Proformas;
+using WebApi_TransporteSanchez.Security;
 using WebApi_TransporteSanchez.Tarifas;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
-    [RoutePrefix("api/Proformas")]
+    [FiltroSesionSegura, RoutePrefix("api/Proformas")]
     public class ProformasController : ApiController
     {
         public class DetalleLineaDto

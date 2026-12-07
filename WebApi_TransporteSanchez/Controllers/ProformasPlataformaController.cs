@@ -9,10 +9,11 @@ using System.Net;
 using System.Web.Http;
 using WebApi_TransporteSanchez.Plataformas;
 using WebApi_TransporteSanchez.Proformas;
+using WebApi_TransporteSanchez.Security;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
-    [RoutePrefix("api/ProformasPlataforma")]
+    [FiltroSesionSegura, RoutePrefix("api/ProformasPlataforma")]
     public class ProformasPlataformaController : ApiController
     {
         private const int MaxBytesArchivo = 5 * 1024 * 1024;

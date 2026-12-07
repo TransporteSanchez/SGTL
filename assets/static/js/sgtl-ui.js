@@ -36,13 +36,11 @@
         var ventana = evento.target;
         var abiertos = document.querySelectorAll('.modal.show').length;
         ventana.style.zIndex = abiertos ? String(1055 + abiertos * 20) : '';
-        if (abiertos) {
-            setTimeout(function () {
-                var fondos = document.querySelectorAll('.modal-backdrop');
-                var fondo = fondos[fondos.length - 1];
-                if (fondo) fondo.style.zIndex = String(1050 + abiertos * 20);
-            }, 0);
-        }
+        setTimeout(function () {
+            var fondos = document.querySelectorAll('.modal-backdrop');
+            var fondo = fondos[fondos.length - 1];
+            if (fondo) fondo.style.zIndex = abiertos ? String(1050 + abiertos * 20) : '';
+        }, 0);
         ventana.querySelectorAll('.sgtl-dato-valor').forEach(function (dato) {
             if (!dato.children.length && !dato.textContent.trim()) dato.textContent = '';
         });
