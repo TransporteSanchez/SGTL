@@ -12,6 +12,7 @@
         var H = doc.internal.pageSize.getHeight();
         var M = 20;
         var y = M;
+        var esPlataforma = p.Tipo_Proforma === 'Plataforma', plataforma = p.Plataforma || 'la plataforma';
 
         var nombreX = M, anchoNombre = W - 2 * M - 66;
         if (empresa.logo) {
@@ -31,7 +32,7 @@
         doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(20);
         doc.text('PROFORMA', bx + bw / 2, by + 8, { align: 'center' });
         doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-        doc.text('N°: ' + txt(p.Numero), bx + 3, by + 15);
+        doc.text('N°: ' + txt(p.Numero || (esPlataforma ? 'Borrador' : '')), bx + 3, by + 15);
         doc.text('Fecha: ' + txt(fdate(p.FechaEmision)), bx + 3, by + 20);
         doc.text('Estado: ' + txt(p.Estado), bx + 3, by + 25);
 
@@ -58,11 +59,16 @@
         y = chY + chH + 5;
 
         doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(40);
-        doc.text('DATOS DEL SERVICIO', M, y); y += 5;
+        doc.text(esPlataforma ? 'PROFORMA DE ' + plataforma.toUpperCase() : 'DATOS DEL SERVICIO', M, y); y += 5;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(60);
-        doc.text('Origen: ' + txt(p.Origen), colA, y); doc.text('Destino: ' + txt(p.Destino), colB, y); y += 5;
-        doc.text('Tipo de carga: ' + txt(p.TipoCarga), colA, y); doc.text('Peso / Volumen: ' + txt([p.Peso, p.Volumen].filter(Boolean).join(' / ')), colB, y); y += 5;
-        doc.text('Fecha de carga: ' + txt(fdate(p.FechaCarga)), colA, y); doc.text('Entrega estimada: ' + txt(fdate(p.FechaEntrega)), colB, y); y += 6;
+        if (esPlataforma) {
+            doc.text('N° de proforma en ' + plataforma + ': ' + txt(p.Plataforma_Numero), colA, y);
+            doc.text('Período: ' + txt(fdate(p.FechaDesde)) + ' al ' + txt(fdate(p.FechaHasta)), colB, y); y += 6;
+        } else {
+            doc.text('Origen: ' + txt(p.Origen), colA, y); doc.text('Destino: ' + txt(p.Destino), colB, y); y += 5;
+            doc.text('Tipo de carga: ' + txt(p.TipoCarga), colA, y); doc.text('Peso / Volumen: ' + txt([p.Peso, p.Volumen].filter(Boolean).join(' / ')), colB, y); y += 5;
+            doc.text('Fecha de carga: ' + txt(fdate(p.FechaCarga)), colA, y); doc.text('Entrega estimada: ' + txt(fdate(p.FechaEntrega)), colB, y); y += 6;
+        }
 
         var filas = (p.Detalle || []).map(function (l) {
             return [ (l.Cantidad != null ? l.Cantidad : ''), txt(l.Codigo), txt(l.Concepto) + (l.Descripcion ? ('\n' + l.Descripcion) : ''),
@@ -142,14 +148,29 @@
         return doc;
     }
 
+    function lineaDetalle(codigo, concepto, descripcion, precio) {
+        return { Cantidad: 1, Codigo: codigo, Concepto: concepto, Descripcion: descripcion, PrecioUnitario: precio, DescuentoPct: 0, IvaPct: 21, Subtotal: precio };
+    }
+
+    function lineasDelExcel(p) {
+        if (p.Tipo_Proforma !== 'Plataforma' || (p.Detalle && p.Detalle.length)) return p;
+        return SGTL.ajax({ url: SGTL.api + '/ProformasPlataforma/' + p.Proforma_ID, type: 'GET' }).then(function (control) {
+            p.Detalle = [];
+            control.Lineas.sort(function (a, b) { return a.Orden - b.Orden; }).forEach(function (l) {
+                var descripcion = (l.Fecha ? fdate(l.Fecha) + ' - ' : '') + p.Plataforma + ' ' + p.Plataforma_Numero;
+                p.Detalle.push(lineaDetalle(l.ViajeID ? 'V' + l.ViajeID : '', 'Transporte ' + l.Referencia + (l.Ruta ? ' · ' + l.Ruta : ''), descripcion, l.ImporteViaje));
+                if (l.Adicionales > 0) p.Detalle.push(lineaDetalle('', 'Adicional transporte ' + l.Referencia, descripcion, l.Adicionales));
+            });
+            return p;
+        }, function () { return p; });
+    }
+
     function preparar(id) {
         if (!getJsPDF()) return Promise.reject({ mensajeUsuario: 'No se pudo cargar el generador de PDF. Recargá la pantalla.' });
-        return SGTL.ajax({ url: SGTL.api + '/Proformas/' + id, type: 'GET' }, 'No se pudo obtener la proforma. Probá de nuevo.').then(function (p) {
+        return SGTL.ajax({ url: SGTL.api + '/Proformas/' + id, type: 'GET' }, 'No se pudo obtener la proforma. Probá de nuevo.').then(lineasDelExcel).then(function (p) {
+            var numero = p.Numero || (p.Plataforma_Numero ? p.Plataforma + ' ' + p.Plataforma_Numero : '#' + p.Proforma_ID);
             return SGTLEmpresa.obtener(p.Numero ? p.FechaEmision : null).then(function (empresa) {
-                return {
-                    doc: construir(p, empresa), numero: p.Numero || ('#' + p.Proforma_ID),
-                    nombre: 'Proforma_' + (p.Numero || ('ID' + p.Proforma_ID)) + '.pdf'
-                };
+                return { doc: construir(p, empresa), numero: numero, nombre: 'Proforma_' + numero.replace('#', 'ID').replace(/ /g, '_') + '.pdf' };
             }, function (error) { throw { mensajeUsuario: error.message }; });
         });
     }

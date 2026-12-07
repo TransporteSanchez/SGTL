@@ -43,6 +43,9 @@ namespace WebApi_TransporteSanchez.Controllers
             public DateTime? FechaVencimiento { get; set; }
             public DateTime? FechaDesde { get; set; }
             public DateTime? FechaHasta { get; set; }
+            public string Tipo_Proforma { get; set; }
+            public string Plataforma { get; set; }
+            public string Plataforma_Numero { get; set; }
             public int? ClienteID { get; set; }
             public string Cli_RazonSocial { get; set; }
             public string Cli_NombreComercial { get; set; }
@@ -162,7 +165,8 @@ namespace WebApi_TransporteSanchez.Controllers
             "FormaPago,PlazoPago,Validez,TiempoServicio,ObsComerciales,CondParticulares,Observaciones," +
             "ISNULL(Subtotal,0) AS Subtotal,ISNULL(Descuentos,0) AS Descuentos,ISNULL(SubtotalNeto,0) AS SubtotalNeto," +
             "ISNULL(IVA,0) AS IVA,ISNULL(OtrosImpuestos,0) AS OtrosImpuestos,ISNULL(TotalGeneral,ISNULL(ImporteTotal,0)) AS TotalGeneral," +
-            "FechaDesde,FechaHasta,Usu_Alta,Usu_Modi,Fecha_Alta FROM PROFORMAS ";
+            "FechaDesde,FechaHasta,Tipo_Proforma,Plataforma_Numero,(SELECT Nombre FROM PLATAFORMAS WHERE Plataforma_ID=PROFORMAS.PlataformaID) AS Plataforma," +
+            "Usu_Alta,Usu_Modi,Fecha_Alta FROM PROFORMAS ";
 
         private static void InsertarDetalle(DbContext db, int pid, List<DetalleLineaDto> lineas)
         {
@@ -665,7 +669,7 @@ ORDER BY v.Fecha_Inicio",
         internal static Dictionary<int, ImporteViajeResultado> CargarTarifas(DbContext db)
         {
             var importes = db.Database.SqlQuery<ImporteViajeResultado>(
-                "SELECT Viaje_ID, Importe, ISNULL(Importe_Detalle, '') AS TarifaUsada FROM dbo.VIAJES WHERE Importe IS NOT NULL")
+                "SELECT Viaje_ID, Importe, LEFT(ISNULL(Importe_Detalle, ''), 200) AS TarifaUsada FROM dbo.VIAJES WHERE Importe IS NOT NULL")
                 .ToDictionary(v => v.Viaje_ID);
             var presupuestos = db.Database.SqlQuery<PresupuestoAceptado>(
                 "SELECT ViajeID, Presupuesto_ID, Datos FROM dbo.PRESUPUESTOS WHERE ViajeID IS NOT NULL AND Estado = 'Aceptado' ORDER BY Presupuesto_ID DESC");

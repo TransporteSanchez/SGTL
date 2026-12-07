@@ -4,6 +4,7 @@ using System.Data.Entity;
 using System.Data.SqlClient;
 using System.Linq;
 using System.Text;
+using WebApi_TransporteSanchez.Controllers;
 
 namespace WebApi_TransporteSanchez.Proformas
 {
@@ -41,6 +42,12 @@ namespace WebApi_TransporteSanchez.Proformas
             public string Plataforma_Numero { get; set; }
             public int? FacturaID { get; set; }
             public string Factura { get; set; }
+            public DateTime? ReclamoFecha { get; set; }
+            public int? PlataformaLineas { get; set; }
+            public int? PlataformaPorCorregir { get; set; }
+            public int? PlataformaPorRevisar { get; set; }
+            public int? PlataformaPorReclamar { get; set; }
+            public int? PlataformaEsperando { get; set; }
         }
 
         public class Pagina
@@ -50,11 +57,12 @@ namespace WebApi_TransporteSanchez.Proformas
             public List<Proforma> Proformas { get; set; }
         }
 
-        private const string Consulta = @"
+        private static readonly string Consulta = @"
 SELECT p.Proforma_ID, p.Numero, ISNULL(p.FechaEmision, p.FechaCreacion) AS Fecha,
        p.ClienteID, p.Cli_RazonSocial AS Cliente, p.Destino,
        ISNULL(p.TotalGeneral, p.ImporteTotal) AS Total, p.Estado, p.Usu_Alta AS UsuarioCreador,
-       p.Tipo_Proforma, pl.Nombre AS Plataforma, p.Plataforma_Numero, fa.FacturaID, fa.Factura
+       p.Tipo_Proforma, pl.Nombre AS Plataforma, p.Plataforma_Numero, fa.FacturaID, fa.Factura, p.Plataforma_Reclamo_Fecha AS ReclamoFecha,
+       sit.PlataformaLineas, sit.PlataformaPorCorregir, sit.PlataformaPorRevisar, sit.PlataformaPorReclamar, sit.PlataformaEsperando
 FROM dbo.PROFORMAS p
 LEFT JOIN dbo.PLATAFORMAS pl ON pl.Plataforma_ID = p.PlataformaID
 OUTER APPLY (
@@ -63,7 +71,8 @@ OUTER APPLY (
     JOIN dbo.COMPROBANTES c ON c.Comprobante_ID = cp.ComprobanteID
     WHERE cp.ProformaID = p.Proforma_ID AND cp.Vigente = 1 AND c.Impacto = 'D' AND c.Estado = 'EMITIDO'
     ORDER BY cp.ComprobanteProforma_ID DESC
-) fa";
+) fa
+" + ProformasPlataformaController.SqlSituacionBorrador();
 
         private static readonly Dictionary<string, string> Columnas = new Dictionary<string, string>
         {
