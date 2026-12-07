@@ -296,7 +296,9 @@ function accionesProforma(x) {
         SGTL.botonFila('ver', { id: id }),
         SGTL.botonFila('editar', { id: id, deshabilitado: estado !== 'Borrador',
             motivo: 'No se puede editar la proforma: ' + (estado === 'Anulada' ? 'está anulada' : 'ya se generó') }),
-        SGTL.botonFila('pdf', { id: id, texto: 'Ver PDF' })
+        SGTL.botonFila('pdf', { id: id, texto: 'Ver PDF' }),
+        SGTL.botonFila('enviar', { id: id, deshabilitado: estado === 'Borrador' || estado === 'Anulada',
+            motivo: 'No se puede enviar la proforma: ' + (estado === 'Borrador' ? 'todavía es un borrador' : 'está anulada') })
     ];
     if (x.FacturaID) botones.push(SGTL.botonFila('siguiente', { icono: 'bi-check-circle', deshabilitado: true, motivo: 'No se puede emitir el comprobante: ya se emitió ' + (x.Factura || '') }));
     else if (estado === 'Generada') botones.push(SGTL.botonFila('siguiente', { id: id, texto: 'Marcar aceptada', icono: 'bi-check2-circle', datos: { paso: 'aceptar' } }));
@@ -677,6 +679,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .on('click', '[data-accion="ver"]', function () { verProforma($(this).data('id')); })
         .on('click', '[data-accion="editar"]', function () { editarProforma($(this).data('id')); })
         .on('click', '[data-accion="pdf"]', function () { verProformaPDF($(this).data('id')); })
+        .on('click', '[data-accion="enviar"]', function () { enviarProformaPorEmail($(this).data('id')); })
         .on('click', '[data-accion="siguiente"]', function () {
             if ($(this).data('paso') === 'aceptar') marcarAceptada($(this).data('id'));
             else facturarProforma($(this).data('id'));

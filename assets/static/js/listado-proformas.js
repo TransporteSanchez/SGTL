@@ -27,7 +27,8 @@
             '<td class="text-center">' +
             SGTL.accionesFila([
                 SGTL.botonFila('ver', { id: proforma.Proforma_ID }),
-                SGTL.botonFila('pdf', { id: proforma.Proforma_ID, texto: 'Descargar PDF' })
+                SGTL.botonFila('pdf', { id: proforma.Proforma_ID, texto: 'Descargar PDF' }),
+                SGTL.botonFila('enviar', { id: proforma.Proforma_ID, deshabilitado: proforma.Estado === 'Anulada', motivo: 'No se puede enviar la proforma: está anulada' })
             ]) + '</td></tr>';
     }
 
@@ -123,6 +124,7 @@
         var boton = evento.target.closest('[data-accion]');
         if (!boton) return;
         if (boton.dataset.accion === 'pdf') return window.descargarProformaPDF(boton.dataset.id);
+        if (boton.dataset.accion === 'enviar') return window.enviarProformaPorEmail(boton.dataset.id);
         SGTLDetalleProforma.abrir(proformas.find(function (proforma) { return String(proforma.Proforma_ID) === boton.dataset.id; }), boton);
     });
     cargarClientes();
