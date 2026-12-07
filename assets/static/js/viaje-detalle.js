@@ -108,7 +108,13 @@
     }
 
     function tarifa(viaje) {
-        var adicionales = JSON.parse(viaje.Adicionales || '[]');
+        var adicionales = [];
+        try {
+            var leidos = JSON.parse(viaje.Adicionales || '[]');
+            if (Array.isArray(leidos)) adicionales = leidos;
+        } catch (error) {
+            adicionales = [];
+        }
         var importe = viaje.Importe == null
             ? 'Sin tarifa asignada.'
             : '<strong>' + SGTL.monto(viaje.Importe) + '</strong> sin IVA' + aclaracion(viaje.Detalle_Importe);

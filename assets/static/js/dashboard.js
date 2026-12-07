@@ -21,10 +21,6 @@
         var cuerpo = nodo(id);
         if (cuerpo) cuerpo.innerHTML = '<tr><td colspan="' + columnas + '" class="text-center text-muted py-4">' + SGTL.escapar(texto) + '</td></tr>';
     }
-    function marcarPendientes() {
-        avisoFila('revisar-viajes', 3, 'Entra con Viajes.');
-        aviso('calendarioViajes', 'Entra con Viajes.');
-    }
     function titulo(id, texto) { var destino = nodo(id); if (destino) destino.textContent = texto; }
     function visible(id) {
         var destino = nodo(id);
@@ -147,6 +143,8 @@
         document.querySelectorAll('[data-tema]').forEach(function (tarjeta) {
             tarjeta.classList.toggle('d-none', temas.indexOf(tarjeta.getAttribute('data-tema')) === -1);
         });
+        var agregar = document.querySelector('#dashVacio a[href="tableros.html"]');
+        if (agregar) agregar.classList.toggle('d-none', !temas.length);
     }
     function grupoDe(viaje) {
         var estado = viaje.Estado || 'Registrado';
@@ -211,7 +209,10 @@
                 return '<tr><th scope="row">' + SGTL.escapar(fila.nombre) + '</th>' + fila.valores.map(function (valor, indice) { return celda(fila, valor, indice); }).join('') +
                     '<td class="' + CLASE_TOTAL + '">' + SGTL.escapar(opciones.total(totalFila(fila))) + '</td></tr>';
             }).join('') + '</tbody><tfoot><tr><th scope="row">Total</th>' +
-            totales.map(function (valor) { return '<td class="' + CLASE_TOTAL + '">' + SGTL.escapar(opciones.formato(valor)) + '</td>'; }).join('') +
+            totales.map(function (valor, indice) {
+                var hay = opciones.filas.some(function (fila) { return conDato(fila, indice); });
+                return '<td class="' + CLASE_TOTAL + '">' + SGTL.escapar(hay ? opciones.formato(valor) : '—') + '</td>';
+            }).join('') +
             '<td class="' + CLASE_TOTAL + '">' + SGTL.escapar(opciones.total(general)) + '</td></tr></tfoot></table></div>' +
             '<div class="d-flex flex-wrap align-items-center gap-1 small text-muted mt-2" aria-hidden="true">' + escala +
             '<span>Más (hasta ' + SGTL.escapar(opciones.formato(maximo) + (opciones.unidad || '')) + ')</span></div>' +
@@ -317,16 +318,17 @@
             { clave: 'pendiente', corto: 'Pendiente', largo: 'Pendiente' },
             { clave: 'entregado', corto: 'Entregado', largo: 'Entregado' },
             { clave: 'facturar', corto: 'Por facturar', largo: 'Por facturar' },
+            { clave: 'facturado', corto: 'Facturado', largo: 'Facturado' },
             { clave: 'sinCarga', corto: 'Sin carga', largo: 'Sin carga' }
         ];
-        var indice = { pendiente: 0, entregado: 1, facturar: 2, sinCarga: 3 };
+        var indice = { pendiente: 0, entregado: 1, facturar: 2, facturado: 3, sinCarga: 4 };
         var clientes = ranking(viajes, clienteDe);
         var filas = clientes.nombres.map(function (nombre) { return { nombre: nombre, valores: ceros(columnas.length) }; });
         viajes.forEach(function (viaje) {
             var estado = viaje.Estado || 'Registrado';
             var clave = (estado === 'Registrado' || estado === 'En_viaje') ? 'pendiente'
                 : (estado === 'Sin_carga' || (estado === 'Facturado' && viaje.Falso_Flete)) ? 'sinCarga'
-                : estado === 'Listo_para_facturar' ? 'facturar' : 'entregado';
+                : estado === 'Listo_para_facturar' ? 'facturar' : estado === 'Facturado' ? 'facturado' : 'entregado';
             filas[clientes.lugar(viaje)].valores[indice[clave]]++;
         });
         mapaCalor(nodo('calor-estadocliente'), {
@@ -644,7 +646,7 @@
                     SGTL.escapar(fin ? SGTL.fecha(fin) : '—') + '</td><td>' + SGTL.escapar(texto(viaje.Cliente)) + '</td><td>' +
                     SGTL.escapar(texto(viaje.Origen) || 'Sin origen') + ' → ' + SGTL.escapar(texto(viaje.Destino) || 'Sin destino') +
                     '</td><td class="text-center">' + SGTL.estadoViaje(viaje.Estado) + '</td><td class="text-center">' +
-                    SGTL.botonFila('ver', { deshabilitado: true, motivo: 'El detalle entra con Viajes.' }) + '</td></tr>';
+                    SGTL.botonFila('ver', { id: viaje.Viaje_ID }) + '</td></tr>';
             }).join('');
             SGTL.tabla.paginacion('#destinos-paginas', {
                 total: lista.length,
@@ -831,7 +833,9 @@
         ponerNumero('kpi-entregados', formatoEntero.format(entregados));
         ponerDetalle('kpi-entregados-detalle', (actual.viajes ? Math.round(entregados / actual.viajes * 100) : 0) + ' % de los viajes');
         ponerNumero('kpi-pendientes', formatoEntero.format(actual.pendiente));
-        ponerDetalle('kpi-pendientes-detalle', actual.pendiente ? actual.enViaje + ' en viaje · ' + (actual.pendiente - actual.enViaje) + ' sin salir' : 'Todos los viajes se entregaron');
+        ponerDetalle('kpi-pendientes-detalle', actual.pendiente
+            ? actual.enViaje + ' en viaje · ' + (actual.pendiente - actual.enViaje) + ' sin salir'
+            : actual.viajes ? 'Todos los viajes se entregaron' : 'No hay viajes en el período');
         ponerNumero('kpi-rechazo', formatoEntero.format(actual.rechazo));
         ponerDetalle('kpi-rechazo-detalle', (entregados ? Math.round(actual.rechazo / entregados * 100) : 0) + ' % de los entregados · ' + actual.parcial + (actual.parcial === 1 ? ' parcial' : ' parciales'));
         ponerNumero('kpi-km', formatoEntero.format(Math.round(actual.km)));
@@ -960,7 +964,7 @@
                 '<small class="d-block text-muted">' + SGTL.escapar(texto(viaje.Cliente) || 'Sin cliente') + '</small></td>' +
                 '<td class="text-end text-nowrap">' + (viaje._km ? SGTL.escapar(SGTL.km(viaje._km)) : '—') + '</td>' +
                 '<td class="text-center">' + SGTL.estadoViaje(viaje.Estado) + '</td>' +
-                '<td class="text-center">' + SGTL.botonFila('ver', { deshabilitado: true, motivo: 'El detalle entra con Viajes.' }) + '</td></tr>';
+                '<td class="text-center">' + SGTL.botonFila('ver', { id: viaje.Viaje_ID }) + '</td></tr>';
         }).join('');
     }
     function mostrarProximos(viajes) {
@@ -1029,6 +1033,7 @@
         try {
             if (graficos[id]) graficos[id].destroy();
             cont.innerHTML = '';
+            Object.assign(opciones.chart, { height: altoLibre(cont), parentHeightOffset: 0 });
             graficos[id] = new ApexCharts(cont, opciones);
             graficos[id].render();
         } catch (error) {
@@ -1042,6 +1047,13 @@
             else pintarGrafico(id, graficosPendientes[id]);
         });
         if (mapaDestinos && nodo('destinos-mapa') && nodo('destinos-mapa').offsetWidth) calorProvincias(viajesDestino);
+    }
+    function altoLibre(cont) {
+        var tarjeta = cont.closest('.grid-stack-item .card');
+        if (!tarjeta) return 280;
+        var cuerpo = getComputedStyle(cont.closest('.card-body'));
+        return tarjeta.clientHeight - tarjeta.querySelector('.card-header').offsetHeight -
+            parseFloat(cuerpo.paddingTop) - parseFloat(cuerpo.paddingBottom);
     }
     function baseGrafico(tipo) {
         return {
@@ -1205,9 +1217,180 @@
     function viajesDe(datos) {
         return (Array.isArray(datos) ? datos : []).map(prepararViaje).filter(function (viaje) { return viaje._fecha; });
     }
+    var viajesParaRevisar = [];
+    var DIAS_SIN_PROFORMA = 7;
+    var MOTIVOS_REVISAR = ['Atrasado', 'Sin salir', 'Sin cerrar', 'Sin proforma', 'Sin evidencia'];
+    function motivosRevisar(viaje, ahora, hoy) {
+        var motivos = [];
+        var directo = viaje.Tipo_Cliente !== 'Con_plataforma';
+        var inicio = leerFechaApi(viaje.Fecha_Inicio);
+        var fin = leerFechaApi(viaje.Fecha_Fin);
+        var entrega = leerFechaApi(viaje.Fecha_Entrega) || fin;
+        if (viaje.Estado === 'En_viaje' && fin && fin < ahora) {
+            motivos.push({ fecha: fin, estado: 'Atrasado', detalle: 'Llegada prevista ' + SGTL.fecha(fin, { hora: true }) + ' y sigue en viaje' });
+        }
+        if (viaje.Estado === 'Registrado' && directo && inicio && inicio < hoy) {
+            motivos.push({ fecha: inicio, estado: 'Sin salir',
+                detalle: 'Salida prevista ' + SGTL.fecha(inicio, { hora: true }) + ' y sigue registrado' });
+        }
+        if (viaje.Estado === 'Registrado' && !directo && fin && fin < hoy) {
+            motivos.push({ fecha: fin, estado: 'Sin cerrar', detalle: 'Terminó el ' + SGTL.fecha(fin) + ': falta marcarlo listo para facturar' });
+        }
+        if ((viaje.Estado === 'Entregado' || viaje.Estado === 'Listo_para_facturar' || viaje.Estado === 'Sin_carga') && !viaje.EnProforma_ID) {
+            var dias = entrega ? diasEntre(entrega, hoy) : 0;
+            if (dias > DIAS_SIN_PROFORMA) {
+                motivos.push({ fecha: entrega, estado: 'Sin proforma', detalle: SGTL.textoEstadoViaje(viaje.Estado) + ' hace ' + dias + ' días' });
+            }
+        }
+        if (viaje.Estado === 'Entregado' && directo && !viaje.Tiene_Evidencia) {
+            motivos.push({ fecha: entrega, estado: 'Sin evidencia', detalle: 'Falta el remito firmado, la foto o el conforme' });
+        }
+        return motivos;
+    }
+    function resumenMotivos(filas) {
+        var cuenta = {};
+        filas.forEach(function (fila) { fila.motivos.forEach(function (motivo) { cuenta[motivo.estado] = (cuenta[motivo.estado] || 0) + 1; }); });
+        return MOTIVOS_REVISAR.filter(function (estado) { return cuenta[estado]; })
+            .map(function (estado) {
+                var texto = estado.toLowerCase();
+                if (estado === 'Atrasado' && cuenta[estado] > 1) texto = 'atrasados';
+                return cuenta[estado] + ' ' + texto;
+            }).join(' · ');
+    }
+    function filasDe(datos) {
+        var lista = datos && (datos.Results || datos.results);
+        return Array.isArray(lista) ? lista : [];
+    }
+    function cargarRevisar() {
+        if (!visible('revisar-viajes')) return;
+        var ahora = new Date();
+        var hoy = inicioDia(ahora);
+        var ayer = SGTL.fechaISO(sumarDias(hoy, -1));
+        Promise.all([
+            pedir('/Viajes/Buscar', { estado: 'En_viaje', pageSize: 0 }),
+            pedir('/Viajes/Buscar', { estado: 'Registrado', fechaHasta: ayer, pageSize: 0 }),
+            pedir('/Viajes/Buscar', { estado: 'Entregado', pageSize: 0 }),
+            pedir('/Viajes/Buscar', { estado: 'Listo_para_facturar', pageSize: 0 }),
+            pedir('/Viajes/Buscar', { estado: 'Sin_carga', pageSize: 0 })
+        ]).then(function (respuestas) {
+            viajesParaRevisar = [];
+            var filas = [];
+            respuestas.forEach(function (datos) {
+                filasDe(datos).forEach(function (viaje) {
+                    var motivos = motivosRevisar(viaje, ahora, hoy);
+                    if (!motivos.length) return;
+                    filas.push({ viaje: viaje, motivos: motivos, orden: MOTIVOS_REVISAR.indexOf(motivos[0].estado), fecha: motivos[0].fecha });
+                });
+            });
+            filas.sort(function (a, b) { return a.orden - b.orden || a.fecha - b.fecha || a.viaje.Viaje_ID - b.viaje.Viaje_ID; });
+            viajesParaRevisar = filas.map(function (fila) { return fila.viaje; });
+            var resumen = nodo('revisar-resumen');
+            if (resumen) {
+                resumen.textContent = resumenMotivos(filas);
+                resumen.classList.toggle('d-none', !filas.length);
+            }
+            var cuerpo = nodo('revisar-viajes');
+            if (!filas.length) {
+                cuerpo.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4">No hay viajes para revisar.</td></tr>';
+                return;
+            }
+            cuerpo.innerHTML = filas.map(function (fila, indice) {
+                var viaje = fila.viaje;
+                var recorrido = SGTL.escapar(viaje.Origen) + ' → ' + SGTL.escapar(viaje.Destino);
+                var referencia = 'N° ' + SGTL.escapar(viaje.Viaje_ID) + ' · ' + SGTL.escapar(viaje.Cliente);
+                return '<tr data-revisar="' + indice + '"><td>' + fila.motivos.map(function (motivo) {
+                    return '<div>' + SGTL.estado(motivo.estado) + ' <small class="text-muted">' + SGTL.escapar(motivo.detalle) + '</small></div>';
+                }).join('') +
+                    '<small class="d-block d-md-none mt-1">' + recorrido + ' · ' + referencia + '</small></td>' +
+                    '<td class="d-none d-md-table-cell">' + recorrido +
+                    '<small class="d-block text-muted">' + referencia + '</small></td>' +
+                    '<td class="text-center">' + SGTL.botonFila('ver') + '</td></tr>';
+            }).join('');
+        }).catch(function () {
+            var resumen = nodo('revisar-resumen');
+            if (resumen) resumen.classList.add('d-none');
+            avisoFila('revisar-viajes', 3, 'No se pudieron cargar los viajes.');
+        });
+    }
+    var mesCalendario = null;
+    var viajesCalendario = {};
+    function ajustarCalendario(caja) {
+        var item = caja.closest('.grid-stack-item');
+        if (!grillaInicio || !item) return;
+        var filas = Math.ceil((item.offsetHeight - altoLibre(caja) + caja.offsetHeight) / grillaInicio.getCellHeight());
+        grillaInicio.update(item, { h: filas, minH: filas, maxH: filas });
+    }
+    function pintarCalendario() {
+        var caja = nodo('calendarioViajes');
+        if (!caja || !visible('calendarioViajes')) return;
+        if (!mesCalendario) {
+            var hoy = inicioDia(new Date());
+            mesCalendario = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+        }
+        var tituloMes = MESES_LARGOS[mesCalendario.getMonth()] + ' ' + mesCalendario.getFullYear();
+        var primero = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth(), 1);
+        var ultimo = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth() + 1, 0);
+        var pedidoMes = primero.getTime();
+        var encabezado = '<div class="d-flex justify-content-between align-items-center mb-2">' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-mes="-1" aria-label="Ver el mes anterior">' +
+            '<i class="bi bi-chevron-left" aria-hidden="true"></i></button>' +
+            '<span class="fw-semibold">' + SGTL.escapar(tituloMes) + '</span>' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-mes="1" aria-label="Ver el mes siguiente">' +
+            '<i class="bi bi-chevron-right" aria-hidden="true"></i></button></div>';
+        caja.innerHTML = encabezado + '<p class="text-muted text-center mb-0">Cargando…</p>';
+        pedir('/Viajes/Buscar', { fechaFinDesde: SGTL.fechaISO(primero), fechaHasta: SGTL.fechaISO(ultimo), pageSize: 0 }).then(function (datos) {
+            if (!mesCalendario || mesCalendario.getTime() !== pedidoMes) return;
+            var lista = filasDe(datos).filter(function (viaje) { return viaje.Estado !== 'Cancelado'; });
+            viajesCalendario = {};
+            var porDia = {};
+            lista.forEach(function (viaje) {
+                viajesCalendario[viaje.Viaje_ID] = viaje;
+                var inicio = leerFechaApi(viaje.Fecha_Inicio);
+                var fin = leerFechaApi(viaje.Fecha_Fin) || inicio;
+                if (!inicio) return;
+                if (fin < inicio) fin = inicio;
+                var dia = inicio < primero ? primero : inicioDia(inicio);
+                var tope = fin > ultimo ? ultimo : inicioDia(fin);
+                for (; dia <= tope; dia = sumarDias(dia, 1)) {
+                    var clave = SGTL.fechaISO(dia);
+                    if (!porDia[clave]) porDia[clave] = [];
+                    porDia[clave].push(viaje);
+                }
+            });
+            var hoyIso = SGTL.fechaISO(inicioDia(new Date()));
+            var cursor = lunes(primero);
+            var finGrilla = sumarDias(lunes(ultimo), 6);
+            var nombres = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+            var semanas = '';
+            while (cursor <= finGrilla) {
+                var celdas = '';
+                for (var i = 0; i < 7; i++) {
+                    var iso = SGTL.fechaISO(cursor);
+                    var enMes = cursor.getMonth() === primero.getMonth();
+                    var delDia = porDia[iso] || [];
+                    var botones = delDia.map(function (viaje) {
+                        var texto = 'N° ' + viaje.Viaje_ID + (viaje.Cliente ? ' · ' + viaje.Cliente : '');
+                        return '<button type="button" class="btn btn-sm btn-outline-primary w-100 text-truncate mt-1" data-calendario="' +
+                            viaje.Viaje_ID + '" title="' + SGTL.escapar(texto) + '">' + SGTL.escapar(texto) + '</button>';
+                    }).join('');
+                    celdas += '<td class="align-top' + (enMes ? '' : ' text-muted') + (iso === hoyIso ? ' bg-primary-subtle' : '') + '">' +
+                        '<div class="small' + (iso === hoyIso ? ' fw-bold' : '') + '">' + cursor.getDate() + '</div>' + botones + '</td>';
+                    cursor = sumarDias(cursor, 1);
+                }
+                semanas += '<tr>' + celdas + '</tr>';
+            }
+            caja.innerHTML = encabezado + '<div class="table-responsive"><table class="table table-bordered table-sm mb-0 text-center"><thead><tr>' +
+                nombres.map(function (nombre) { return '<th class="small text-muted fw-normal">' + nombre + '</th>'; }).join('') +
+                '</tr></thead><tbody>' + semanas + '</tbody></table></div>';
+            ajustarCalendario(caja);
+        }).catch(function () {
+            if (!mesCalendario || mesCalendario.getTime() !== pedidoMes) return;
+            caja.innerHTML = encabezado + '<p class="text-muted text-center py-4 mb-0">No se pudieron cargar los viajes.</p>';
+            ajustarCalendario(caja);
+        });
+    }
     function cargar() {
         var numero = ++pedido;
-        marcarPendientes();
         var columnas = armarColumnas(periodo);
         var fechas = { fechaDesde: SGTL.fechaISO(periodo.desde), fechaHasta: SGTL.fechaISO(periodo.hasta) };
         var desdeAnterior = periodo.antDesde;
@@ -1252,29 +1435,22 @@
                 aviso('clientes-mes', error.message);
             });
         }
-        if (visible('calor-provincias')) {
+        var destinos = ['calor-provincias', 'calor-provinciames'].filter(visible);
+        if (destinos.length) {
             if (mapaDestinos) {
                 var mapa = mapaDestinos;
                 mapaDestinos = null;
                 try { mapa.remove(); } catch (error) { }
             }
-            aviso('calor-provincias', 'Cargando…');
+            destinos.forEach(function (id) { aviso(id, 'Cargando…'); });
             pedir('/tableros/destinos', fechas).then(function (datos) {
                 if (numero !== pedido) return;
-                calorProvincias(Array.isArray(datos) ? datos : []);
+                var lista = Array.isArray(datos) ? datos : [];
+                calorProvincias(lista);
+                calorProvinciaMes(lista, columnas);
             }).catch(function (error) {
                 if (numero !== pedido) return;
-                aviso('calor-provincias', error.message);
-            });
-        }
-        if (visible('calor-provinciames')) {
-            aviso('calor-provinciames', 'Cargando…');
-            pedir('/tableros/destinos', fechas).then(function (datos) {
-                if (numero !== pedido) return;
-                calorProvinciaMes(Array.isArray(datos) ? datos : [], columnas);
-            }).catch(function (error) {
-                if (numero !== pedido) return;
-                aviso('calor-provinciames', error.message);
+                destinos.forEach(function (id) { aviso(id, error.message); });
             });
         }
         if (visible('calor-facturacion') || visible('top-clientes-list')) {
@@ -1325,13 +1501,188 @@
             });
         }
     }
+    var grillaInicio = null;
+    function medidaInicio(tablero) {
+        if (tablero.tipo === 'kpi') return { w: 4, h: 3, min: 3 };
+        if (tablero.tipo === 'grafico') return { w: 6, h: 7, min: 7 };
+        if (tablero.tipo === 'lista') return { w: 6, h: 5, min: 3 };
+        if (tablero.id === 'provincias') return { w: 12, h: 10, min: 6 };
+        return { w: 12, h: 6, min: 4 };
+    }
+    function tarjetaInicio(tablero, lugar) {
+        var titulo = tablero.tituloId
+            ? '<h2 class="card-title h5 mb-0" id="' + tablero.tituloId + '">' + SGTL.escapar(tablero.titulo) + '</h2>'
+            : '<h2 class="card-title h5 mb-0">' + SGTL.escapar(tablero.titulo) + '</h2>';
+        return '<div class="grid-stack-item" gs-id="' + tablero.id + '" data-tema="' + tablero.tema + '" gs-x="' + lugar.x +
+            '" gs-y="' + lugar.y + '" gs-w="' + lugar.w + '" gs-h="' + lugar.h + '" gs-min-h="' + lugar.min + '">' +
+            '<div class="grid-stack-item-content"><div class="card rounded h-100">' +
+            '<div class="card-header d-flex justify-content-between align-items-center gap-2">' + titulo +
+            '<button type="button" class="btn btn-sm btn-outline-secondary py-0" data-sacar' +
+            ' aria-label="' + SGTL.escapar('Sacar ' + tablero.titulo + ' del inicio') + '">' +
+            '<i class="bi bi-star-fill text-warning" aria-hidden="true"></i></button></div>' +
+            '<div class="card-body">' + tablero.cuerpo + '</div></div></div></div>';
+    }
+    function restablecerInicio() {
+        SGTL.confirmar({
+            titulo: '¿Volver a los tableros de siempre?',
+            mensaje: 'Se borran los que elegiste para el inicio.',
+            verbo: 'Restablecer',
+            accion: function () {
+                return fetch(SGTL.api + '/tableros/favoritos', { method: 'DELETE', headers: SGTL.encabezados() }).then(function (respuesta) {
+                    if (!respuesta.ok) throw { mensajeUsuario: 'No se pudo restablecer el inicio.' };
+                    window.location.reload();
+                });
+            }
+        });
+    }
+    function armarInicio(datos) {
+        var caja = nodo('dashTarjetas');
+        var vacio = nodo('dashVacio');
+        var personalizar = nodo('btnPersonalizar');
+        if (!caja || !datos || !window.SGTLTableros) return;
+        var temas = datos.TemasPermitidos || [];
+        var origen = datos.Personalizado
+            ? (datos.Favoritos || []).map(function (favorito) {
+                return { id: favorito.Tablero, x: favorito.X, y: favorito.Y, w: favorito.Ancho, h: favorito.Alto };
+            })
+            : SGTLTableros.INICIO.map(function (id) { return { id: id }; });
+        var armados = [];
+        var fondo = 0;
+        origen.forEach(function (item) {
+            var tablero = SGTLTableros.POR_ID[item.id];
+            if (!tablero || temas.indexOf(tablero.tema) === -1) return;
+            var base = medidaInicio(tablero);
+            var puesto = [item.x, item.y, item.w, item.h].every(function (valor) { return typeof valor === 'number'; });
+            if (puesto) {
+                var lugar = { x: item.x, y: item.y, w: item.w, h: Math.max(item.h, base.min), min: base.min };
+                if (lugar.y + lugar.h > fondo) fondo = lugar.y + lugar.h;
+                armados.push({ tablero: tablero, lugar: lugar });
+            } else armados.push({ tablero: tablero, base: base });
+        });
+        armados.forEach(function (item) {
+            if (item.lugar) return;
+            item.lugar = { x: 0, y: fondo, w: item.base.w, h: item.base.h, min: item.base.min };
+            fondo += item.base.h;
+        });
+        if (!armados.length) {
+            caja.classList.add('d-none');
+            if (vacio) vacio.classList.remove('d-none');
+            if (personalizar) personalizar.classList.add('d-none');
+            return;
+        }
+        if (vacio) vacio.classList.add('d-none');
+        caja.classList.remove('d-none');
+        if (personalizar) personalizar.classList.remove('d-none');
+        caja.innerHTML = armados.map(function (item) { return tarjetaInicio(item.tablero, item.lugar); }).join('');
+    }
+    function iniciarGrilla() {
+        var caja = nodo('dashTarjetas');
+        if (!caja || caja.classList.contains('d-none') || typeof GridStack === 'undefined') return;
+        grillaInicio = GridStack.init({
+            column: 12, cellHeight: 62, margin: 8, float: false, staticGrid: true, handle: '.card-header',
+            columnOpts: { breakpointForWindow: true, breakpoints: [{ w: 768, c: 1 }] }
+        }, caja);
+        grillaInicio.on('resizestop', function (evento, item) {
+            alMostrar();
+            Object.keys(graficos).forEach(function (id) {
+                var cont = nodo(id);
+                if (cont && item.contains(cont)) graficos[id].updateOptions({ chart: { height: altoLibre(cont) } });
+            });
+        });
+        caja.addEventListener('click', function (evento) {
+            var sacar = evento.target.closest('[data-sacar]');
+            if (sacar) grillaInicio.removeWidget(sacar.closest('.grid-stack-item'));
+        });
+    }
+    function editarInicio(editando) {
+        var caja = nodo('dashTarjetas');
+        if (grillaInicio) grillaInicio.setStatic(!editando);
+        if (caja) caja.classList.toggle('editando', editando);
+        var personalizar = nodo('btnPersonalizar');
+        if (personalizar) personalizar.classList.toggle('d-none', editando || !caja || caja.classList.contains('d-none'));
+        ['btnAgregarTableros', 'btnRestablecerLayout', 'btnCancelarLayout', 'btnGuardarLayout', 'ayudaPersonalizar'].forEach(function (id) {
+            var elemento = nodo(id);
+            if (elemento) elemento.classList.toggle('d-none', !editando);
+        });
+    }
+    function guardarInicio() {
+        if (!grillaInicio) return;
+        var items = grillaInicio.engine.nodes.map(function (nodoGrilla) {
+            var id = nodoGrilla.id || (nodoGrilla.el && nodoGrilla.el.getAttribute('gs-id'));
+            return { Tablero: id, X: nodoGrilla.x, Y: nodoGrilla.y, Ancho: nodoGrilla.w, Alto: nodoGrilla.h };
+        }).filter(function (item) { return item.Tablero; }).sort(function (a, b) { return a.Y - b.Y || a.X - b.X; });
+        var listo = SGTL.procesando(nodo('btnGuardarLayout'), 'Guardando…');
+        fetch(SGTL.api + '/tableros/favoritos', {
+            method: 'PUT',
+            headers: SGTL.encabezados({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ Favoritos: items })
+        }).then(function (respuesta) {
+            return respuesta.json().catch(function () { return null; }).then(function (cuerpo) {
+                if (!respuesta.ok) throw { mensajeUsuario: (respuesta.status === 403 && cuerpo && cuerpo.mensaje) ||
+                    SGTL.mensajeError({ status: respuesta.status, responseJSON: cuerpo || {} }, 'No se pudo guardar el inicio.') };
+                listo();
+                SGTL.toastExito('Inicio guardado.');
+                editarInicio(false);
+            });
+        }).catch(function (error) {
+            listo();
+            SGTL.toastError(error.mensajeUsuario || 'No se pudo guardar el inicio.');
+        });
+    }
+    function abrirViaje(id) {
+        pedir('/Viajes/Buscar', { idViaje: id, page: 1, pageSize: 1 }).then(function (datos) {
+            SGTLDetalleViaje.abrir(filasDe(datos)[0]);
+        }).catch(function () {
+            SGTL.toastError('No se pudo abrir el detalle.');
+        });
+    }
     function iniciar() {
         prepararPeriodo();
+        document.addEventListener('click', function (evento) {
+            var origen = evento.target.closest ? evento.target : evento.target.parentElement;
+            if (!origen || !origen.closest) return;
+            var cambio = origen.closest('#calendarioViajes [data-mes]');
+            if (cambio && mesCalendario) {
+                mesCalendario = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth() + Number(cambio.getAttribute('data-mes')), 1);
+                pintarCalendario();
+                return;
+            }
+            var ver = origen.closest('#ultimos-viajes [data-id], #destinos-lista [data-id]');
+            if (ver) {
+                abrirViaje(ver.getAttribute('data-id'));
+                return;
+            }
+            var delCalendario = origen.closest('#calendarioViajes [data-calendario]');
+            var paraRevisar = origen.closest('#revisar-viajes tr[data-revisar]');
+            var viaje = delCalendario ? viajesCalendario[delCalendario.getAttribute('data-calendario')]
+                : paraRevisar ? viajesParaRevisar[paraRevisar.getAttribute('data-revisar')] : null;
+            if (!viaje || !window.SGTLDetalleViaje) return;
+            try {
+                SGTLDetalleViaje.abrir(viaje);
+            } catch (error) {
+                SGTL.toastError('No se pudo abrir el detalle.');
+            }
+        }, true);
+        var restablecer = nodo('dashRestablecer');
+        if (restablecer) restablecer.addEventListener('click', restablecerInicio);
+        var otroRestablecer = nodo('btnRestablecerLayout');
+        if (otroRestablecer) otroRestablecer.addEventListener('click', restablecerInicio);
+        var personalizar = nodo('btnPersonalizar');
+        if (personalizar) personalizar.addEventListener('click', function () { editarInicio(true); });
+        var guardar = nodo('btnGuardarLayout');
+        if (guardar) guardar.addEventListener('click', guardarInicio);
+        var cancelar = nodo('btnCancelarLayout');
+        if (cancelar) cancelar.addEventListener('click', function () { window.location.reload(); });
         pedir('/tableros/favoritos').then(function (datos) {
+            armarInicio(datos);
             aplicarTemas((datos && datos.TemasPermitidos) || []);
+            iniciarGrilla();
             var marcado = document.querySelector('input[name="periodo"]:checked');
             elegirPeriodo(marcado ? marcado.value : 'trimestre');
+            cargarRevisar();
+            pintarCalendario();
         }).catch(function (error) {
+            aviso('dashTarjetas', 'No se pudo cargar el inicio.');
             MAPAS.forEach(function (id) { aviso(id, error.message); });
             aviso('calor-provincias', error.message);
         });

@@ -112,8 +112,14 @@
 
     function iniciar() {
         pedir('/tableros/favoritos').then(function (datos) {
-            favoritos = (datos && datos.Favoritos) || [];
             var permitidos = (datos && datos.TemasPermitidos) || [];
+            var guardados = datos && datos.Personalizado
+                ? datos.Favoritos || []
+                : SGTLTableros.INICIO.map(function (id) { return { Tablero: id }; });
+            favoritos = guardados.filter(function (item) {
+                var tablero = SGTLTableros.POR_ID[item.Tablero];
+                return tablero && permitidos.indexOf(tablero.tema) !== -1;
+            });
             armar(SGTLTableros.TEMAS.filter(function (tema) { return permitidos.indexOf(tema.id) !== -1; }));
             SGTLDashboard.iniciar();
         }).catch(function (error) {

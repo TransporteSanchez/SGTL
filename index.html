@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="assets/extensions/flatpickr/flatpickr.min.css">
     <link rel="stylesheet" href="assets/static/css/sgtl.css">
     <link rel="stylesheet" href="assets/extensions/leaflet/leaflet.css">
+    <link rel="stylesheet" href="assets/extensions/gridstack/gridstack.min.css">
     <link rel="stylesheet" href="assets/static/css/tableros.css">
 </head>
 
@@ -58,72 +59,32 @@
                                     <label for="periodoRango" class="form-label">Otras fechas</label>
                                     <input type="text" id="periodoRango" class="form-control" placeholder="Desde y hasta">
                                 </div>
+                                <div class="col-12 col-xl-auto">
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button type="button" class="btn btn-primary d-none" id="btnPersonalizar">Personalizar</button>
+                                        <a class="btn btn-outline-secondary d-none" id="btnAgregarTableros" href="tableros.html">Agregar tableros</a>
+                                        <button type="button" class="btn btn-outline-secondary d-none" id="btnRestablecerLayout">Restablecer</button>
+                                        <button type="button" class="btn btn-outline-secondary d-none" id="btnCancelarLayout">Cancelar</button>
+                                        <button type="button" class="btn btn-primary d-none" id="btnGuardarLayout">Guardar</button>
+                                    </div>
+                                    <p class="text-muted small mb-0 mt-2 d-none" id="ayudaPersonalizar">Arrastrá desde el título para mover, usá el borde para cambiar el tamaño y la estrella para sacar un tablero.</p>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="card rounded" data-tema="viajes">
-                        <div class="card-header">
-                            <h2 class="card-title h5 mb-0">Recorridos más usados</h2>
-                        </div>
-                        <div class="card-body">
-                            <div id="calor-recorridos"><p class="text-muted text-center py-4 mb-0">Cargando…</p></div>
-                        </div>
-                    </div>
-
-                    <div class="card rounded" data-tema="viajes">
-                        <div class="card-header">
-                            <h2 class="card-title h5 mb-0">Rechazos por cliente y destino</h2>
-                        </div>
-                        <div class="card-body">
-                            <div id="calor-rechazos"><p class="text-muted text-center py-4 mb-0">Cargando…</p></div>
+                    <div class="card rounded d-none" id="dashVacio">
+                        <div class="card-body text-center py-5">
+                            <h2 class="h5 mb-1">El inicio no tiene tableros</h2>
+                            <p class="text-muted mb-3">Marcá con la estrella los que querés ver, o volvé a los de siempre.</p>
+                            <div class="d-flex justify-content-center flex-wrap gap-2">
+                                <a class="btn btn-primary" href="tableros.html">Agregar tableros</a>
+                                <button type="button" class="btn btn-outline-secondary" id="dashRestablecer">Restablecer</button>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="card rounded" data-tema="viajes">
-                        <div class="card-header">
-                            <h2 class="card-title h5 mb-0">Viajes por provincia de destino</h2>
-                        </div>
-                        <div class="card-body">
-                            <div id="calor-provincias"><p class="text-muted text-center py-4 mb-0">Cargando…</p></div>
-                        </div>
-                    </div>
-
-                    <div class="card rounded" data-tema="flota">
-                        <div class="card-header">
-                            <h2 class="card-title h5 mb-0" id="titulo-kmcamionmes">Km por camión y por mes</h2>
-                        </div>
-                        <div class="card-body">
-                            <div id="calor-camiones"><p class="text-muted text-center py-4 mb-0">Cargando…</p></div>
-                        </div>
-                    </div>
-
-                    <div class="card rounded" data-tema="flota">
-                        <div class="card-header">
-                            <h2 class="card-title h5 mb-0" id="titulo-ingresoscamionmes">Ingresos por camión y por mes</h2>
-                        </div>
-                        <div class="card-body">
-                            <div id="calor-ingresos"><p class="text-muted text-center py-4 mb-0">Cargando…</p></div>
-                        </div>
-                    </div>
-
-                    <div class="card rounded" data-tema="choferes">
-                        <div class="card-header">
-                            <h2 class="card-title h5 mb-0" id="titulo-kmchofermes">Km por chofer y por mes</h2>
-                        </div>
-                        <div class="card-body">
-                            <div id="calor-choferes"><p class="text-muted text-center py-4 mb-0">Cargando…</p></div>
-                        </div>
-                    </div>
-
-                    <div class="card rounded" data-tema="facturacion">
-                        <div class="card-header">
-                            <h2 class="card-title h5 mb-0" id="titulo-facturacionmes">Facturación por cliente y por mes</h2>
-                        </div>
-                        <div class="card-body">
-                            <div id="calor-facturacion"><p class="text-muted text-center py-4 mb-0">Cargando…</p></div>
-                        </div>
-                    </div>
+                    <div class="grid-stack" id="dashTarjetas"></div>
                 </section>
             </div>
 
@@ -142,8 +103,15 @@
     <script src="assets/static/gestionContenido.js"></script>
     <script src="assets/extensions/flatpickr/flatpickr.min.js"></script>
     <script src="assets/extensions/flatpickr/l10n/es.js"></script>
+    <script src="assets/extensions/jquery/jqueryajax.js"></script>
     <script src="assets/static/js/sgtl-ui.js"></script>
+    <script src="assets/extensions/apexcharts/apexcharts.min.js"></script>
     <script src="assets/extensions/leaflet/leaflet.js"></script>
+    <script src="assets/static/js/tableros-catalogo.js"></script>
+    <script src="assets/extensions/gridstack/gridstack-all.js"></script>
+    <script src="assets/static/js/orden-del-dia.js"></script>
+    <script src="assets/static/js/cambios-tarifa.js"></script>
+    <script src="assets/static/js/viaje-detalle.js"></script>
     <script src="assets/static/js/dashboard.js"></script>
 
     <script>
