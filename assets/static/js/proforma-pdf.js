@@ -152,9 +152,18 @@
         return { Cantidad: 1, Codigo: codigo, Concepto: concepto, Descripcion: descripcion, PrecioUnitario: precio, DescuentoPct: 0, IvaPct: 21, Subtotal: precio };
     }
 
+    function obtener(ruta, porDefecto) {
+        return fetch(SGTL.api + ruta, { headers: SGTL.encabezados() }).then(function (respuesta) {
+            return respuesta.json().catch(function () { return {}; }).then(function (datos) {
+                if (!respuesta.ok) throw { mensajeUsuario: SGTL.mensajeError({ status: respuesta.status, responseJSON: datos }, porDefecto) };
+                return datos;
+            });
+        }, function () { throw { mensajeUsuario: 'No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo.' }; });
+    }
+
     function lineasDelExcel(p) {
         if (p.Tipo_Proforma !== 'Plataforma' || (p.Detalle && p.Detalle.length)) return p;
-        return SGTL.ajax({ url: SGTL.api + '/ProformasPlataforma/' + p.Proforma_ID, type: 'GET' }).then(function (control) {
+        return obtener('/ProformasPlataforma/' + p.Proforma_ID).then(function (control) {
             p.Detalle = [];
             control.Lineas.sort(function (a, b) { return a.Orden - b.Orden; }).forEach(function (l) {
                 var descripcion = (l.Fecha ? fdate(l.Fecha) + ' - ' : '') + p.Plataforma + ' ' + p.Plataforma_Numero;
@@ -167,7 +176,7 @@
 
     function preparar(id) {
         if (!getJsPDF()) return Promise.reject({ mensajeUsuario: 'No se pudo cargar el generador de PDF. Recargá la pantalla.' });
-        return SGTL.ajax({ url: SGTL.api + '/Proformas/' + id, type: 'GET' }, 'No se pudo obtener la proforma. Probá de nuevo.').then(lineasDelExcel).then(function (p) {
+        return obtener('/Proformas/' + id, 'No se pudo obtener la proforma. Probá de nuevo.').then(lineasDelExcel).then(function (p) {
             var numero = p.Numero || (p.Plataforma_Numero ? p.Plataforma + ' ' + p.Plataforma_Numero : '#' + p.Proforma_ID);
             return SGTLEmpresa.obtener(p.Numero ? p.FechaEmision : null).then(function (empresa) {
                 return { doc: construir(p, empresa), numero: numero, nombre: 'Proforma_' + numero.replace('#', 'ID').replace(/ /g, '_') + '.pdf' };
@@ -192,5 +201,10 @@
 
     window.descargarProformaPDF = function (id) {
         preparar(id).then(function (r) { r.doc.save(r.nombre); }, function (error) { SGTL.toastError(textoError(error)); });
+    };
+
+    window.generarProformaPDFParaEmail = function (id) {
+        return preparar(id).then(function (r) { return r.doc.output('datauristring').split(',')[1]; },
+            function (error) { throw { mensajeUsuario: textoError(error) }; });
     };
 })();

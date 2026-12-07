@@ -235,6 +235,10 @@
     window.descargarComprobantePDF = function (id) {
         preparar(id).then(function (r) { r.doc.save(r.nombre); }, function (error) { SGTL.toastError(textoError(error)); });
     };
+    window.generarComprobantePDFParaEmail = function (id) {
+        return preparar(id).then(function (r) { return r.doc.output('datauristring').split(',')[1]; },
+            function (error) { throw { mensajeUsuario: textoError(error) }; });
+    };
     window.descargarFacturaPDF = window.descargarComprobantePDF;
     window.imprimirFacturaPDF = window.verComprobantePDF;
 })();
