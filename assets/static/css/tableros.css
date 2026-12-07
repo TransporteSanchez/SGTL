@@ -198,6 +198,7 @@
 .grid-stack-item-content > .card { width: 100%; overflow: auto; }
 .grid-stack.editando .grid-stack-item-content > .card { outline: 2px dashed rgba(67, 94, 190, .55); outline-offset: -2px; }
 .grid-stack.editando .card-header { cursor: move; }
+.grid-stack:not(.editando) [data-sacar] { display: none; }
 @media (max-width: 767.98px) {
     #btnPersonalizar { display: none; }
 }

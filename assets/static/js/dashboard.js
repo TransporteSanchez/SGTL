@@ -1487,8 +1487,8 @@
     }
     var grillaInicio = null;
     function medidaInicio(tablero) {
-        if (tablero.tipo === 'kpi') return { w: 3, h: 2, min: 2 };
-        if (tablero.tipo === 'grafico') return { w: 6, h: 5, min: 4 };
+        if (tablero.tipo === 'kpi') return { w: 4, h: 3, min: 3 };
+        if (tablero.tipo === 'grafico') return { w: 6, h: 7, min: 7 };
         if (tablero.tipo === 'lista') return { w: 6, h: 5, min: 3 };
         if (tablero.id === 'provincias') return { w: 12, h: 10, min: 6 };
         return { w: 12, h: 6, min: 4 };
@@ -1499,8 +1499,9 @@
             : '<h2 class="card-title h5 mb-0">' + SGTL.escapar(tablero.titulo) + '</h2>';
         return '<div class="grid-stack-item" gs-id="' + tablero.id + '" data-tema="' + tablero.tema + '" gs-x="' + lugar.x +
             '" gs-y="' + lugar.y + '" gs-w="' + lugar.w + '" gs-h="' + lugar.h + '" gs-min-h="' + lugar.min + '">' +
-            '<div class="grid-stack-item-content"><div class="card rounded h-100"><div class="card-header">' + titulo +
-            '</div><div class="card-body">' + tablero.cuerpo + '</div></div></div></div>';
+            '<div class="grid-stack-item-content"><div class="card rounded h-100"><div class="card-header d-flex justify-content-between align-items-center gap-2">' +
+            titulo + '<button type="button" class="btn btn-sm btn-outline-secondary" data-sacar aria-label="' + SGTL.escapar('Sacar ' + tablero.titulo + ' del inicio') + '">' +
+            '<i class="bi bi-star-fill text-warning" aria-hidden="true"></i></button></div><div class="card-body">' + tablero.cuerpo + '</div></div></div></div>';
     }
     function restablecerInicio() {
         SGTL.confirmar({
@@ -1564,6 +1565,10 @@
             columnOpts: { breakpointForWindow: true, breakpoints: [{ w: 768, c: 1 }] }
         }, caja);
         grillaInicio.on('resizestop', function () { alMostrar(); });
+        caja.addEventListener('click', function (evento) {
+            var sacar = evento.target.closest('[data-sacar]');
+            if (sacar) grillaInicio.removeWidget(sacar.closest('.grid-stack-item'));
+        });
     }
     function editarInicio(editando) {
         var caja = nodo('dashTarjetas');
@@ -1589,18 +1594,15 @@
             body: JSON.stringify({ Favoritos: items })
         }).then(function (respuesta) {
             return respuesta.json().catch(function () { return null; }).then(function (cuerpo) {
-                if (!respuesta.ok) {
-                    var error = new Error(SGTL.mensajeError({ status: respuesta.status, responseJSON: cuerpo || {} }, 'No se pudo guardar el inicio.'));
-                    if (respuesta.status === 403 && cuerpo && cuerpo.mensaje) error.message = cuerpo.mensaje;
-                    throw error;
-                }
+                if (!respuesta.ok) throw { mensajeUsuario: (respuesta.status === 403 && cuerpo && cuerpo.mensaje) ||
+                    SGTL.mensajeError({ status: respuesta.status, responseJSON: cuerpo || {} }, 'No se pudo guardar el inicio.') };
                 listo();
                 SGTL.toastExito('Inicio guardado.');
                 editarInicio(false);
             });
         }).catch(function (error) {
             listo();
-            SGTL.toastError(error.message || 'No se pudo guardar el inicio.');
+            SGTL.toastError(error.mensajeUsuario || 'No se pudo guardar el inicio.');
         });
     }
     function iniciar() {
@@ -1608,34 +1610,21 @@
         document.addEventListener('click', function (evento) {
             var origen = evento.target.closest ? evento.target : evento.target.parentElement;
             if (!origen || !origen.closest) return;
-            var fila = origen.closest('#revisar-viajes tr');
-            if (!fila) {
-                var cambio = origen.closest('#calendarioViajes [data-mes]');
-                if (cambio && mesCalendario) {
-                    mesCalendario = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth() + Number(cambio.getAttribute('data-mes')), 1);
-                    pintarCalendario();
-                    return;
-                }
-                var botonViaje = origen.closest('#calendarioViajes [data-calendario]');
-                if (!botonViaje || !window.SGTLDetalleViaje) return;
-                var delCalendario = viajesCalendario[botonViaje.getAttribute('data-calendario')];
-                if (!delCalendario) return;
-                try {
-                    SGTLDetalleViaje.abrir(delCalendario);
-                } catch (error) {
-                    SGTL.toastError(error.message || 'No se pudo abrir el detalle.');
-                }
+            var cambio = origen.closest('#calendarioViajes [data-mes]');
+            if (cambio && mesCalendario) {
+                mesCalendario = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth() + Number(cambio.getAttribute('data-mes')), 1);
+                pintarCalendario();
                 return;
             }
-            var viaje = viajesParaRevisar[fila.getAttribute('data-revisar')];
-            if (!viaje || !window.SGTLDetalleViaje) {
-                SGTL.toastError('No se pudo abrir el detalle.');
-                return;
-            }
+            var delCalendario = origen.closest('#calendarioViajes [data-calendario]');
+            var paraRevisar = origen.closest('#revisar-viajes tr[data-revisar]');
+            var viaje = delCalendario ? viajesCalendario[delCalendario.getAttribute('data-calendario')]
+                : paraRevisar ? viajesParaRevisar[paraRevisar.getAttribute('data-revisar')] : null;
+            if (!viaje || !window.SGTLDetalleViaje) return;
             try {
                 SGTLDetalleViaje.abrir(viaje);
             } catch (error) {
-                SGTL.toastError(error.message || 'No se pudo abrir el detalle.');
+                SGTL.toastError('No se pudo abrir el detalle.');
             }
         }, true);
         var restablecer = nodo('dashRestablecer');
