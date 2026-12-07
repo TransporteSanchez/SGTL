@@ -2,9 +2,8 @@
     'use strict';
 
     let carga;
-    let ClaseMapa;
-    let mapa;
-    let lineas = [];
+    let servicio;
+    let dibujo;
 
     function errorMapa(mensaje) {
         const error = new Error(mensaje);
@@ -35,8 +34,18 @@
                     api.importLibrary('routes')
                 ]))
                 .then(([mapas, rutas]) => {
-                    ClaseMapa = mapas.Map;
-                    return rutas.Route;
+                    const mapa = new mapas.Map(
+                        document.getElementById('mapaPresupuesto'),
+                        {
+                            center: { lat: -34.6, lng: -58.4 },
+                            zoom: 5,
+                            mapTypeControl: false,
+                            streetViewControl: false,
+                            fullscreenControl: false
+                        }
+                    );
+                    servicio = new rutas.DirectionsService();
+                    dibujo = new rutas.DirectionsRenderer({ map: mapa });
                 })
                 .catch(error => {
                     carga = null;
@@ -78,7 +87,7 @@
         ].join(', ');
     }
 
-    function precisa(ubicacion) {
+    function precisa(punto) {
         const tipos = [
             'street_address',
             'premise',
@@ -89,9 +98,9 @@
             'point_of_interest'
         ];
 
-        return ubicacion &&
-            !ubicacion.partialMatch &&
-            (ubicacion.types || []).some(
+        return punto &&
+            !punto.partial_match &&
+            (punto.types || []).some(
                 tipo => tipos.includes(tipo)
             );
     }
@@ -100,58 +109,40 @@
         try {
             const desde = direccion(origen);
             const hasta = direccion(destino);
-            const Ruta = await cargar();
+            await cargar();
 
             const respuesta = await conPlazo(
-                Ruta.computeRoutes({
+                servicio.route({
                     origin: desde,
                     destination: hasta,
                     travelMode: 'DRIVING',
-                    routingPreference: 'TRAFFIC_UNAWARE',
-                    language: 'es',
-                    region: 'ar',
-                    fields: [
-                        'path',
-                        'distanceMeters',
-                        'durationMillis',
-                        'viewport',
-                        'warnings'
-                    ]
+                    region: 'ar'
                 })
             );
 
-            const ubicaciones =
-                respuesta.geocodingResults || {};
+            const puntos = respuesta.geocoded_waypoints || [];
 
-            if (!precisa(ubicaciones.origin) ||
-                !precisa(ubicaciones.destination)) {
+            if (!precisa(puntos[0]) || !precisa(puntos[1])) {
                 throw errorMapa(
                     'No se pudo ubicar el recorrido con precisión. Revisá las direcciones en Orígenes y destinos.'
                 );
             }
 
-            const ruta = respuesta.routes &&
-                respuesta.routes[0];
+            const ruta = respuesta.routes && respuesta.routes[0];
+            const tramo = ruta && ruta.legs && ruta.legs[0];
+            const segundos = SGTLGoogleMaps.segundosDeRuta(ruta);
 
-            if (!ruta ||
-                !Number.isFinite(ruta.distanceMeters) ||
-                ruta.distanceMeters <= 0 ||
-                !Number.isFinite(ruta.durationMillis) ||
-                ruta.durationMillis <= 0 ||
-                !ruta.path ||
-                ruta.path.length < 2 ||
-                !ruta.viewport) {
+            if (!tramo || !tramo.distance ||
+                tramo.distance.value <= 0 || !segundos) {
                 throw errorMapa(
                     'No se encontró una ruta válida. Revisá el origen y el destino.'
                 );
             }
 
             return {
-                ruta: ruta,
-                km: ruta.distanceMeters / 1000,
-                minutos: Math.ceil(
-                    ruta.durationMillis / 60000
-                ),
+                ruta: respuesta,
+                km: tramo.distance.value / 1000,
+                minutos: Math.ceil(segundos / 60),
                 avisos: ruta.warnings || []
             };
         } catch (error) {
@@ -164,30 +155,11 @@
     }
 
     function limpiar() {
-        lineas.forEach(linea => linea.setMap(null));
-        lineas = [];
+        if (dibujo) dibujo.set('directions', null);
     }
 
-    function dibujar(ruta) {
-        if (!mapa) {
-            mapa = new ClaseMapa(
-                document.getElementById('mapaPresupuesto'),
-                {
-                    center: ruta.viewport.getCenter(),
-                    zoom: 8,
-                    mapTypeControl: false,
-                    streetViewControl: false,
-                    fullscreenControl: false
-                }
-            );
-        }
-
-        limpiar();
-
-        lineas = ruta.createPolylines();
-        lineas.forEach(linea => linea.setMap(mapa));
-
-        mapa.fitBounds(ruta.viewport, 24);
+    function dibujar(respuesta) {
+        dibujo.setDirections(respuesta);
     }
 
     window.SGTLMapaPresupuestos = {
