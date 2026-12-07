@@ -1025,6 +1025,7 @@
         try {
             if (graficos[id]) graficos[id].destroy();
             cont.innerHTML = '';
+            Object.assign(opciones.chart, { height: altoLibre(cont), parentHeightOffset: 0 });
             graficos[id] = new ApexCharts(cont, opciones);
             graficos[id].render();
         } catch (error) {
@@ -1038,6 +1039,13 @@
             else pintarGrafico(id, graficosPendientes[id]);
         });
         if (mapaDestinos && nodo('destinos-mapa') && nodo('destinos-mapa').offsetWidth) calorProvincias(viajesDestino);
+    }
+    function altoLibre(cont) {
+        var tarjeta = cont.closest('.grid-stack-item .card');
+        if (!tarjeta) return 280;
+        var cuerpo = getComputedStyle(cont.closest('.card-body'));
+        return tarjeta.clientHeight - tarjeta.querySelector('.card-header').offsetHeight -
+            parseFloat(cuerpo.paddingTop) - parseFloat(cuerpo.paddingBottom);
     }
     function baseGrafico(tipo) {
         return {
@@ -1298,6 +1306,12 @@
     }
     var mesCalendario = null;
     var viajesCalendario = {};
+    function ajustarCalendario(caja) {
+        var item = caja.closest('.grid-stack-item');
+        if (!grillaInicio || !item) return;
+        var filas = Math.ceil((item.offsetHeight - altoLibre(caja) + caja.offsetHeight) / grillaInicio.getCellHeight());
+        grillaInicio.update(item, { h: filas, minH: filas, maxH: filas });
+    }
     function pintarCalendario() {
         var caja = nodo('calendarioViajes');
         if (!caja || !visible('calendarioViajes')) return;
@@ -1362,6 +1376,7 @@
                 '<div class="table-responsive"><table class="table table-bordered table-sm mb-0 text-center"><thead><tr>' +
                 nombres.map(function (nombre) { return '<th class="small text-muted fw-normal">' + nombre + '</th>'; }).join('') +
                 '</tr></thead><tbody>' + semanas + '</tbody></table></div>';
+            ajustarCalendario(caja);
         }).catch(function () {
             aviso('calendarioViajes', 'No se pudieron cargar los viajes.');
         });
@@ -1500,7 +1515,7 @@
         return '<div class="grid-stack-item" gs-id="' + tablero.id + '" data-tema="' + tablero.tema + '" gs-x="' + lugar.x +
             '" gs-y="' + lugar.y + '" gs-w="' + lugar.w + '" gs-h="' + lugar.h + '" gs-min-h="' + lugar.min + '">' +
             '<div class="grid-stack-item-content"><div class="card rounded h-100"><div class="card-header d-flex justify-content-between align-items-center gap-2">' +
-            titulo + '<button type="button" class="btn btn-sm btn-outline-secondary" data-sacar aria-label="' + SGTL.escapar('Sacar ' + tablero.titulo + ' del inicio') + '">' +
+            titulo + '<button type="button" class="btn btn-sm btn-outline-secondary py-0" data-sacar aria-label="' + SGTL.escapar('Sacar ' + tablero.titulo + ' del inicio') + '">' +
             '<i class="bi bi-star-fill text-warning" aria-hidden="true"></i></button></div><div class="card-body">' + tablero.cuerpo + '</div></div></div></div>';
     }
     function restablecerInicio() {
@@ -1564,7 +1579,13 @@
             column: 12, cellHeight: 62, margin: 8, float: false, staticGrid: true, handle: '.card-header',
             columnOpts: { breakpointForWindow: true, breakpoints: [{ w: 768, c: 1 }] }
         }, caja);
-        grillaInicio.on('resizestop', function () { alMostrar(); });
+        grillaInicio.on('resizestop', function (evento, item) {
+            alMostrar();
+            Object.keys(graficos).forEach(function (id) {
+                var cont = nodo(id);
+                if (cont && item.contains(cont)) graficos[id].updateOptions({ chart: { height: altoLibre(cont) } });
+            });
+        });
         caja.addEventListener('click', function (evento) {
             var sacar = evento.target.closest('[data-sacar]');
             if (sacar) grillaInicio.removeWidget(sacar.closest('.grid-stack-item'));
