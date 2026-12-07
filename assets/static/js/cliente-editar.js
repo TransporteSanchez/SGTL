@@ -162,7 +162,9 @@
                 esAlta: !actual.id, id: actual.id || respuesta?.Cliente_ID || null,
                 borradores: Number(respuesta?.Borradores) || 0, borradorID: respuesta?.BorradorID || null
             };
-            SGTL.toastExito(actual.id ? 'Cliente actualizado.' : 'Cliente registrado.');
+            const { borradores, borradorID } = actual.resultado;
+            const enBorradores = borradores === 1 ? 'el borrador de proforma #' + borradorID : borradores + ' borradores de proforma';
+            SGTL.toastExito(!actual.id ? 'Cliente registrado.' : 'Cliente actualizado.' + (borradores ? ' También se actualizaron sus datos en ' + enBorradores + '.' : ''));
         } catch (error) { avisar(error); }
         finally { actual.guardando = false; porId('ceCampos').disabled = false; listo(); }
         if (actual.resultado) SGTL.modal(modal, 'hide');

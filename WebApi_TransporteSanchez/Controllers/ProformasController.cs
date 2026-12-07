@@ -614,6 +614,7 @@ ORDER BY v.Fecha_Inicio",
                     var sinNumeros = new List<int>();
                     var noEntregados = new List<int>();
                     var sinTarifa = new List<int>();
+                    var presupuestoSinImporte = new List<int>();
                     var registrados = new List<int>();
                     var sinEvidencia = new List<int>();
                     var incompletos = new List<string>();
@@ -624,7 +625,9 @@ ORDER BY v.Fecha_Inicio",
                         if (f.Estado == "Facturado") { facturados.Add(f.Viaje_ID); continue; }
                         if (conPlataforma && (f.Num_Remito == "" || f.Num_Transporte == "")) { sinNumeros.Add(f.Viaje_ID); continue; }
                         if (!conPlataforma && f.Estado != "Entregado" && !sinCarga) { noEntregados.Add(f.Viaje_ID); continue; }
-                        decimal importe = ImporteViaje(importes, f.Viaje_ID).Importe ?? 0;
+                        var tarifa = ImporteViaje(importes, f.Viaje_ID);
+                        decimal importe = tarifa.Importe ?? 0;
+                        if (tarifa.TarifaUsada.EndsWith(SIN_IMPORTE_VALIDO)) { presupuestoSinImporte.Add(f.Viaje_ID); continue; }
                         if (importe <= 0) { sinTarifa.Add(f.Viaje_ID); continue; }
 
                         if (conPlataforma && f.Estado == "Registrado") registrados.Add(f.Viaje_ID);
@@ -648,6 +651,8 @@ ORDER BY v.Fecha_Inicio",
                         "No se trajeron {1} viajes que todavía no están en estado Entregado: {0}.");
                     Avisar(avisos, sinTarifa, "No se trajo 1 viaje sin tarifa o con importe en cero: {0}.",
                         "No se trajeron {1} viajes sin tarifa o con importe en cero: {0}.");
+                    Avisar(avisos, presupuestoSinImporte, "No se trajo 1 viaje porque su presupuesto aceptado no tiene un importe válido: {0}.",
+                        "No se trajeron {1} viajes porque sus presupuestos aceptados no tienen un importe válido: {0}.");
                     Avisar(avisos, enOtraProforma, "1 viaje ya está incluido en otra proforma y no se volvió a traer: {0}.",
                         "{1} viajes ya están incluidos en otra proforma y no se volvieron a traer: {0}.");
                     Avisar(avisos, facturados, "1 viaje ya estaba facturado y no se volvió a traer: {0}.",
@@ -685,6 +690,8 @@ ORDER BY v.Fecha_Inicio",
 
         private class PresupuestoAceptado { public int ViajeID { get; set; } public int Presupuesto_ID { get; set; } public string Datos { get; set; } }
 
+        private const string SIN_IMPORTE_VALIDO = " sin importe válido";
+
         internal static Dictionary<int, ImporteViajeResultado> CargarTarifas(DbContext db)
         {
             var importes = db.Database.SqlQuery<ImporteViajeResultado>(
@@ -700,7 +707,7 @@ ORDER BY v.Fecha_Inicio",
                 {
                     Viaje_ID = presupuesto.ViajeID,
                     Importe = valido ? importe : (decimal?)null,
-                    TarifaUsada = "Presupuesto #" + presupuesto.Presupuesto_ID + (valido ? " · " + TarifarioCalculo.Pesos(importe) : " sin importe válido")
+                    TarifaUsada = "Presupuesto #" + presupuesto.Presupuesto_ID + (valido ? " · " + TarifarioCalculo.Pesos(importe) : SIN_IMPORTE_VALIDO)
                 };
             }
             return importes;

@@ -14,6 +14,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Web.Http;
+using WebApi_TransporteSanchez.Proformas;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
@@ -408,9 +409,10 @@ namespace WebApi_TransporteSanchez.Controllers
                     {
                         db.SaveChanges();
                         GuardarCamposFormulario(db, id, tipoCliente, codigoPostal);
+                        var borradores = DatosClienteProforma.ActualizarBorradores(db, id);
                         transaccion.Commit();
 
-                        return Ok("Cliente actualizado con éxito.");
+                        return Ok(new { Borradores = borradores.Count, BorradorID = borradores.Count == 1 ? borradores[0] : (int?)null });
                     }
                     catch (DbEntityValidationException ex)
                     {

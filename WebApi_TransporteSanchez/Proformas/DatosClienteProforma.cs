@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Data.Entity;
 using System.Data.SqlClient;
 using System.Linq;
@@ -47,6 +48,14 @@ UPDATE p SET Cli_RazonSocial = d.RazonSocial, Cli_NombreComercial = d.NombreCome
 FROM dbo.PROFORMAS p
 CROSS APPLY (" + Ficha("p.ClienteID") + @") d
 WHERE p.Proforma_ID = @id AND p.Estado = 'Borrador'", new SqlParameter("@id", proformaId));
+        }
+
+        public static List<int> ActualizarBorradores(DbContext db, int clienteId)
+        {
+            var borradores = db.Database.SqlQuery<int>("SELECT Proforma_ID FROM dbo.PROFORMAS WHERE ClienteID = @cliente AND Estado = 'Borrador'",
+                new SqlParameter("@cliente", clienteId)).ToList();
+            borradores.ForEach(id => ActualizarProforma(db, id));
+            return borradores;
         }
     }
 }

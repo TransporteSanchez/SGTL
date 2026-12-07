@@ -6,6 +6,7 @@
     var pedido = 0;
     var total = 0;
     var proformas = [];
+    var paginaActual = 1;
     var orden;
 
     function porId(id) {
@@ -14,6 +15,13 @@
 
     function enPlataforma(proforma) {
         return proforma.Plataforma ? proforma.Plataforma + ' ' + proforma.Plataforma_Numero : '';
+    }
+
+    function botonEmitir(proforma) {
+        if (proforma.FacturaID) return SGTL.botonFila('siguiente', { icono: 'bi-check-circle', deshabilitado: true, motivo: 'No se puede emitir el comprobante: ya se emitió ' + proforma.Factura });
+        if (proforma.Estado === 'Aceptada') return SGTL.botonFila('siguiente', { id: proforma.Proforma_ID, texto: 'Emitir comprobante', icono: 'bi-receipt' });
+        return SGTL.botonFila('siguiente', { icono: 'bi-receipt', deshabilitado: true,
+            motivo: 'No se puede emitir el comprobante: la proforma ' + (proforma.Estado === 'Generada' ? 'todavía no está aceptada' : 'está ' + proforma.Estado.toLowerCase()) });
     }
 
     function fila(proforma) {
@@ -29,7 +37,8 @@
             SGTL.accionesFila([
                 SGTL.botonFila('ver', { id: proforma.Proforma_ID }),
                 SGTL.botonFila('pdf', { id: proforma.Proforma_ID, texto: 'Descargar PDF' }),
-                SGTL.botonFila('enviar', { id: proforma.Proforma_ID, deshabilitado: proforma.Estado === 'Anulada', motivo: 'No se puede enviar la proforma: está anulada' })
+                SGTL.botonFila('enviar', { id: proforma.Proforma_ID, deshabilitado: proforma.Estado === 'Anulada', motivo: 'No se puede enviar la proforma: está anulada' }),
+                botonEmitir(proforma)
             ]) + '</td></tr>';
     }
 
@@ -57,6 +66,7 @@
 
     function buscar(pagina) {
         var numero = ++pedido;
+        paginaActual = pagina;
         SGTL.tabla.cargando('#filasProformas', COLUMNAS);
         consultar(pagina, tamanio, 'No se pudieron cargar las proformas. Revisá la conexión y probá de nuevo.').then(function (datos) {
             if (numero !== pedido) return;
@@ -148,6 +158,7 @@
         if (!boton) return;
         if (boton.dataset.accion === 'pdf') return window.descargarProformaPDF(boton.dataset.id);
         if (boton.dataset.accion === 'enviar') return window.enviarProformaPorEmail(boton.dataset.id);
+        if (boton.dataset.accion === 'siguiente') return FacturacionProforma.abrir(boton.dataset.id, function () { buscar(paginaActual); });
         SGTLDetalleProforma.abrir(proformas.find(function (proforma) { return String(proforma.Proforma_ID) === boton.dataset.id; }), boton);
     });
     cargarClientes();
