@@ -39,8 +39,6 @@ namespace WebApi_TransporteSanchez.Controllers
         public class EditarReciboRequest
         {
             public DateTime? Fecha { get; set; }
-            public string Letra { get; set; }
-            public string Sucursal { get; set; }
             public string FormaPago { get; set; }
             public string Referencia { get; set; }
             public string Observaciones { get; set; }
@@ -622,11 +620,6 @@ ORDER BY d.FechaEmision,d.Comprobante_ID;", connection, transaction))
             if (request == null || !request.Fecha.HasValue) return BadRequest("Completá la fecha del recibo.");
             DateTime fecha = request.Fecha.Value.Date;
             if (fecha > FechaArgentina()) return BadRequest("La fecha del recibo no puede ser futura.");
-            request.Letra = NormalizarCampoComprobante(request.Letra);
-            request.Sucursal = NormalizarCampoComprobante(request.Sucursal);
-            if ((request.Letra ?? string.Empty).Length > 1) return BadRequest("La letra no puede superar un carácter.");
-            if ((request.Sucursal ?? string.Empty).Length > 4) return BadRequest("La sucursal no puede superar cuatro caracteres.");
-            if (!SoloDigitos(request.Sucursal)) return BadRequest("La sucursal solo puede contener números.");
             if ((request.Referencia ?? string.Empty).Length > 120) return BadRequest("La referencia no puede superar los 120 caracteres.");
             if ((request.Observaciones ?? string.Empty).Length > 2000) return BadRequest("Las observaciones no pueden superar los 2000 caracteres.");
             string forma = (request.FormaPago ?? string.Empty).Trim().ToUpperInvariant();
@@ -644,17 +637,13 @@ ORDER BY d.FechaEmision,d.Comprobante_ID;", connection, transaction))
                         try
                         {
                             var usuario = Autorizar(Request, connection, transaction, "REC_EMITIR", "hacer esta acción sobre recibos");
-                            var configuracion = FacturacionComprobantesConfiguracion.Obtener(connection, transaction, "REC", request.Letra);
-                            var letra = request.Letra;
-                            var sucursal = request.Sucursal;
-                            FacturacionComprobantesConfiguracion.ValidarDatos(connection, transaction, ref letra, ref sucursal, configuracion);
-                            request.Letra = letra;
-                            request.Sucursal = sucursal;
                             int clienteId;
                             int numero;
                             string estado;
+                            string letra;
+                            string sucursal;
                             using (var command = new SqlCommand(@"
-SELECT ClienteID,NumeroCorrelativo,Estado FROM dbo.COMPROBANTES WITH (UPDLOCK,HOLDLOCK)
+SELECT ClienteID,NumeroCorrelativo,Letra,Sucursal,Estado FROM dbo.COMPROBANTES WITH (UPDLOCK,HOLDLOCK)
 WHERE Comprobante_ID=@id AND Tipo='REC';", connection, transaction))
                             {
                                 command.Parameters.Add(P("@id", id));
@@ -663,6 +652,8 @@ WHERE Comprobante_ID=@id AND Tipo='REC';", connection, transaction))
                                     if (!reader.Read()) { transaction.Rollback(); return NotFound(); }
                                     clienteId = (int)reader["ClienteID"];
                                     numero = (int)reader["NumeroCorrelativo"];
+                                    letra = reader["Letra"] as string;
+                                    sucursal = reader["Sucursal"] as string;
                                     estado = (string)reader["Estado"];
                                 }
                             }
@@ -685,7 +676,7 @@ WHERE a.ComprobanteCreditoID=@id AND a.Vigente=1;", connection, transaction))
                             string referencia = string.IsNullOrWhiteSpace(request.Referencia) ? null : request.Referencia.Trim();
                             string observaciones = string.IsNullOrWhiteSpace(request.Observaciones) ? null : request.Observaciones.Trim();
                             using (var command = new SqlCommand(@"
-UPDATE dbo.COMPROBANTES SET FechaEmision=@fecha,Letra=@letra,Sucursal=@sucursal,Observaciones=@observaciones,
+UPDATE dbo.COMPROBANTES SET FechaEmision=@fecha,Observaciones=@observaciones,
        UsuarioModificacionID=@usuario,FechaModificacion=SYSUTCDATETIME()
 WHERE Comprobante_ID=@id;
 UPDATE dbo.RECIBOS_FORMAS_PAGO SET Forma=@forma,Referencia=@referencia,FechaOperacion=@fecha,FechaPago=@fecha
@@ -697,8 +688,7 @@ VALUES (GETDATE(),@nombre,'EDITAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta C
                             {
                                 command.Parameters.AddRange(new[]
                                 {
-                                    P("@fecha", fecha), P("@letra", request.Letra), P("@sucursal", request.Sucursal),
-                                    P("@observaciones", observaciones), P("@usuario", usuario.Usuario_ID),
+                                    P("@fecha", fecha), P("@observaciones", observaciones), P("@usuario", usuario.Usuario_ID),
                                     P("@forma", forma), P("@referencia", referencia), P("@id", id),
                                     P("@nombre", usuario.Nombre_Usuario), P("@clave", "Comprobante_ID=" + id),
                                     P("@detalle", "Recibo " + NumeroRecibo(letra, sucursal, numero) + " editado")
@@ -713,11 +703,6 @@ VALUES (GETDATE(),@nombre,'EDITAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta C
                 }
             }
             catch (ErrorDeAcceso ex) { return Content(ex.Estado, new { error = ex.Message }); }
-            catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
-            {
-                return Content(HttpStatusCode.Conflict,
-                    new { error = "Ya existe un recibo con la misma letra, sucursal y número." });
-            }
             catch (Exception) { return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo editar el recibo. No se guardó ningún cambio." }); }
         }
 
@@ -803,70 +788,6 @@ VALUES (GETDATE(),@nombre,'ANULAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta C
             catch (ErrorDeAcceso ex) { return Content(ex.Estado, new { error = ex.Message }); }
             catch (InvalidOperationException ex) { return Content(HttpStatusCode.Conflict, new { error = ex.Message }); }
             catch (Exception) { return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo anular el recibo. No se guardó ningún cambio." }); }
-        }
-
-        [HttpDelete]
-        [Route("recibos/{id:int}")]
-        public IHttpActionResult Eliminar(int id)
-        {
-            try
-            {
-                using (var connection = new SqlConnection(Conexion()))
-                {
-                    connection.Open();
-                    using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
-                    {
-                        try
-                        {
-                            var usuario = Autorizar(Request, connection, transaction, "REC_ANULAR", "hacer esta acción sobre recibos");
-                            int numero;
-                            string tipo;
-                            string estado;
-                            string letra;
-                            string sucursal;
-                            using (var command = new SqlCommand(@"
-SELECT Tipo,NumeroCorrelativo,Letra,Sucursal,Estado FROM dbo.COMPROBANTES WITH (UPDLOCK,HOLDLOCK)
-WHERE Comprobante_ID=@id;", connection, transaction))
-                            {
-                                command.Parameters.Add(P("@id", id));
-                                using (var reader = command.ExecuteReader())
-                                {
-                                    if (!reader.Read()) { transaction.Rollback(); return NotFound(); }
-                                    tipo = (string)reader["Tipo"];
-                                    numero = (int)reader["NumeroCorrelativo"];
-                                    letra = reader["Letra"] as string;
-                                    sucursal = reader["Sucursal"] as string;
-                                    estado = (string)reader["Estado"];
-                                }
-                            }
-                            if (tipo != "REC") { transaction.Rollback(); return Content(HttpStatusCode.BadRequest, new { error = "Solo se pueden eliminar recibos. Las facturas y las notas de crédito y débito no se eliminan." }); }
-                            if (estado != "ANULADO") { transaction.Rollback(); return Content(HttpStatusCode.Conflict, new { error = "Solo se pueden eliminar recibos anulados." }); }
-                            using (var command = new SqlCommand(@"
-DELETE FROM dbo.RECIBOS_FORMAS_PAGO WHERE ComprobanteID=@id;
-DELETE FROM dbo.CUENTA_CORRIENTE_APLICACIONES WHERE ComprobanteCreditoID=@id;
-DELETE FROM dbo.CUENTA_CORRIENTE_MOVIMIENTOS WHERE ComprobanteID=@id AND Clase='REVERSO';
-DELETE FROM dbo.CUENTA_CORRIENTE_MOVIMIENTOS WHERE ComprobanteID=@id AND Clase='EMISION';
-DELETE FROM dbo.COMPROBANTES_DETALLE WHERE ComprobanteID=@id;
-DELETE FROM dbo.COMPROBANTES WHERE Comprobante_ID=@id;
-INSERT dbo.AUDITORIA (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen)
-VALUES (GETDATE(),@nombre,'ELIMINAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta Corriente');", connection, transaction))
-                            {
-                                command.Parameters.AddRange(new[]
-                                {
-                                    P("@id", id),P("@nombre", usuario.Nombre_Usuario),P("@clave", "Comprobante_ID=" + id),
-                                    P("@detalle", "Recibo " + NumeroRecibo(letra, sucursal, numero) + " eliminado luego de su anulación")
-                                });
-                                command.ExecuteNonQuery();
-                            }
-                            transaction.Commit();
-                            return Ok(new { ComprobanteID = id, Numero = NumeroRecibo(letra, sucursal, numero), Eliminado = true });
-                        }
-                        catch { if (transaction.Connection != null) transaction.Rollback(); throw; }
-                    }
-                }
-            }
-            catch (ErrorDeAcceso ex) { return Content(ex.Estado, new { error = ex.Message }); }
-            catch (Exception) { return Content(HttpStatusCode.InternalServerError, new { error = "No se pudo eliminar el recibo. No se guardó ningún cambio." }); }
         }
     }
 }

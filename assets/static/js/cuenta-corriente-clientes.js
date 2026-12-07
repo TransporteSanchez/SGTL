@@ -14,6 +14,7 @@
     var pendientes = [];
     var comprobanteActualId = null;
     var reciboOperacion = null;
+    var reciboEditandoId = null;
     var comprobanteOperacion = null;
     var comprobanteTipo = null;
     var comprobanteModo = null;
@@ -341,6 +342,10 @@
                     : 'No se puede imputar ' + nombreImputacion + ': ya está aplicado por completo';
         var botones = [
             window.SGTL.botonFila('ver', { id: id, datos: { tipo: tipo } }),
+            window.SGTL.botonFila('editar', {
+                id: id, texto: 'Editar recibo', deshabilitado: !esRecibo || anulado,
+                motivo: anulado ? 'No se puede editar el recibo: está anulado' : 'No se puede editar el comprobante'
+            }),
             window.SGTL.botonFila('pdf', { id: id, texto: 'Ver PDF', deshabilitado: !tipo, motivo: 'No se puede ver el PDF: este tipo de comprobante no tiene' })
         ];
         if (mostrarImputacion) botones.push(window.SGTL.botonFila('siguiente', {
@@ -729,6 +734,51 @@
         }).join('') || '<tr><td colspan="6" class="cc-empty">El recibo no tiene comprobantes aplicados.</td></tr>';
     }
 
+    function abrirEditarRecibo(id) {
+        apiGet('/recibos/' + id).then(function (recibo) {
+            presentarReciboSoloLectura(recibo);
+            reciboEditandoId = id;
+            porId('modalNuevoReciboTitulo').textContent = 'Editar recibo ' + recibo.Numero;
+            ['reciboFecha', 'reciboFormaPago', 'reciboReferencia', 'reciboObservaciones'].forEach(function (campo) {
+                porId(campo).disabled = false;
+            });
+            var calendario = porId('reciboFecha')._flatpickr;
+            if (calendario) calendario.altInput.disabled = false;
+            limitarFecha('reciboFecha', 'maxDate', hoyIso());
+            porId('reciboMensaje').textContent = 'Podés modificar la fecha, la forma de pago, la referencia y las observaciones. Las imputaciones y el importe no cambian.';
+            var boton = porId('btnEmitirRecibo');
+            boton.classList.remove('d-none');
+            boton.disabled = false;
+            boton.innerHTML = '<i class="bi bi-check-circle me-1" aria-hidden="true"></i>Guardar';
+            porId('btnCerrarRecibo').textContent = 'Cancelar';
+            porId('modalNuevoRecibo').classList.remove('cc-solo-lectura');
+        }).catch(function (ex) {
+            window.SGTL.toastError(textoError(ex, 'No se pudo abrir el recibo. Probá de nuevo.'));
+        });
+    }
+    function guardarEdicionRecibo() {
+        var error = porId('reciboError');
+        var fechaRecibo = porId('reciboFecha').value;
+        error.textContent = '';
+        if (!fechaRecibo) { error.textContent = 'Completá la fecha del recibo.'; return; }
+        if (fechaRecibo > hoyIso()) { error.textContent = 'La fecha del recibo no puede ser futura.'; return; }
+        if (!validarReferenciaRecibo()) return;
+        var listo = window.SGTL.procesando('#btnEmitirRecibo');
+        apiPut('/recibos/' + reciboEditandoId, {
+            Fecha: fechaRecibo,
+            FormaPago: porId('reciboFormaPago').value,
+            Referencia: porId('reciboReferencia').value.trim() || null,
+            Observaciones: porId('reciboObservaciones').value.trim() || null
+        }).then(function (recibo) {
+            listo();
+            cerrarModalYNotificar('modalNuevoRecibo', 'Recibo ' + recibo.Numero + ' guardado.');
+            cargarCuenta(paginaActual);
+        }).catch(function (ex) {
+            listo();
+            error.textContent = textoError(ex, 'No se pudo guardar el recibo. Probá de nuevo.');
+        });
+    }
+
     function nombreComprobanteActual() {
         var item = buscarComprobante(Number(comprobanteActualId));
         return item && item.Comprobante ? 'el recibo ' + item.Comprobante : 'el recibo';
@@ -841,6 +891,7 @@
     function abrirNuevoRecibo() {
         var cliente = clienteActual();
         reciboOperacion = nuevaClave();
+        reciboEditandoId = null;
         porId('modalNuevoReciboTitulo').textContent = 'Registrar recibo';
         porId('modalNuevoReciboSubtitulo').classList.remove('d-none');
         seleccionarClienteFormulario('reciboCliente', cliente && cliente.ClienteID);
@@ -914,6 +965,7 @@
         return aplicaciones;
     }
     function emitirRecibo() {
+        if (reciboEditandoId) { guardarEdicionRecibo(); return; }
         var cliente = clienteReciboActual();
         var error = porId('reciboError');
         error.textContent = '';
@@ -1117,6 +1169,25 @@
         porId('cmpError').textContent = '';
         actualizarResumenNotaCredito();
     }
+    function esTipoInterno(tipo) {
+        return ['FAC', 'NC', 'ND', 'REC'].indexOf(tipo) < 0;
+    }
+    function cargarReferenciaDebito(clienteId) {
+        var selector = porId('cmpReferencia');
+        var tipo = comprobanteTipo;
+        var operacion = comprobanteOperacion;
+        selector.innerHTML = '<option value="">Sin vincular</option>';
+        porId('cmpReferenciaGrupo').classList.toggle('d-none', !esTipoInterno(tipo));
+        if (!esTipoInterno(tipo) || !clienteId) return Promise.resolve();
+        return apiGet('/clientes/' + clienteId + '/facturas-referencia').then(function (comprobantes) {
+            var cliente = clienteComprobanteActual();
+            if (comprobanteOperacion !== operacion || comprobanteTipo !== tipo || !cliente || cliente.ClienteID !== clienteId) return;
+            var internos = comprobantes.filter(function (item) { return esTipoInterno(item.Tipo); });
+            selector.insertAdjacentHTML('beforeend', internos.map(function (item) {
+                return '<option value="' + item.ComprobanteID + '">' + escapar(item.Numero) + '</option>';
+            }).join(''));
+        });
+    }
     function cargarFacturasReferencia(modo, clienteId) {
         var grupoReferencia = porId('cmpReferenciaGrupo');
         var grupoAplicaciones = porId('cmpAplicacionesGrupo');
@@ -1126,7 +1197,7 @@
         grupoReferencia.classList.add('d-none');
         if (modo !== 'credito') {
             grupoAplicaciones.classList.add('d-none');
-            return Promise.resolve();
+            return modo === 'debito' ? cargarReferenciaDebito(clienteId) : Promise.resolve();
         }
         grupoAplicaciones.classList.remove('d-none');
         if (!clienteId) {
@@ -1272,7 +1343,7 @@
         if (!cliente) { error.textContent = 'Seleccioná un cliente para emitir el comprobante.'; return; }
         var emision = porId('cmpFechaEmision').value;
         var vencimiento = comprobanteModo === 'credito' ? null : porId('cmpFechaVencimiento').value;
-        var referencia = null;
+        var referencia = comprobanteModo === 'debito' ? Number(porId('cmpReferencia').value) || null : null;
         var concepto = porId('cmpConcepto').value.trim();
         var importeInvalido = comprobanteModo === 'credito' && !porId('cmpSinImputar').checked
             ? primerMontoInvalido([
@@ -1816,6 +1887,7 @@
             var id = Number(boton.getAttribute('data-id'));
             var accion = boton.getAttribute('data-accion');
             if (accion === 'ver') verComprobante(id, boton.getAttribute('data-tipo'));
+            else if (accion === 'editar') abrirEditarRecibo(id);
             else if (accion === 'pdf') verComprobantePDF(id);
             else if (accion === 'siguiente') abrirImputarCredito(id);
             else if (accion === 'anular') anularReciboActual(id);
