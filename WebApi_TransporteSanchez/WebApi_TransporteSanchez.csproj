@@ -423,6 +423,7 @@
     <Compile Include="Controllers\CuentaCorrienteController.cs" />
     <Compile Include="Controllers\FacturasController.cs" />
     <Compile Include="Controllers\RecibosController.cs" />
+    <Compile Include="Controllers\EnviosFacturacionController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\LogoutController.cs" />
     <Compile Include="Controllers\ProformasController.cs" />

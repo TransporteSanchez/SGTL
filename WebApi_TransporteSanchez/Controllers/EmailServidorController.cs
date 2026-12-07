@@ -239,6 +239,14 @@ namespace WebApi_TransporteSanchez.Controllers
         public string Perfil { get; set; }
         public string Remitente { get; set; }
         public string UrlLogin { get; set; }
+        public string Asunto { get; set; }
+        public string CuerpoHtml { get; set; }
+    }
+
+    public sealed class AdjuntoEmail
+    {
+        public string Nombre { get; set; }
+        public byte[] Contenido { get; set; }
     }
 
     public sealed class PruebaEmailEntrada
@@ -278,6 +286,8 @@ namespace WebApi_TransporteSanchez.Controllers
             string cuerpoHtml,
             CancellationToken ct);
         Task<bool> EnviarPruebaAsync(int id, string destino, string usuario, CancellationToken ct);
+        Task<string> EnviarConAdjuntosAsync(int id, string destino, string asunto, string cuerpoHtml,
+            IEnumerable<AdjuntoEmail> adjuntos, CancellationToken ct);
     }
 
     public sealed class ValidacionEmailException : Exception

@@ -36,7 +36,7 @@ FROM dbo.EmailServidor";
         private const string ConsultaAsignacion = @"
 SELECT a.Modulo, p.[Service], p.Es_id AS EmailServidorID,
        p.[Name] AS Perfil, p.CredentialFromMailAddres AS Remitente,
-       a.UrlLogin
+       a.UrlLogin, p.Asunto, p.CuerpoHtml
 FROM dbo.CONFIGURACION_EMAIL_MODULO AS a
 INNER JOIN dbo.EmailServidor AS p ON p.[Service] = a.[Service]
 WHERE a.Modulo = @modulo;";
@@ -237,16 +237,7 @@ SELECT CAST(CASE WHEN EXISTS (
 
         public async Task<bool> EnviarPruebaAsync(int id, string destino, string usuario, CancellationToken ct)
         {
-            PerfilParaPrueba perfil;
-            using (var db = new SGTLAuditContext(conexion))
-            {
-                perfil = await db.Database.SqlQuery<PerfilParaPrueba>(@"
-SELECT SmtpHost, SmtpPort, CredentialFromMailAddres, CredentialFromMailPassProtegida,
-       COALESCE(NULLIF(LTRIM(RTRIM(NombreRemitente)), N''), [Name]) AS NombreRemitente,
-       Asunto, CuerpoHtml, " + ModoSql + @"
-FROM dbo.EmailServidor
-WHERE Es_id = @id;", P("@id", SqlDbType.Int, id)).SingleOrDefaultAsync(ct);
-            }
+            var perfil = await LeerPerfilParaEnvioAsync(id, ct);
             if (perfil == null) return false;
 
             ValidarServidor(perfil.SmtpHost, perfil.SmtpPort);
@@ -271,6 +262,45 @@ WHERE Es_id = @id;", P("@id", SqlDbType.Int, id)).SingleOrDefaultAsync(ct);
             await EnviarSmtpAsync(perfil.SmtpHost, perfil.SmtpPort.Value, modo, remitente, clave, mensaje, ct);
             Auditar(usuario, "SMTP_TEST", id, "Correo de prueba aceptado por el servidor SMTP.");
             return true;
+        }
+
+        public async Task<string> EnviarConAdjuntosAsync(int id, string destino, string asunto, string cuerpoHtml,
+            IEnumerable<AdjuntoEmail> adjuntos, CancellationToken ct)
+        {
+            var perfil = await LeerPerfilParaEnvioAsync(id, ct);
+            if (perfil == null) throw new ValidacionEmailException("El perfil de e-mail asignado ya no existe.");
+
+            ValidarServidor(perfil.SmtpHost, perfil.SmtpPort);
+            var modo = ResolverModo(perfil.ModoSeguridad);
+            var remitente = ValidarCorreo(perfil.CredentialFromMailAddres, "El perfil no tiene un remitente válido.");
+            var destinatario = ValidarCorreo(destino, "Ingresá un correo de destino válido.");
+            var clave = AbrirSecreto(perfil.CredentialFromMailPassProtegida);
+
+            var cuerpo = new BodyBuilder { HtmlBody = cuerpoHtml };
+            foreach (var adjunto in adjuntos)
+                cuerpo.Attachments.Add(adjunto.Nombre, adjunto.Contenido, new ContentType("application", "pdf"));
+
+            var mensaje = new MimeMessage();
+            mensaje.From.Add(new MailboxAddress(perfil.NombreRemitente ?? "", remitente));
+            mensaje.To.Add(new MailboxAddress("", destinatario));
+            mensaje.Subject = asunto;
+            mensaje.Body = cuerpo.ToMessageBody();
+
+            await EnviarSmtpAsync(perfil.SmtpHost, perfil.SmtpPort.Value, modo, remitente, clave, mensaje, ct);
+            return mensaje.MessageId;
+        }
+
+        private async Task<PerfilParaPrueba> LeerPerfilParaEnvioAsync(int id, CancellationToken ct)
+        {
+            using (var db = new SGTLAuditContext(conexion))
+            {
+                return await db.Database.SqlQuery<PerfilParaPrueba>(@"
+SELECT SmtpHost, SmtpPort, CredentialFromMailAddres, CredentialFromMailPassProtegida,
+       COALESCE(NULLIF(LTRIM(RTRIM(NombreRemitente)), N''), [Name]) AS NombreRemitente,
+       Asunto, CuerpoHtml, " + ModoSql + @"
+FROM dbo.EmailServidor
+WHERE Es_id = @id;", P("@id", SqlDbType.Int, id)).SingleOrDefaultAsync(ct);
+            }
         }
 
         public async Task EnviarRecuperoAsync(
@@ -398,7 +428,7 @@ WHERE Es_id = @id;", P("@id", SqlDbType.Int, id)).SingleOrDefaultAsync(ct);
                 throw new ValidacionEmailException("El puerto SMTP debe estar entre 1 y 65535.");
         }
 
-        private static string ValidarCorreo(string valor, string mensaje)
+        internal static string ValidarCorreo(string valor, string mensaje)
         {
             var correo = (valor ?? "").Trim();
             if (correo.Length > 0)
