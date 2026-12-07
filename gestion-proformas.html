@@ -36,7 +36,10 @@
                                 <h1 id="tituloProformas" class="card-title h5 mb-1"><i class="bi bi-file-earmark-medical me-2" aria-hidden="true"></i>Gestionar proformas</h1>
                                 <p class="text-muted mb-0">Administración y seguimiento de proformas comerciales.</p>
                             </div>
-                            <button type="button" class="btn btn-success" onclick="nuevaProforma()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar proforma</button>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" id="btnExportarListadoProformas" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Exportar" aria-label="Exportar"><i class="bi bi-download" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-success" onclick="nuevaProforma()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar proforma</button>
+                            </div>
                         </div>
                         <div class="card-body">
                             <form id="busquedaProformaForm" class="row g-3 align-items-end mb-4" novalidate>
@@ -192,6 +195,33 @@
         </div>
     </div>
 
+    <div class="modal fade" id="modalExportarProformas" tabindex="-1" aria-labelledby="modalExportarProformasTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="modalExportarProformasTitulo">Exportar</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">El listado incluirá todas las proformas que coincidan con los filtros de la búsqueda actual, junto con el detalle de sus viajes.</p>
+                    <div id="proformasExportarResumen" class="alert alert-light border mb-0" role="status"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnVistaPreviaListadoProformas">
+                        <i class="bi bi-printer me-1" aria-hidden="true"></i>Vista previa e imprimir
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnDescargarListadoProformasExcel">
+                        <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Exportar Excel
+                    </button>
+                    <button type="button" class="btn btn-primary" id="btnDescargarListadoProformasPdf">
+                        <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Exportar PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="assets/extensions/perfect-scrollbar/perfect-scrollbar.min.js"></script>
     <script src="assets/compiled/js/app.js"></script>
     <script src="assets/static/js/components/sidebar.js"></script>
@@ -217,6 +247,7 @@
     <script src="assets/static/js/cambios-tarifa.js"></script>
     <script src="assets/extensions/sheetjs/xlsx.full.min.js"></script>
     <script src="assets/static/js/proformas-plataforma.js"></script>
+    <script src="assets/static/js/reportes-proformas.js"></script>
     <script src="assets/static/js/gestion-proformas.js"></script>
 </body>
 </html>

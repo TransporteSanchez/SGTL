@@ -221,6 +221,25 @@ namespace WebApi_TransporteSanchez.Controllers
         }
 
         [HttpGet]
+        [Route("Reporte")]
+        public IHttpActionResult Reporte([FromUri] ConsultaProformas.Filtro filtro)
+        {
+            filtro = filtro ?? new ConsultaProformas.Filtro();
+            filtro.PageSize = 0;
+            try
+            {
+                using (var db = new DbContext(Cn()))
+                {
+                    return Ok(new { items = ConsultaProformas.Buscar(db, filtro).Proformas, viajes = ConsultaProformas.Viajes(db, filtro) });
+                }
+            }
+            catch (Exception ex)
+            {
+                return Fallo(ex, "No se pudo generar el reporte de proformas.");
+            }
+        }
+
+        [HttpGet]
         [Route("{id:int}")]
         public IHttpActionResult Obtener(int id)
         {

@@ -33,6 +33,8 @@ namespace WebApi_TransporteSanchez.Proformas
             public DateTime Fecha { get; set; }
             public int ClienteID { get; set; }
             public string Cliente { get; set; }
+            public string Cuit { get; set; }
+            public DateTime? FechaVencimiento { get; set; }
             public string Destino { get; set; }
             public decimal Total { get; set; }
             public string Estado { get; set; }
@@ -50,6 +52,18 @@ namespace WebApi_TransporteSanchez.Proformas
             public int? PlataformaEsperando { get; set; }
         }
 
+        public class Viaje
+        {
+            public int Proforma_ID { get; set; }
+            public string Codigo { get; set; }
+            public string Concepto { get; set; }
+            public string Descripcion { get; set; }
+            public decimal Cantidad { get; set; }
+            public string Unidad { get; set; }
+            public decimal PrecioUnitario { get; set; }
+            public decimal Subtotal { get; set; }
+        }
+
         public class Pagina
         {
             public int Total { get; set; }
@@ -59,7 +73,7 @@ namespace WebApi_TransporteSanchez.Proformas
 
         private static readonly string Consulta = @"
 SELECT p.Proforma_ID, p.Numero, ISNULL(p.FechaEmision, p.FechaCreacion) AS Fecha,
-       p.ClienteID, p.Cli_RazonSocial AS Cliente, p.Destino,
+       p.ClienteID, p.Cli_RazonSocial AS Cliente, p.Cli_CUIT AS Cuit, p.FechaVencimiento, p.Destino,
        ISNULL(p.TotalGeneral, p.ImporteTotal) AS Total, p.Estado, p.Usu_Alta AS UsuarioCreador,
        p.Tipo_Proforma, pl.Nombre AS Plataforma, p.Plataforma_Numero, fa.FacturaID, fa.Factura, p.Plataforma_Reclamo_Fecha AS ReclamoFecha,
        sit.PlataformaLineas, sit.PlataformaPorCorregir, sit.PlataformaPorRevisar, sit.PlataformaPorReclamar, sit.PlataformaEsperando
@@ -83,10 +97,9 @@ OUTER APPLY (
             { "usuario", "p.Usu_Alta" }
         };
 
-        public static Pagina Buscar(DbContext db, Filtro filtro)
+        private static string Donde(Filtro filtro, Dictionary<string, object> valores)
         {
             var donde = new StringBuilder(" WHERE 1 = 1");
-            var valores = new Dictionary<string, object>();
 
             void Agregar(string condicion, string parametro, object valor)
             {
@@ -103,6 +116,13 @@ OUTER APPLY (
             if (filtro.Desde.HasValue) Agregar(Columnas["fecha"] + " >= @desde", "@desde", filtro.Desde.Value.Date);
             if (filtro.Hasta.HasValue) Agregar(Columnas["fecha"] + " < @hasta", "@hasta", filtro.Hasta.Value.Date.AddDays(1));
             if (filtro.SoloGeneradas) donde.Append(" AND p.Estado <> 'Borrador'");
+            return donde.ToString();
+        }
+
+        public static Pagina Buscar(DbContext db, Filtro filtro)
+        {
+            var valores = new Dictionary<string, object>();
+            string donde = Donde(filtro, valores);
 
             int total = db.Database.SqlQuery<int>("SELECT COUNT(*) FROM dbo.PROFORMAS p" + donde, Parametros(valores)).Single();
             bool todas = filtro.PageSize <= 0;
@@ -118,6 +138,19 @@ OUTER APPLY (
                     Consulta + donde + Orden(filtro) + " OFFSET @desplazamiento ROWS FETCH NEXT @cantidad ROWS ONLY",
                     Parametros(valores)).ToList()
             };
+        }
+
+        public static Dictionary<int, List<Viaje>> Viajes(DbContext db, Filtro filtro)
+        {
+            var valores = new Dictionary<string, object>();
+            string donde = Donde(filtro, valores);
+            return db.Database.SqlQuery<Viaje>(@"
+SELECT d.Proforma_ID, d.Codigo, d.Concepto, d.Descripcion, ISNULL(d.Cantidad, 0) AS Cantidad, d.Unidad,
+       ISNULL(d.PrecioUnitario, 0) AS PrecioUnitario, ISNULL(d.Subtotal, 0) AS Subtotal
+FROM dbo.PROFORMA_DETALLE d
+JOIN dbo.PROFORMAS p ON p.Proforma_ID = d.Proforma_ID" + donde + @" AND LTRIM(d.Codigo) LIKE 'V%'
+ORDER BY d.Proforma_ID, d.Orden", Parametros(valores)).ToList()
+                .GroupBy(v => v.Proforma_ID).ToDictionary(g => g.Key, g => g.ToList());
         }
 
         private static string Orden(Filtro filtro)

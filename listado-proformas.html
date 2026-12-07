@@ -112,6 +112,33 @@
         </div>
     </div>
 
+    <div class="modal fade" id="modalExportarProformas" tabindex="-1" aria-labelledby="modalExportarProformasTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="modalExportarProformasTitulo">Exportar</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">El listado incluirá todas las proformas que coincidan con los filtros de la búsqueda actual, junto con el detalle de sus viajes.</p>
+                    <div id="proformasExportarResumen" class="alert alert-light border mb-0" role="status"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnVistaPreviaListadoProformas">
+                        <i class="bi bi-printer me-1" aria-hidden="true"></i>Vista previa e imprimir
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnDescargarListadoProformasExcel">
+                        <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Exportar Excel
+                    </button>
+                    <button type="button" class="btn btn-primary" id="btnDescargarListadoProformasPdf">
+                        <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Exportar PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="assets/extensions/perfect-scrollbar/perfect-scrollbar.min.js"></script>
     <script src="assets/compiled/js/app.js"></script>
     <script src="assets/static/js/components/sidebar.js"></script>
@@ -129,6 +156,8 @@
     <script src="assets/static/js/empresa-datos.js"></script>
     <script src="assets/static/js/proforma-pdf.js"></script>
     <script src="assets/static/js/proforma-email.js"></script>
+    <script src="assets/extensions/sheetjs/xlsx.full.min.js"></script>
+    <script src="assets/static/js/reportes-proformas.js"></script>
     <script src="assets/static/js/proforma-detalle.js"></script>
     <script src="assets/static/js/listado-proformas.js"></script>
 </body>

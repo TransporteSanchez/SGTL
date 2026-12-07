@@ -4,6 +4,7 @@
     var COLUMNAS = 7;
     var tamanio = 15;
     var pedido = 0;
+    var total = 0;
     var proformas = [];
     var orden;
 
@@ -60,6 +61,7 @@
         consultar(pagina, tamanio, 'No se pudieron cargar las proformas. Revisá la conexión y probá de nuevo.').then(function (datos) {
             if (numero !== pedido) return;
             proformas = datos.items;
+            total = datos.total;
             if (datos.items.length) SGTL.tabla.llenar('#filasProformas', datos.items.map(fila).join(''));
             else SGTL.tabla.vacia('#filasProformas', COLUMNAS);
             SGTL.tabla.paginacion('#paginacionProformas', {
@@ -77,17 +79,33 @@
         });
     }
 
-    function exportar() {
-        var listo = SGTL.procesando('#exportarProformas');
-        consultar(1, 0, 'No se pudo exportar. Revisá la conexión y probá de nuevo.').then(function (datos) {
+    function textoElegido(id) {
+        var select = porId(id);
+        return select.options[select.selectedIndex].text;
+    }
+
+    function filtrosReporteProformas() {
+        var lista = [];
+        var fecha = SGTL.valorRango('#proformaFecha');
+        if (porId('proformaNumero').value.trim()) lista.push('Número: ' + porId('proformaNumero').value.trim());
+        if (porId('proformaCliente').value) lista.push('Cliente: ' + textoElegido('proformaCliente'));
+        if (porId('proformaEstado').value) lista.push('Estado: ' + porId('proformaEstado').value);
+        if (porId('proformaTipo').value) lista.push('Tipo: ' + textoElegido('proformaTipo'));
+        if (fecha) lista.push('Fecha: ' + SGTL.fecha(fecha.desde) + ' a ' + SGTL.fecha(fecha.hasta));
+        if (porId('proformaUsuario').value.trim()) lista.push('Usuario: ' + porId('proformaUsuario').value.trim());
+        return lista.join(' | ') || 'Sin filtros';
+    }
+
+    function abrirExportacionProformas() {
+        porId('proformasExportarResumen').textContent = 'Proformas: ' + total + '. ' + filtrosReporteProformas();
+        SGTL.modal('#modalExportarProformas', 'show');
+    }
+
+    function exportarReporteProformas(formato, boton) {
+        var listo = SGTL.procesando(boton, 'Generando…');
+        ReportesProformas.descargar(formato, filtros(), filtrosReporteProformas()).then(function () {
             listo();
-            if (!datos.items.length) return SGTL.toastError('No hay proformas para exportar con los filtros elegidos.');
-            SGTL.descargarCSV('Listado_Proformas.csv',
-                ['Número', 'Cliente', 'Fecha', 'Destino', 'Total', 'Estado', 'Comprobante', 'Plataforma', 'Usuario'],
-                datos.items.map(function (proforma) {
-                    return [proforma.Numero, proforma.Cliente, SGTL.fecha(proforma.Fecha), proforma.Destino, SGTL.monto(proforma.Total),
-                        proforma.Estado, proforma.Factura, enPlataforma(proforma), proforma.UsuarioCreador];
-                }));
+            SGTL.modal('#modalExportarProformas', 'hide');
         }, function (error) {
             listo();
             SGTL.toastError(error.mensajeUsuario);
@@ -119,7 +137,12 @@
         evento.preventDefault();
         buscar(1);
     });
-    porId('exportarProformas').addEventListener('click', exportar);
+    porId('exportarProformas').addEventListener('click', abrirExportacionProformas);
+    porId('btnVistaPreviaListadoProformas').addEventListener('click', function () {
+        ReportesProformas.verPdf(filtros(), filtrosReporteProformas());
+    });
+    porId('btnDescargarListadoProformasExcel').addEventListener('click', function () { exportarReporteProformas('excel', this); });
+    porId('btnDescargarListadoProformasPdf').addEventListener('click', function () { exportarReporteProformas('pdf', this); });
     porId('filasProformas').addEventListener('click', function (evento) {
         var boton = evento.target.closest('[data-accion]');
         if (!boton) return;

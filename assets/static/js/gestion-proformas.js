@@ -259,6 +259,35 @@ function errorGrilla(mensaje) {
     SGTL.tabla.paginacion('#paginacion', { total: 0 });
     SGTL.toastError(mensaje || 'No se pudieron cargar las proformas. Revisá la conexión y probá de nuevo.');
 }
+function textoElegido(id) {
+    var select = document.getElementById(id);
+    return select.options[select.selectedIndex].text;
+}
+function filtrosReporteProformas() {
+    var filtros = [];
+    var rango = SGTL.valorRango('#fFecha');
+    if (val('fNumero').trim()) filtros.push('Número: ' + val('fNumero').trim());
+    if (val('fCliente')) filtros.push('Cliente: ' + textoElegido('fCliente'));
+    if (val('fEstado')) filtros.push('Estado: ' + val('fEstado'));
+    if (val('fTipo')) filtros.push('Tipo: ' + textoElegido('fTipo'));
+    if (rango) filtros.push('Fecha: ' + SGTL.fecha(rango.desde) + ' a ' + SGTL.fecha(rango.hasta));
+    if (val('fUsuario').trim()) filtros.push('Usuario: ' + val('fUsuario').trim());
+    return filtros.join(' | ') || 'Sin filtros';
+}
+function abrirExportacionProformas() {
+    document.getElementById('proformasExportarResumen').textContent = 'Proformas: ' + profState.total + '. ' + filtrosReporteProformas();
+    SGTL.modal('#modalExportarProformas', 'show');
+}
+function exportarReporteProformas(formato, boton) {
+    var listo = SGTL.procesando(boton, 'Generando…');
+    ReportesProformas.descargar(formato, parametrosBusquedaProformas(1, 0).toString(), filtrosReporteProformas()).then(function () {
+        listo();
+        SGTL.modal('#modalExportarProformas', 'hide');
+    }, function (error) {
+        listo();
+        SGTL.toastError(error.mensajeUsuario);
+    });
+}
 
 var cambiosTarifa = [];
 var cambiosTarifaCargados = false;
@@ -675,6 +704,12 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     $('#fEstado, #fTipo, #fCliente').on('change', function () { buscarProformas(1); });
     $('#busquedaProformaForm').on('submit', function (evento) { evento.preventDefault(); buscarProformas(1); });
+    $('#btnExportarListadoProformas').on('click', abrirExportacionProformas);
+    $('#btnVistaPreviaListadoProformas').on('click', function () {
+        ReportesProformas.verPdf(parametrosBusquedaProformas(1, 0).toString(), filtrosReporteProformas());
+    });
+    $('#btnDescargarListadoProformasExcel').on('click', function () { exportarReporteProformas('excel', this); });
+    $('#btnDescargarListadoProformasPdf').on('click', function () { exportarReporteProformas('pdf', this); });
     $('#cuerpoProformas')
         .on('click', '[data-accion="ver"]', function () { verProforma($(this).data('id')); })
         .on('click', '[data-accion="editar"]', function () { editarProforma($(this).data('id')); })
