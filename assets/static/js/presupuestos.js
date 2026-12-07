@@ -44,6 +44,7 @@
     let calculandoRuta = false;
     let minutosRuta = null;
     let solicitudRuta = 0;
+    let pedidoImporte = 0;
     let ordenListado;
     let presupuestoCambioEstado = null;
     let guardandoCambioEstado = false;
@@ -181,7 +182,6 @@
             tipo: tipo,
             clienteId: Number(clienteId),
             clienteNombre: cliente.Razon_Social,
-            modalPadre: '#modalPresupuesto',
             alCrear: registro => {
                 catalogos[lista] = catalogos[lista]
                     .filter(item =>
@@ -436,9 +436,57 @@
             'La tarifa se determina según el cliente, la fecha, el camión y la distancia.';
 
         el('avisoCalculoPresupuesto').textContent =
-            'El importe se calcula al guardar el presupuesto.';
+            'Completá cliente, recorrido, camión, tarifa e inicio para ver el importe.';
 
         actualizarBotonGuardar();
+        calcularImporte();
+    }
+
+    async function calcularImporte() {
+        const pedido = ++pedidoImporte;
+        const datos = {
+            tarifa: el('tipoTarifaPresupuesto').value,
+            fechaInicio: el('inicioPresupuesto').value,
+            camionId: el('camionPresupuesto').value,
+            km: distanciaRuta,
+            clienteId: el('clientePresupuesto').value,
+            origenId: el('origenPresupuesto').value,
+            destinoId: el('destinoPresupuesto').value,
+            presupuesto: true,
+            presupuestoId: el('presupuestoId').value || 0
+        };
+
+        if (!datos.tarifa || !datos.fechaInicio || !datos.camionId ||
+            !datos.clienteId || !(distanciaRuta > 0)) {
+            return;
+        }
+
+        el('avisoCalculoPresupuesto').textContent = 'Calculando el importe…';
+
+        try {
+            const r = await SGTL.ajax({
+                url: SGTL.api + '/Tarifario/Calcular',
+                type: 'GET',
+                data: datos
+            }, 'No se pudo calcular el importe. Probá de nuevo.');
+
+            if (pedido !== pedidoImporte) return;
+
+            const linea = r.Orden && r.Orden.Linea || '';
+
+            el('importePresupuesto').value = SGTL.monto(r.Importe);
+            el('tarifaDetallePresupuesto').textContent = r.TarifaDetalle + '.';
+            el('vueltaPresupuestoLinea').textContent = linea;
+            el('vueltaPresupuestoLinea').classList.toggle('d-none', !linea);
+            el('avisoCalculoPresupuesto').textContent = 'El importe se confirma al guardar.';
+        } catch (error) {
+            if (pedido !== pedidoImporte) return;
+
+            const respuesta = error.xhr && error.xhr.responseJSON;
+
+            el('avisoCalculoPresupuesto').textContent =
+                respuesta && respuesta.Mensaje || error.mensajeUsuario;
+        }
     }
 
     function actualizarFechas() {
@@ -2138,11 +2186,6 @@
         invalidarImporte();
         cargarCatalogos();
         buscar();
-
-        window.SGTLPresupuestos = {
-            cargarDatos: cargarDatos,
-            establecerDistancia: establecerDistancia
-        };
     }
 
     if (document.readyState === 'loading') {

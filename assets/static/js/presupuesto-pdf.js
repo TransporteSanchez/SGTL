@@ -132,7 +132,7 @@
         y += 4;
         doc.setFillColor(242, 245, 255);
         doc.roundedRect(margen, y, ancho, 18, 2, 2, 'F');
-        escribir('Total (ARS)', margen + 5, y + 11, 12, true);
+        escribir('Importe sin IVA (ARS)', margen + 5, y + 11, 12, true);
         const importe = texto(SGTL.monto(p.importe));
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(16);

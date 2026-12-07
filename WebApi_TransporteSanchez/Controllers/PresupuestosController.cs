@@ -271,6 +271,18 @@ namespace WebApi_TransporteSanchez.Controllers
             }
         }
 
+        private static void Auditar(SGTLAuditContext db, string accion, int id, string antes, string despues)
+        {
+            db.Database.ExecuteSqlCommand(
+                @"INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
+                VALUES (GETDATE(), @usuario, @accion, N'PRESUPUESTOS', @clave, @antes, @despues, N'Presupuestos')",
+                new SqlParameter("@usuario", db.UsuarioAuditoria),
+                new SqlParameter("@accion", accion),
+                new SqlParameter("@clave", "Presupuesto_ID=" + id.ToString(CultureInfo.InvariantCulture)),
+                new SqlParameter("@antes", SqlDbType.NVarChar, -1) { Value = (object)antes ?? DBNull.Value },
+                new SqlParameter("@despues", SqlDbType.NVarChar, -1) { Value = (object)despues ?? DBNull.Value });
+        }
+
         private const string Consulta = @"
            FROM dbo.PRESUPUESTOS p
            LEFT JOIN dbo.VIAJES v ON v.Viaje_ID = p.ViajeID
@@ -560,12 +572,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 {
                     var menus = PermisosAdministracion.Menus(db, usuario);
 
-                    if (!PermisosAdministracion.Tiene(
-                        usuario,
-                        menus,
-                        "Presupuestos",
-                        "Gestión de presupuestos",
-                        "Gestionar presupuestos"))
+                    if (!PermisosAdministracion.Tiene(usuario, menus, "Presupuestos"))
                     {
                         return Content(HttpStatusCode.Forbidden, new
                         {
@@ -1120,33 +1127,9 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     mensajeOrden = OrdenDelDia.QuePasa(plan);
 
-                    db.Database.ExecuteSqlCommand(
-                        @"INSERT INTO dbo.AUDITORIA(Fecha, Usuario, Accion, Entidad, Clave,Valores_Anteriores, Valores_Nuevos, Origen)
-                        VALUES
-                        (GETDATE(), @usuario, N'UPDATE', N'PRESUPUESTOS',@clave, @antes, @despues, N'Presupuestos')",
-                        new SqlParameter("@usuario", db.UsuarioAuditoria),
-                        new SqlParameter(
-                            "@clave",
-                            "Presupuesto_ID="
-                                + id.ToString(CultureInfo.InvariantCulture)
-                        ),
-                        new SqlParameter("@antes", SqlDbType.NVarChar, -1)
-                        {
-                            Value = JsonConvert.SerializeObject(new
-                            {
-                                Estado = fila.Estado,
-                                ViajeID = fila.ViajeID
-                            })
-                        },
-                        new SqlParameter("@despues", SqlDbType.NVarChar, -1)
-                        {
-                            Value = JsonConvert.SerializeObject(new
-                            {
-                                Estado = fila.Estado,
-                                ViajeID = viaje.Viaje_ID
-                            })
-                        }
-                    );
+                    Auditar(db, "UPDATE", id,
+                        JsonConvert.SerializeObject(new { fila.Estado, fila.ViajeID }),
+                        JsonConvert.SerializeObject(new { fila.Estado, ViajeID = viaje.Viaje_ID }));
 
                     tx.Commit();
                 }
@@ -1493,40 +1476,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         }
                     }
 
-                    db.Database.ExecuteSqlCommand(
-                        @"INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
-                        VALUES
-                        (GETDATE(), @usuario, @accion, N'PRESUPUESTOS', @clave, @antes, @despues, N'Presupuestos')",
-                        new SqlParameter(
-                            "@usuario",
-                            db.UsuarioAuditoria
-                        ),
-                        new SqlParameter(
-                            "@accion",
-                            anterior == null ? "INSERT" : "UPDATE"
-                        ),
-                        new SqlParameter(
-                            "@clave",
-                            "Presupuesto_ID=" +
-                                id.ToString(CultureInfo.InvariantCulture)
-                        ),
-                        new SqlParameter(
-                            "@antes",
-                            SqlDbType.NVarChar,
-                            -1)
-                        {
-                            Value = anterior == null
-                                ? (object)DBNull.Value
-                                : anterior.Datos
-                        },
-                        new SqlParameter(
-                            "@despues",
-                            SqlDbType.NVarChar,
-                            -1)
-                        {
-                            Value = json
-                        }
-                    );
+                    Auditar(db, anterior == null ? "INSERT" : "UPDATE", id, anterior?.Datos, json);
 
                     tx.Commit();
 
@@ -1734,17 +1684,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         fila.FechaAlta
                     });
 
-                    db.Database.ExecuteSqlCommand(
-                        @"INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
-                        VALUES
-                        (GETDATE(), @usuario, N'DELETE', N'PRESUPUESTOS', @clave, @antes, NULL, N'Presupuestos')",
-                        new SqlParameter("@usuario", db.UsuarioAuditoria),
-                        new SqlParameter("@clave", "Presupuesto_ID="
-                            + id.ToString(CultureInfo.InvariantCulture)),
-                        new SqlParameter("@antes", SqlDbType.NVarChar, -1)
-                        {
-                            Value = anteriores
-                        });
+                    Auditar(db, "DELETE", id, anteriores, null);
 
                     tx.Commit();
 
@@ -2266,31 +2206,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         Datos = datosActuales
                     });
 
-                    db.Database.ExecuteSqlCommand(
-                        @"INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
-                        VALUES
-                        (GETDATE(), @usuario, N'UPDATE', N'PRESUPUESTOS', @clave, @antes, @despues, N'Presupuestos')",
-                        new SqlParameter("@usuario", db.UsuarioAuditoria),
-                        new SqlParameter(
-                            "@clave",
-                            "Presupuesto_ID="
-                                + id.ToString(CultureInfo.InvariantCulture)
-                        ),
-                        new SqlParameter(
-                            "@antes",
-                            SqlDbType.NVarChar,
-                            -1)
-                        {
-                            Value = antes
-                        },
-                        new SqlParameter(
-                            "@despues",
-                            SqlDbType.NVarChar,
-                            -1)
-                        {
-                            Value = despues
-                        }
-                    );
+                    Auditar(db, "UPDATE", id, antes, despues);
 
                     var orden = plan == null
                         ? null

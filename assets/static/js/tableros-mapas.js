@@ -122,7 +122,7 @@
             return '<tr><td class="text-center">' + escapar(v.Viaje_ID) + '</td><td class="text-nowrap">' + escapar(fin ? SGTL.fecha(fin) : '—') +
                 '</td><td>' + escapar(v.Cliente) + '</td><td>' + escapar(v.Origen || 'Sin origen') + ' → ' + escapar(v.Destino || 'Sin destino') +
                 '</td><td>' + SGTL.estadoViaje(v.Estado) + '</td><td class="text-center">' +
-                SGTL.botonFila('ver', { deshabilitado: true, motivo: 'El detalle entra con Viajes.' }) + '</td></tr>';
+                SGTL.botonFila('ver', { id: v.Viaje_ID }) + '</td></tr>';
         }).join(''));
     }
     function seleccionar(e, f) {

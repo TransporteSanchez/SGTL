@@ -152,8 +152,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 using (var db = new SGTLAuditContext(ConnectionStringHelper.GetConnectionString("SGTLEntities")))
                 {
                     var menus = PermisosAdministracion.Menus(db, usuario);
-                    if (!PermisosAdministracion.Tiene(usuario, menus,
-                        "Presupuestos", "Gestión de presupuestos", "Gestionar presupuestos"))
+                    if (!PermisosAdministracion.Tiene(usuario, menus, "Presupuestos"))
                         return Content(HttpStatusCode.Forbidden, new { Message = "No tenés permiso para acceder a presupuestos." });
                     return await accion(db, usuario.Nombre_Usuario);
                 }
