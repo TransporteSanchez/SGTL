@@ -13,10 +13,10 @@
       payload = payload.replace(/-/g, '+').replace(/_/g, '/');
       while (payload.length % 4) payload += '=';
       var datos = JSON.parse(decodeURIComponent(escape(atob(payload))));
-      if (!datos.exp) return false;                 
-      return (datos.exp * 1000) <= Date.now();       
+      if (!datos.exp) return false;
+      return (datos.exp * 1000) <= Date.now();
     } catch (e) {
-      return true;                                   
+      return true;
     }
   }
 
@@ -76,7 +76,7 @@ function markActiveSidebarItem() {
           <div class="d-flex justify-content-between align-items-center">
               <div class="logo">
                   <a href="index.html">
-                    <img src="./assets/static/images/logo/sgtl-logo.png" alt="Logo de SGTL" style="width: 220px; max-width: 100%; height: auto;">
+                      <img src="./assets/static/images/logo/sgtl-logo.png" alt="Logo de SGTL" style="width: 220px; max-width: 100%; height: auto;">
                   </a>
               </div>
               <div class="sidebar-toggler x">
@@ -137,7 +137,7 @@ function aplicarPermisos() {
   if (permisosAplicados) return;
   var username = null;
   try { username = localStorage.getItem('username'); } catch (e) { }
-  if (!username) return; 
+  if (!username) return;
   permisosAplicados = true;
   fetch((window.SGTL ? SGTL.api : API_PERM) + '/Usuarios/MenusPermitidos', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } })
     .then(function (r) { if (r.status === 401) irAlLogin(); if (!r.ok) throw new Error('perm'); return r.json(); })
@@ -174,7 +174,7 @@ function filtrarSidebarPermisos(permitidas) {
 function guardaAccesoPagina(permitidas) {
   var actual = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
   if (!actual || actual === 'login.html') return;
-  if (permitidas.indexOf(actual) !== -1) return; 
+  if (permitidas.indexOf(actual) !== -1) return;
   if (permitidas.length) { window.location.replace(permitidas[0]); }
   else { alert('No tenés pantallas asignadas. Contactá al administrador.'); }
 }

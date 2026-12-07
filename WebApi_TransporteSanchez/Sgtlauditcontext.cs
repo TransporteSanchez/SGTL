@@ -169,7 +169,7 @@ namespace WebApi_TransporteSanchez
                         P("@nue", c.ValoresNuevos),
                         P("@origen", origen));
                 }
-                catch {}
+                catch { }
             }
         }
 
