@@ -99,15 +99,15 @@ function completarDatosCliente(c) {
     datosExtraCliente = { email: (c.Email || '').trim(), ciudad: '', provincia: '', cp: (c.CodigoPostal || '').trim() };
     pintarDatosCliente();
     var id = String(c.Cliente_ID || '');
-    if (window.nombreLocalidadCliente && c.ProvID && c.LocID) {
-        Promise.all([nombreLocalidadCliente(c.ProvID, c.LocID), nombreProvinciaCliente(c.ProvID)]).then(function (nombres) {
-            if (val('p_cliente') !== id) return;
-            datosExtraCliente.ciudad = nombres[0] || '';
-            datosExtraCliente.provincia = nombres[1] || '';
-            pintarDatosCliente();
-            if (window.ProformaPlataforma) ProformaPlataforma.refrescarCliente();
-        });
-    }
+    if (!c.ProvID || !c.LocID) return;
+    var provincia = API_FAC + '/Provincias/' + c.ProvID;
+    Promise.all([SGTL.ajax({ url: provincia + '/Localidades', data: { locId: c.LocID } }), SGTL.ajax({ url: provincia })]).then(function (datos) {
+        if (val('p_cliente') !== id) return;
+        datosExtraCliente.ciudad = datos[0][0].Nombre_Localidad;
+        datosExtraCliente.provincia = datos[1].Nombre_Provincia;
+        pintarDatosCliente();
+        if (window.ProformaPlataforma) ProformaPlataforma.refrescarCliente();
+    }, function () { });
 }
 
 function puedeEditarClientes() {
