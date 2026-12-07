@@ -318,6 +318,77 @@
         });
     }
 
+    var pedidoPdf = 0, volverPdf = null;
+
+    function ventanaPdf() {
+        var ventana = document.getElementById('sgtlVerPdf');
+        if (ventana) return ventana;
+        document.body.insertAdjacentHTML('beforeend',
+            '<div class="modal fade" id="sgtlVerPdf" tabindex="-1" aria-labelledby="sgtlVerPdfTitulo" aria-hidden="true">' +
+            '<div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">' +
+            '<div class="modal-header"><h2 id="sgtlVerPdfTitulo" class="modal-title h5"></h2>' +
+            '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>' +
+            '<div class="modal-body"><div data-sgtl="aviso" role="status"></div>' +
+            '<iframe class="sgtl-visor-pdf w-100 border d-none" data-sgtl="documento" title="Vista previa del PDF"></iframe></div>' +
+            '<div class="modal-footer"><button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cerrar</button>' +
+            '<button type="button" class="btn btn-outline-secondary" data-sgtl="imprimir"><i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir</button>' +
+            '<button type="button" class="btn btn-primary" data-sgtl="descargar"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Descargar PDF</button></div>' +
+            '</div></div></div>');
+        ventana = document.getElementById('sgtlVerPdf');
+        parte(ventana, 'imprimir').addEventListener('click', function () {
+            try { var marco = parte(ventana, 'documento').contentWindow; marco.focus(); marco.print(); }
+            catch (e) { avisoPdf(ventana, 'No se pudo imprimir desde acá. Usá el botón de impresión del visor del PDF.', true); }
+        });
+        ventana.addEventListener('hidden.bs.modal', function () {
+            pedidoPdf++;
+            var marco = parte(ventana, 'documento');
+            if (marco.src) URL.revokeObjectURL(marco.src);
+            marco.removeAttribute('src');
+            if (volverPdf && volverPdf.isConnected) volverPdf.focus();
+        });
+        return ventana;
+    }
+
+    function avisoPdf(ventana, texto, esError) {
+        var aviso = parte(ventana, 'aviso');
+        aviso.className = esError ? 'alert alert-light-danger' : (texto ? 'text-center text-muted py-4' : 'd-none');
+        aviso.textContent = texto;
+    }
+
+    function verPdf(opciones) {
+        var ventana = ventanaPdf(), pedido = ++pedidoPdf;
+        var marco = parte(ventana, 'documento'), imprimir = parte(ventana, 'imprimir'), descargar = parte(ventana, 'descargar');
+        var titulo = ventana.querySelector('#sgtlVerPdfTitulo');
+        volverPdf = document.activeElement;
+        titulo.textContent = opciones.titulo;
+        avisoPdf(ventana, 'Preparando el PDF…');
+        marco.classList.add('d-none');
+        imprimir.disabled = true;
+        descargar.disabled = true;
+        modal(ventana, 'show');
+        Promise.resolve().then(opciones.preparar).then(function (pdf) {
+            if (pedido !== pedidoPdf) return;
+            var url = URL.createObjectURL(pdf.blob);
+            if (pdf.titulo) titulo.textContent = pdf.titulo;
+            descargar.onclick = function () {
+                var enlace = document.createElement('a');
+                enlace.href = url;
+                enlace.download = pdf.nombre;
+                enlace.click();
+            };
+            descargar.disabled = false;
+            marco.onload = function () {
+                if (pedido !== pedidoPdf) return;
+                avisoPdf(ventana, '');
+                imprimir.disabled = false;
+            };
+            marco.src = url;
+            marco.classList.remove('d-none');
+        }, function (error) {
+            if (pedido === pedidoPdf) avisoPdf(ventana, (error && error.mensajeUsuario) || 'No se pudo generar el PDF. Probá de nuevo.', true);
+        });
+    }
+
     function normalizar(texto) {
         return String(texto == null ? '' : texto).toLowerCase()
             .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -988,6 +1059,7 @@
         marcarError: marcarError,
         limpiarError: limpiarError,
         confirmar: confirmar,
+        verPdf: verPdf,
         colorEstado: colorEstado,
         estado: estado,
         estadoViaje: estadoViaje,

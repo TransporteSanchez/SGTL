@@ -159,6 +159,10 @@ body .bi::before {
     font-weight: var(--bs-btn-font-weight);
 }
 
+.sgtl-visor-pdf {
+    height: 65vh;
+}
+
 .alert-info {
     --sgtl-aviso-icono: "\f430";
 }

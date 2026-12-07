@@ -1,5 +1,4 @@
 .req::after { content: " *"; color: #dc3545; }
 #tablaConceptos input, #tablaConceptos select { min-width: 70px; }
 .totales dt { font-weight: 500; }
-.proforma-vista-pdf { height: 65vh; }
 .proforma-reclamo-motivo { white-space: pre-line; }

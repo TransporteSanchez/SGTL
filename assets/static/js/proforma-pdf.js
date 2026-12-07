@@ -179,67 +179,14 @@
         return (error && error.mensajeUsuario) || 'No se pudo generar el PDF. Probá de nuevo.';
     }
 
-    var pedidoVista = 0, volverA = null;
-
-    function porId(id) { return document.getElementById(id); }
-
-    function ventanaVista() {
-        if (porId('vistaProforma')) return porId('vistaProforma');
-        document.body.insertAdjacentHTML('beforeend',
-            '<div class="modal fade" id="vistaProforma" tabindex="-1" aria-labelledby="vistaProformaTitulo" aria-hidden="true">' +
-            '<div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">' +
-            '<div class="modal-header"><h2 id="vistaProformaTitulo" class="modal-title h5"></h2>' +
-            '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>' +
-            '<div class="modal-body"><div id="vistaProformaAviso" role="status"></div>' +
-            '<iframe id="vistaProformaDocumento" class="proforma-vista-pdf w-100 border d-none" title="Vista previa de la proforma en PDF"></iframe></div>' +
-            '<div class="modal-footer"><button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cerrar</button>' +
-            '<button type="button" id="vistaProformaImprimir" class="btn btn-outline-secondary"><i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir</button>' +
-            '<button type="button" id="vistaProformaDescargar" class="btn btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Descargar PDF</button></div>' +
-            '</div></div></div>');
-        porId('vistaProformaImprimir').addEventListener('click', function () {
-            try { var marco = porId('vistaProformaDocumento').contentWindow; marco.focus(); marco.print(); }
-            catch (e) { avisoVista('No se pudo imprimir desde acá. Usá el botón de impresión del visor del PDF.', true); }
-        });
-        porId('vistaProforma').addEventListener('hidden.bs.modal', function () {
-            pedidoVista++;
-            var marco = porId('vistaProformaDocumento');
-            if (marco.src) URL.revokeObjectURL(marco.src);
-            marco.removeAttribute('src');
-            if (volverA && volverA.isConnected) volverA.focus();
-        });
-        return porId('vistaProforma');
-    }
-
-    function avisoVista(texto, esError) {
-        var aviso = porId('vistaProformaAviso');
-        aviso.className = esError ? 'alert alert-light-danger' : (texto ? 'text-center text-muted py-4' : 'd-none');
-        aviso.textContent = texto;
-    }
-
     window.verProformaPDF = function (id) {
-        var ventana = ventanaVista(), pedido = ++pedidoVista;
-        volverA = document.activeElement;
-        var marco = porId('vistaProformaDocumento'), imprimir = porId('vistaProformaImprimir'), descargar = porId('vistaProformaDescargar');
-        porId('vistaProformaTitulo').textContent = 'Ver PDF de la proforma';
-        avisoVista('Preparando el PDF…');
-        marco.classList.add('d-none');
-        imprimir.disabled = true;
-        descargar.disabled = true;
-        SGTL.modal(ventana, 'show');
-        preparar(id).then(function (r) {
-            if (pedido !== pedidoVista) return;
-            porId('vistaProformaTitulo').textContent = 'Ver PDF de la proforma ' + r.numero;
-            descargar.onclick = function () { r.doc.save(r.nombre); };
-            descargar.disabled = false;
-            marco.onload = function () {
-                if (pedido !== pedidoVista) return;
-                avisoVista('');
-                imprimir.disabled = false;
-            };
-            marco.src = URL.createObjectURL(r.doc.output('blob'));
-            marco.classList.remove('d-none');
-        }, function (error) {
-            if (pedido === pedidoVista) avisoVista(textoError(error), true);
+        SGTL.verPdf({
+            titulo: 'Ver PDF de la proforma',
+            preparar: function () {
+                return preparar(id).then(function (r) {
+                    return { blob: r.doc.output('blob'), nombre: r.nombre, titulo: 'Ver PDF de la proforma ' + r.numero };
+                }, function (error) { throw { mensajeUsuario: textoError(error) }; });
+            }
         });
     };
 
