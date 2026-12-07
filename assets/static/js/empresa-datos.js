@@ -1,10 +1,8 @@
 (function (window) {
     'use strict';
     function cuitConGuiones(valor) {
-        var digitos = String(valor == null ? '' : valor).replace(/\D/g, '').slice(0, 11);
-        if (digitos.length <= 2) return digitos;
-        if (digitos.length <= 10) return digitos.slice(0, 2) + '-' + digitos.slice(2);
-        return digitos.slice(0, 2) + '-' + digitos.slice(2, 10) + '-' + digitos.slice(10);
+        var texto = String(valor == null ? '' : valor).trim(), digitos = texto.replace(/\D/g, '');
+        return digitos.length === 11 ? digitos.slice(0, 2) + '-' + digitos.slice(2, 10) + '-' + digitos.slice(10) : texto;
     }
     function fechaApi(valor) {
         var dia = SGTL.fechaISO(valor);

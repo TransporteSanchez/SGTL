@@ -154,6 +154,11 @@ body .bi::before {
     --bs-alert-border-color: var(--bs-danger-border-subtle);
 }
 
+.alert-warning a:where(.btn) {
+    color: var(--bs-btn-color);
+    font-weight: var(--bs-btn-font-weight);
+}
+
 .alert-info {
     --sgtl-aviso-icono: "\f430";
 }

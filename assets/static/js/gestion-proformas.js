@@ -65,7 +65,7 @@ function cargarClientes() {
         arr.forEach(function (c) {
             var id = c.Cliente_ID || c.ClienteID || c.Id;
             var nom = c.Razon_Social || c.RazonSocial || ('Cliente ' + id);
-            var cuit = cuitConGuiones(c.CUIT_Cliente || c.CUIT || '');
+            var cuit = SGTLEmpresa.cuitConGuiones(c.CUIT_Cliente || c.CUIT);
             var etiqueta = nom + (cuit ? ' · ' + cuit : '');
             clientesMap[id] = c;
             var marca = c.Tipo_Cliente === 'Con_plataforma' ? ' data-etiqueta="Rukas"' : '';
@@ -122,16 +122,12 @@ function htmlEditarCliente() {
         ' aria-label="No se puede editar el cliente: no tenés permiso">' + enlace + '</span>';
 }
 
-function cuitConGuiones(valor) {
-    var cuit = String(valor || '').trim();
-    return window.formatearCUIT && cuit.replace(/\D/g, '').length === 11 ? formatearCUIT(cuit) : cuit;
-}
 function htmlDatosCliente(opciones) {
     opciones = opciones || {};
     var razon = val('p_cli_razon').trim();
     var nombre = val('p_cli_nombre').trim();
     var comercial = nombre && nombre.toLowerCase() !== razon.toLowerCase() ? nombre : '';
-    var cuit = cuitConGuiones(val('p_cli_cuit'));
+    var cuit = SGTLEmpresa.cuitConGuiones(val('p_cli_cuit'));
     var lugar = [datosExtraCliente.ciudad, datosExtraCliente.provincia && datosExtraCliente.provincia.toLowerCase() !== (datosExtraCliente.ciudad || '').toLowerCase() ? datosExtraCliente.provincia : '']
         .filter(Boolean).join(', ');
     var lineaLugar = [lugar, datosExtraCliente.cp ? 'CP ' + datosExtraCliente.cp : ''].filter(Boolean).join(' · ');
@@ -193,7 +189,7 @@ function volverAlMismoLugar(modal, cuerpo, desplazamiento) {
 }
 
 function actualizarOpcionCliente(id, c) {
-    var cuit = cuitConGuiones(c.CUIT_Cliente || c.CUIT || '');
+    var cuit = SGTLEmpresa.cuitConGuiones(c.CUIT_Cliente || c.CUIT);
     var etiqueta = (c.Razon_Social || c.RazonSocial || ('Cliente ' + id)) + (cuit ? ' · ' + cuit : '');
     ['p_cliente', 'fCliente'].forEach(function (selectId) {
         var opcion = document.querySelector('#' + selectId + ' option[value="' + id + '"]');
