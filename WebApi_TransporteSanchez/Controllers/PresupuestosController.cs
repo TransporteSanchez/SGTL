@@ -810,18 +810,10 @@ namespace WebApi_TransporteSanchez.Controllers
                     IsolationLevel.Serializable))
                 {
                     var fila = db.Database.SqlQuery<FilaDetalle>(
-                        @"SELECT
-                p.Presupuesto_ID AS Id,
-                p.Datos,
-                p.Estado,
-                p.ViajeID,
-                v.Estado AS ViajeEstado,
-                p.FechaAlta,
-                p.FechaModificacion
-                FROM dbo.PRESUPUESTOS p WITH (UPDLOCK, HOLDLOCK)
-                LEFT JOIN dbo.VIAJES v WITH (UPDLOCK, HOLDLOCK)
-                    ON v.Viaje_ID = p.ViajeID
-                WHERE p.Presupuesto_ID = @id",
+                        @"SELECT p.Presupuesto_ID AS Id,p.Datos,p.Estado,p.ViajeID,v.Estado AS ViajeEstado,p.FechaAlta,p.FechaModificacion
+                        FROM dbo.PRESUPUESTOS p WITH (UPDLOCK, HOLDLOCK)
+                        LEFT JOIN dbo.VIAJES v WITH (UPDLOCK, HOLDLOCK) ON v.Viaje_ID = p.ViajeID
+                        WHERE p.Presupuesto_ID = @id",
                         new SqlParameter("@id", id)
                     ).SingleOrDefault();
 
@@ -861,14 +853,13 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     bool precioParaRevisar = db.Database.SqlQuery<int>(
                         @"SELECT COUNT(*)
-                FROM dbo.TARIFARIO_REVISAR r
-                INNER JOIN dbo.TARIFARIO_CAMBIOS c
-                    ON c.Cambio_ID = r.Cambio_ID
-                WHERE c.Tipo = N'Orden del día'
-                  AND r.Tipo = N'Presupuesto'
-                  AND r.Presupuesto_ID = @id
-                  AND r.Resuelto_Fecha IS NULL
-                  AND r.Vuelta_Nueva IS NOT NULL",
+                        FROM dbo.TARIFARIO_REVISAR r
+                        INNER JOIN dbo.TARIFARIO_CAMBIOS c ON c.Cambio_ID = r.Cambio_ID
+                        WHERE c.Tipo = N'Orden del día'
+                        AND r.Tipo = N'Presupuesto'
+                        AND r.Presupuesto_ID = @id
+                        AND r.Resuelto_Fecha IS NULL
+                        AND r.Vuelta_Nueva IS NOT NULL",
                         new SqlParameter("@id", id)
                     ).Single() > 0;
 
@@ -966,8 +957,8 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     bool existeTarifario = db.Database.SqlQuery<int>(
                         @"SELECT COUNT(*)
-                FROM dbo.TARIFARIOS
-                WHERE Tarifario_ID = @id",
+                        FROM dbo.TARIFARIOS
+                        WHERE Tarifario_ID = @id",
                         new SqlParameter("@id", tarifarioId)
                     ).Single() > 0;
 
@@ -1021,6 +1012,9 @@ namespace WebApi_TransporteSanchez.Controllers
                         "Argentina Standard Time"
                     );
 
+                    var usuarioRegistro = db.UsuarioAuditoria.Substring(0,
+                        Math.Min(20, db.UsuarioAuditoria.Length));
+
                     viaje = new VIAJES
                     {
                         ClienteID = pedido.ClienteId,
@@ -1037,8 +1031,8 @@ namespace WebApi_TransporteSanchez.Controllers
                         Num_de_Carga = "",
                         Fecha_Alta = ahora,
                         Fecha_Modi = ahora,
-                        Usu_Alta = db.UsuarioAuditoria,
-                        Usu_Modi = db.UsuarioAuditoria
+                        Usu_Alta = usuarioRegistro,
+                        Usu_Modi = usuarioRegistro
                     };
 
                     db.Set<VIAJES>().Add(viaje);
@@ -1046,19 +1040,10 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     db.Database.ExecuteSqlCommand(
                         @"UPDATE dbo.VIAJES
-                SET Estado = 'Registrado',
-                    TarifarioID = @tarifario,
-                    Tarifa_Modo = @modo,
-                    Vuelta = @vuelta,
-                    Estadia_Modulos = 0,
-                    Falso_Flete = 0,
-                    Adicionales = NULL,
-                    Vuelta_Vacia_Porcentaje = NULL,
-                    Importe_Base = @importe,
-                    Importe = @importe,
-                    Tarifa_Detalle = @detalle,
-                    Importe_Detalle = @detalleImporte
-                WHERE Viaje_ID = @id",
+                        SET Estado = 'Registrado',TarifarioID = @tarifario,Tarifa_Modo = @modo,Vuelta = @vuelta,Estadia_Modulos = 0,
+                        Falso_Flete = 0,Adicionales = NULL,Vuelta_Vacia_Porcentaje = NULL,Importe_Base = @importe,Importe = @importe,
+                        Tarifa_Detalle = @detalle,Importe_Detalle = @detalleImporte
+                        WHERE Viaje_ID = @id",
                         new SqlParameter("@tarifario", tarifarioId),
                         new SqlParameter(
                             "@modo",
@@ -1080,14 +1065,10 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     int vinculados = db.Database.ExecuteSqlCommand(
                         @"UPDATE dbo.PRESUPUESTOS
-                SET ViajeID = @viaje,
-                    FechaModificacion = GETDATE()
-                WHERE Presupuesto_ID = @id
-                  AND Estado = 'Aceptado'
-                  AND (
-                    ViajeID = @anterior
-                    OR (ViajeID IS NULL AND @anterior IS NULL)
-                  )",
+                        SET ViajeID = @viaje,FechaModificacion = GETDATE()
+                        WHERE Presupuesto_ID = @id
+                        AND Estado = 'Aceptado'
+                        AND (ViajeID = @anterior OR (ViajeID IS NULL AND @anterior IS NULL))",
                         new SqlParameter("@viaje", viaje.Viaje_ID),
                         new SqlParameter("@id", id),
                         new SqlParameter("@anterior", SqlDbType.Int)
@@ -1140,12 +1121,9 @@ namespace WebApi_TransporteSanchez.Controllers
                     mensajeOrden = OrdenDelDia.QuePasa(plan);
 
                     db.Database.ExecuteSqlCommand(
-                        @"INSERT INTO dbo.AUDITORIA
-                (Fecha, Usuario, Accion, Entidad, Clave,
-                 Valores_Anteriores, Valores_Nuevos, Origen)
-                VALUES
-                (GETDATE(), @usuario, N'UPDATE', N'PRESUPUESTOS',
-                 @clave, @antes, @despues, N'Presupuestos')",
+                        @"INSERT INTO dbo.AUDITORIA(Fecha, Usuario, Accion, Entidad, Clave,Valores_Anteriores, Valores_Nuevos, Origen)
+                        VALUES
+                        (GETDATE(), @usuario, N'UPDATE', N'PRESUPUESTOS',@clave, @antes, @despues, N'Presupuestos')",
                         new SqlParameter("@usuario", db.UsuarioAuditoria),
                         new SqlParameter(
                             "@clave",
@@ -1353,12 +1331,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     if (id > 0)
                     {
                         anterior = db.Database.SqlQuery<FilaEdicion>(
-                            @"SELECT
-                            Presupuesto_ID AS Id,
-                            Datos,
-                            Estado,
-                            ViajeID,
-                            FechaAlta
+                            @"SELECT Presupuesto_ID AS Id,Datos,Estado,ViajeID,FechaAlta
                             FROM dbo.PRESUPUESTOS WITH (UPDLOCK, HOLDLOCK)
                             WHERE Presupuesto_ID = @id",
                             new SqlParameter("@id", id)
@@ -1480,8 +1453,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     if (id == 0)
                     {
                         id = db.Database.SqlQuery<int>(
-                            @"INSERT INTO dbo.PRESUPUESTOS
-                            (Datos, Estado, ViajeID, FechaAlta, FechaModificacion)
+                            @"INSERT INTO dbo.PRESUPUESTOS (Datos, Estado, ViajeID, FechaAlta, FechaModificacion)
                             OUTPUT INSERTED.Presupuesto_ID
                             VALUES
                             (@datos, 'Pendiente', NULL, GETDATE(), GETDATE())",
@@ -1498,8 +1470,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     {
                         int filas = db.Database.ExecuteSqlCommand(
                             @"UPDATE dbo.PRESUPUESTOS
-                            SET Datos = @datos,
-                            FechaModificacion = GETDATE()
+                            SET Datos = @datos,FechaModificacion = GETDATE()
                             WHERE Presupuesto_ID = @id
                             AND Estado = 'Pendiente'
                             AND ViajeID IS NULL",
@@ -1523,12 +1494,9 @@ namespace WebApi_TransporteSanchez.Controllers
                     }
 
                     db.Database.ExecuteSqlCommand(
-                        @"INSERT INTO dbo.AUDITORIA
-                        (Fecha, Usuario, Accion, Entidad, Clave,
-                        Valores_Anteriores, Valores_Nuevos, Origen)
+                        @"INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
                         VALUES
-                        (GETDATE(), @usuario, @accion, N'PRESUPUESTOS',
-                        @clave, @antes, @despues, N'Presupuestos')",
+                        (GETDATE(), @usuario, @accion, N'PRESUPUESTOS', @clave, @antes, @despues, N'Presupuestos')",
                         new SqlParameter(
                             "@usuario",
                             db.UsuarioAuditoria
@@ -1628,10 +1596,9 @@ namespace WebApi_TransporteSanchez.Controllers
                     IsolationLevel.Serializable))
                 {
                     var fila = db.Database.SqlQuery<FilaEdicion>(
-                        @"SELECT Presupuesto_ID AS Id, Datos, Estado,
-                                 ViajeID, FechaAlta
-                          FROM dbo.PRESUPUESTOS WITH (UPDLOCK, HOLDLOCK)
-                          WHERE Presupuesto_ID = @id",
+                        @"SELECT Presupuesto_ID AS Id, Datos, Estado, ViajeID, FechaAlta
+                        FROM dbo.PRESUPUESTOS WITH (UPDLOCK, HOLDLOCK)
+                        WHERE Presupuesto_ID = @id",
                         new SqlParameter("@id", id)
                     ).SingleOrDefault();
 
@@ -1640,7 +1607,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     bool tieneHistoriaDeViaje = fila.ViajeID.HasValue
                         || db.Database.SqlQuery<int>(
                             @"SELECT COUNT(*) FROM dbo.VIAJES
-                              WHERE Cancelado_Presupuesto_ID = @id",
+                            WHERE Cancelado_Presupuesto_ID = @id",
                             new SqlParameter("@id", id)
                         ).Single() > 0;
 
@@ -1718,8 +1685,8 @@ namespace WebApi_TransporteSanchez.Controllers
                     {
                         eliminados = db.Database.ExecuteSqlCommand(
                             @"DELETE FROM dbo.PRESUPUESTOS
-                              WHERE Presupuesto_ID = @id
-                                AND ViajeID IS NULL AND Estado = @estado",
+                            WHERE Presupuesto_ID = @id
+                            AND ViajeID IS NULL AND Estado = @estado",
                             new SqlParameter("@id", id),
                             new SqlParameter("@estado", fila.Estado));
                     }
@@ -1768,12 +1735,9 @@ namespace WebApi_TransporteSanchez.Controllers
                     });
 
                     db.Database.ExecuteSqlCommand(
-                        @"INSERT INTO dbo.AUDITORIA
-                          (Fecha, Usuario, Accion, Entidad, Clave,
-                           Valores_Anteriores, Valores_Nuevos, Origen)
-                          VALUES
-                          (GETDATE(), @usuario, N'DELETE', N'PRESUPUESTOS',
-                           @clave, @antes, NULL, N'Presupuestos')",
+                        @"INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
+                        VALUES
+                        (GETDATE(), @usuario, N'DELETE', N'PRESUPUESTOS', @clave, @antes, NULL, N'Presupuestos')",
                         new SqlParameter("@usuario", db.UsuarioAuditoria),
                         new SqlParameter("@clave", "Presupuesto_ID="
                             + id.ToString(CultureInfo.InvariantCulture)),
