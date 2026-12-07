@@ -59,16 +59,16 @@
         y = chY + chH + 5;
 
         doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(40);
-        doc.text(esPlataforma ? 'PROFORMA DE ' + plataforma.toUpperCase() : 'DATOS DEL SERVICIO', M, y); y += 5;
+        doc.text(esPlataforma ? 'PROFORMA DE ' + plataforma.toUpperCase() : 'PERÍODO', M, y); y += 5;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(60);
+        var periodo = txt(fdate(p.FechaDesde)) + ' al ' + txt(fdate(p.FechaHasta));
         if (esPlataforma) {
             doc.text('N° de proforma en ' + plataforma + ': ' + txt(p.Plataforma_Numero), colA, y);
-            doc.text('Período: ' + txt(fdate(p.FechaDesde)) + ' al ' + txt(fdate(p.FechaHasta)), colB, y); y += 6;
+            doc.text('Período: ' + periodo, colB, y);
         } else {
-            doc.text('Origen: ' + txt(p.Origen), colA, y); doc.text('Destino: ' + txt(p.Destino), colB, y); y += 5;
-            doc.text('Tipo de carga: ' + txt(p.TipoCarga), colA, y); doc.text('Peso / Volumen: ' + txt([p.Peso, p.Volumen].filter(Boolean).join(' / ')), colB, y); y += 5;
-            doc.text('Fecha de carga: ' + txt(fdate(p.FechaCarga)), colA, y); doc.text('Entrega estimada: ' + txt(fdate(p.FechaEntrega)), colB, y); y += 6;
+            doc.text('Del ' + periodo, colA, y);
         }
+        y += 6;
 
         var filas = (p.Detalle || []).map(function (l) {
             return [ (l.Cantidad != null ? l.Cantidad : ''), txt(l.Codigo), txt(l.Concepto) + (l.Descripcion ? ('\n' + l.Descripcion) : ''),
