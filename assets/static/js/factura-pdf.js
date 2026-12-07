@@ -199,9 +199,18 @@
         return doc;
     }
 
+    function obtener(id) {
+        return fetch(SGTL.api + '/comprobantes/' + encodeURIComponent(id), { headers: SGTL.encabezados() }).then(function (respuesta) {
+            return respuesta.json().catch(function () { return {}; }).then(function (datos) {
+                if (!respuesta.ok) throw { mensajeUsuario: datos.error || 'No se pudo obtener el comprobante.' };
+                return datos;
+            });
+        }, function () { throw { mensajeUsuario: 'No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo.' }; });
+    }
+
     function preparar(id) {
         if (!window.jspdf) return Promise.reject({ mensajeUsuario: 'No se pudo cargar el generador de PDF. Recargá la pantalla.' });
-        return SGTL.ajax({ url: SGTL.api + '/comprobantes/' + encodeURIComponent(id), type: 'GET' }, 'No se pudo obtener el comprobante.').then(function (c) {
+        return obtener(id).then(function (c) {
             if (!titulo(c)) throw { mensajeUsuario: 'El comprobante seleccionado no se puede imprimir.' };
             return SGTLEmpresa.obtener(c.FechaEmision).then(function (empresa) {
                 return { doc: construir(c, empresa), nombre: nombreArchivo(c), titulo: mayusculaInicial(titulo(c)) + ' ' + texto(c.Numero) };
@@ -225,11 +234,6 @@
     };
     window.descargarComprobantePDF = function (id) {
         preparar(id).then(function (r) { r.doc.save(r.nombre); }, function (error) { SGTL.toastError(textoError(error)); });
-    };
-    window.prepararComprobantePDF = function (id) {
-        return preparar(id).then(function (r) {
-            return { blob: r.doc.output('blob'), nombreArchivo: r.nombre };
-        }, function (error) { throw new Error(textoError(error)); });
     };
     window.descargarFacturaPDF = window.descargarComprobantePDF;
     window.imprimirFacturaPDF = window.verComprobantePDF;

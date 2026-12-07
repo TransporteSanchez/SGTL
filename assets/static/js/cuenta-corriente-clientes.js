@@ -2,6 +2,10 @@
     'use strict';
 
     var API = window.SGTL.api;
+    var escapar = SGTL.escapar;
+    var dinero = SGTL.monto;
+    var formatearCentavos = SGTL.formatearMontoCentavos;
+    var leerMontoCentavos = SGTL.montoCentavos;
     var inicializada = false;
     var vistaActual = 'movimientos';
     var clientes = [];
@@ -27,9 +31,6 @@
     var ordenMovimientos = null;
     var secuenciaCargaCuenta = 0;
     var filtrosCuenta = null;
-    var modalVistaPreviaComprobante = null;
-    var urlVistaPreviaComprobante = null;
-    var secuenciaVistaPreviaComprobante = 0;
 
     function porId(id) { return document.getElementById(id); }
 
@@ -134,18 +135,10 @@
             if (vigente()) selector.disabled = false;
         });
     }
-    function token() {
-        try { return localStorage.getItem('token') || ''; } catch (e) { return ''; }
-    }
-    function fechaIsoLocal(fechaValor) {
-        var fecha = fechaValor || new Date();
-        var local = new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60000);
-        return local.toISOString().substring(0, 10);
-    }
-    function hoyIso() { return fechaIsoLocal(new Date()); }
+    function hoyIso() { return SGTL.fechaISO(new Date()); }
     function prepararFecha(id) {
         var campo = porId(id);
-        if (campo && !campo._flatpickr && window.SGTL && window.SGTL.selectorFecha) {
+        if (campo && !campo._flatpickr) {
             window.SGTL.selectorFecha(campo, { dateFormat: 'Y-m-d', altInput: true, altFormat: 'd/m/Y' });
         }
     }
@@ -160,7 +153,7 @@
         else campo[limite === 'minDate' ? 'min' : 'max'] = valor || '';
     }
     function sincronizarRango() {
-        var rango = window.SGTL && window.SGTL.valorRango('#ccFecha');
+        var rango = SGTL.valorRango('#ccFecha');
         porId('ccDesde').value = rango ? rango.desde : '';
         porId('ccHasta').value = rango ? rango.hasta : '';
     }
@@ -180,14 +173,6 @@
             var r = Math.random() * 16 | 0;
             return (c === 'x' ? r : (r & 3 | 8)).toString(16);
         });
-    }
-    function leerMontoCentavos(valor) {
-        if (window.SGTL && typeof window.SGTL.montoCentavos === 'function') return window.SGTL.montoCentavos(valor);
-        if (valor == null || String(valor).trim() === '') return null;
-        var numero = Number(valor);
-        if (!isFinite(numero) || numero < 0) return null;
-        var resultado = Math.round(numero * 100);
-        return Math.abs(numero * 100 - resultado) < 0.000001 ? resultado : null;
     }
     function centavos(valor) {
         var resultado = leerMontoCentavos(valor);
@@ -213,17 +198,6 @@
             return campos;
         }, []);
     }
-    function formatearCentavos(valor) {
-        if (window.SGTL && typeof window.SGTL.formatearMontoCentavos === 'function') {
-            return window.SGTL.formatearMontoCentavos(valor);
-        }
-        return (Number(valor || 0) / 100).toFixed(2);
-    }
-    function enlazarMascaraMonto(campo) {
-        if (window.SGTL && typeof window.SGTL.enlazarMascaraMonto === 'function') {
-            window.SGTL.enlazarMascaraMonto(campo);
-        }
-    }
     function distribuirImportePorVencimiento(importeCentavos, facturas) {
         var restante = Math.max(0, Number(importeCentavos) || 0);
         return (facturas || []).filter(function (factura) {
@@ -243,51 +217,38 @@
             return aplicaciones;
         }, []);
     }
-    function escapar(valor) {
-        return String(valor == null ? '' : valor).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    function apiEnviar(ruta, metodo, datos) {
+        var encabezados = SGTL.encabezados({ Accept: 'application/json' });
+        if (datos !== undefined) encabezados['Content-Type'] = 'application/json';
+        return fetch(API + ruta, {
+            method: metodo,
+            headers: encabezados,
+            body: datos === undefined ? undefined : JSON.stringify(datos)
+        }).then(function (respuesta) {
+            return respuesta.json().catch(function () { return {}; }).then(function (json) {
+                if (respuesta.ok) return json;
+                var porDefecto = metodo === 'GET' ? 'No se pudo consultar el servidor. Probá de nuevo.'
+                    : 'No se pudo completar la operación. Probá de nuevo.';
+                var mensaje = respuesta.status !== 401 && json.error;
+                var error = new Error(mensaje || SGTL.mensajeError({ status: respuesta.status, responseJSON: json }, porDefecto));
+                error.status = respuesta.status;
+                error.mensajeUsuario = error.message;
+                throw error;
+            });
+        }, function () {
+            var error = new Error('No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo.');
+            error.mensajeUsuario = error.message;
+            throw error;
+        });
     }
-    function errorApi(respuesta, json, porDefecto) {
-        var texto = json.error;
-        if (respuesta.status === 401 && window.SGTL) texto = window.SGTL.mensajeError({ status: 401 }, porDefecto);
-        else if (!texto && (respuesta.status === 400 || respuesta.status === 409)) texto = json.mensaje || json.Message;
-        var error = new Error(texto || porDefecto);
-        error.status = respuesta.status;
-        error.mensajeUsuario = error.message;
-        return error;
-    }
+    function apiGet(ruta) { return apiEnviar(ruta, 'GET'); }
+    function apiPost(ruta, datos) { return apiEnviar(ruta, 'POST', datos); }
+    function apiPut(ruta, datos) { return apiEnviar(ruta, 'PUT', datos); }
+    function fecha(valor) { return SGTL.fecha(valor) || '—'; }
     function textoError(ex, porDefecto) {
         if (ex && ex.mensajeUsuario) return ex.mensajeUsuario;
         if (ex && ex.message && !(ex instanceof TypeError)) return ex.message;
         return porDefecto;
-    }
-    function sinConexion() {
-        var error = new Error('No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo.');
-        error.mensajeUsuario = error.message;
-        throw error;
-    }
-    function apiGet(ruta) {
-        var headers = { Accept: 'application/json' };
-        if (token()) headers.Authorization = 'Bearer ' + token();
-        return fetch(API + ruta, { headers: headers }).then(function (respuesta) {
-            if (!respuesta.ok) return respuesta.json().catch(function () { return {}; }).then(function (json) {
-                throw errorApi(respuesta, json, 'No se pudo consultar el servidor. Probá de nuevo.');
-            });
-            return respuesta.json();
-        }, sinConexion);
-    }
-    function apiPost(ruta, datos) {
-        var jwt = token();
-        return fetch(API + ruta, {
-            method: 'POST',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt },
-            body: JSON.stringify(datos)
-        }).then(function (respuesta) {
-            return respuesta.json().catch(function () { return {}; }).then(function (json) {
-                if (!respuesta.ok) throw errorApi(respuesta, json, 'No se pudo completar la operación. Probá de nuevo.');
-                return json;
-            });
-        }, sinConexion);
     }
     function cerrarModalYNotificar(idModal, mensaje) {
         var modal = porId(idModal);
@@ -303,100 +264,7 @@
         modal.addEventListener('hidden.bs.modal', notificar);
         window.SGTL.modal(modal, 'hide');
     }
-    function abrirVistaPreviaComprobante(id) {
-        if (!window.prepararComprobantePDF) return Promise.reject(new Error('No se pudo preparar el PDF del comprobante.'));
-        var version = ++secuenciaVistaPreviaComprobante;
-        var marco = porId('vistaPreviaComprobanteDocumento');
-        var descarga = porId('descargarVistaPreviaComprobante');
-        var imprimir = porId('imprimirVistaPreviaComprobante');
-        var feedback = porId('vistaPreviaComprobanteFeedback');
-        if (urlVistaPreviaComprobante) {
-            URL.revokeObjectURL(urlVistaPreviaComprobante);
-            urlVistaPreviaComprobante = null;
-        }
-        marco.onload = null;
-        marco.removeAttribute('src');
-        marco.style.display = 'none';
-        descarga.removeAttribute('href');
-        descarga.removeAttribute('download');
-        descarga.classList.add('disabled');
-        descarga.setAttribute('aria-disabled', 'true');
-        imprimir.disabled = true;
-        var item = buscarComprobante(Number(id));
-        porId('tituloVistaPreviaComprobante').textContent = 'Ver PDF del comprobante' + (item && item.Comprobante ? ' ' + item.Comprobante : '');
-        feedback.className = 'text-center text-muted py-4';
-        feedback.textContent = 'Preparando el PDF…';
-        modalVistaPreviaComprobante.show();
-        return window.prepararComprobantePDF(id).then(function (resultado) {
-            if (version !== secuenciaVistaPreviaComprobante) return;
-            urlVistaPreviaComprobante = URL.createObjectURL(resultado.blob);
-            descarga.href = urlVistaPreviaComprobante;
-            descarga.download = resultado.nombreArchivo;
-            descarga.classList.remove('disabled');
-            descarga.setAttribute('aria-disabled', 'false');
-            marco.onload = function () {
-                if (version !== secuenciaVistaPreviaComprobante) return;
-                feedback.textContent = '';
-                imprimir.disabled = false;
-            };
-            marco.src = urlVistaPreviaComprobante;
-            marco.style.display = 'block';
-        }).catch(function (error) {
-            if (version !== secuenciaVistaPreviaComprobante) return;
-            feedback.className = 'alert alert-light-danger color-danger';
-            feedback.textContent = textoError(error, 'No se pudo generar el PDF del comprobante. Probá de nuevo.');
-        });
-    }
 
-    function imprimirVistaPreviaComprobante() {
-        try {
-            var vista = porId('vistaPreviaComprobanteDocumento').contentWindow;
-            vista.focus();
-            vista.print();
-        } catch (error) {
-            var feedback = porId('vistaPreviaComprobanteFeedback');
-            feedback.className = 'alert alert-warning';
-            feedback.textContent = 'Usá el botón de impresión del visor PDF.';
-        }
-    }
-
-    function limpiarVistaPreviaComprobante() {
-        secuenciaVistaPreviaComprobante += 1;
-        var marco = porId('vistaPreviaComprobanteDocumento');
-        marco.onload = null;
-        marco.removeAttribute('src');
-        if (urlVistaPreviaComprobante) {
-            URL.revokeObjectURL(urlVistaPreviaComprobante);
-            urlVistaPreviaComprobante = null;
-        }
-    }
-    function apiPut(ruta, datos) {
-        return apiEnviar(ruta, 'PUT', datos);
-    }
-    function apiEnviar(ruta, metodo, datos) {
-        var encabezados = { Accept: 'application/json', Authorization: 'Bearer ' + token() };
-        if (datos !== undefined) encabezados['Content-Type'] = 'application/json';
-        return fetch(API + ruta, {
-            method: metodo,
-            headers: encabezados,
-            body: datos === undefined ? undefined : JSON.stringify(datos)
-        }).then(function (respuesta) {
-            return respuesta.json().catch(function () { return {}; }).then(function (json) {
-                if (!respuesta.ok) throw errorApi(respuesta, json, 'No se pudo completar la operación. Probá de nuevo.');
-                return json;
-            });
-        }, sinConexion);
-    }
-    function dinero(valor) {
-        if (window.SGTL && typeof window.SGTL.monto === 'function') return window.SGTL.monto(valor);
-        return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2 })
-            .format(Number(valor || 0));
-    }
-    function fecha(valor) {
-        if (!valor) return '—';
-        var partes = String(valor).substring(0, 10).split('-');
-        return partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : valor;
-    }
     function clienteActual() {
         var id = Number(porId('ccCliente').value || 0);
         return clientes.find(function (item) { return item.ClienteID === id; }) || null;
@@ -434,7 +302,7 @@
         var fecha = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
         if (isNaN(fecha.getTime())) return '';
         fecha.setDate(fecha.getDate() + dias);
-        return fechaIsoLocal(fecha);
+        return SGTL.fechaISO(fecha);
     }
     function actualizarVencimientoPredeterminado() {
         if (comprobanteModo === 'credito' || vencimientoComprobanteEditado) return;
@@ -496,7 +364,6 @@
         window.SGTL.tabla.cargando('#ccTablaCuerpo', 10);
     }
     function mostrarError(error) {
-        console.error(error);
         window.SGTL.tabla.vacia('#ccTablaCuerpo', 10, 'No se pudo cargar la cuenta corriente.');
         window.SGTL.tabla.paginacion('#ccPagination', { total: 0 });
         window.SGTL.toastError(textoError(error, 'No se pudo cargar la cuenta corriente. Probá de nuevo.'));
@@ -1050,7 +917,7 @@
         var cliente = clienteReciboActual();
         var error = porId('reciboError');
         error.textContent = '';
-        if (!token()) { error.textContent = window.SGTL.mensajeError({ status: 401 }, ''); return; }
+        if (!localStorage.getItem('token')) { error.textContent = window.SGTL.mensajeError({ status: 401 }, ''); return; }
         if (!cliente) { error.textContent = 'Seleccioná un cliente.'; return; }
         var fechaRecibo = porId('reciboFecha').value;
         var importeInvalido = primerMontoInvalido([
@@ -1395,7 +1262,7 @@
         var cliente = clienteComprobanteActual();
         var error = porId('cmpError');
         error.textContent = '';
-        if (!token()) { error.textContent = window.SGTL.mensajeError({ status: 401 }, ''); return; }
+        if (!localStorage.getItem('token')) { error.textContent = window.SGTL.mensajeError({ status: 401 }, ''); return; }
         if (!comprobanteTipo || comprobanteTipo !== porId('cmpTipoSeleccion').value) {
             window.SGTL.marcarError(porId('cmpTipoSeleccion'), 'Seleccioná un tipo de comprobante.');
             window.SGTL.avisoFormulario(error, 'Revisá los campos marcados.');
@@ -1677,7 +1544,6 @@
         porId('cmpOtros').addEventListener('input', recalcularComprobante);
         porId('cmpReferencia').addEventListener('change', aplicarImportesFacturaReferencia);
         porId('cmpImporteTotalNC').addEventListener('input', actualizarResumenNotaCredito);
-        porId('imprimirVistaPreviaComprobante').addEventListener('click', imprimirVistaPreviaComprobante);
         document.querySelectorAll('.cc-tab').forEach(function (tab) {
             tab.addEventListener('click', function () { cambiarVista(tab.getAttribute('data-view')); });
         });
@@ -1705,7 +1571,7 @@
             var id = Number(boton.getAttribute('data-id'));
             var accion = boton.getAttribute('data-accion');
             if (accion === 'ver') verComprobante(id, boton.getAttribute('data-tipo'));
-            else if (accion === 'pdf') abrirVistaPreviaComprobante(id);
+            else if (accion === 'pdf') verComprobantePDF(id);
             else if (accion === 'siguiente') abrirImputarCredito(id);
             else if (accion === 'anular') anularReciboActual(id);
         });
@@ -1759,14 +1625,11 @@
             actualizarResumenImputacionCredito();
         });
         ['reciboFormaImporte', 'cmpNeto', 'cmpOtros', 'cmpImporteTotalNC'].forEach(function (id) {
-            enlazarMascaraMonto(porId(id));
+            SGTL.enlazarMascaraMonto(porId(id));
         });
     }
     function inicializar() {
         if (inicializada) return;
-        modalVistaPreviaComprobante = bootstrap.Modal.getOrCreateInstance(porId('modalVistaPreviaComprobante'));
-        window.abrirVistaPreviaComprobante = abrirVistaPreviaComprobante;
-        porId('modalVistaPreviaComprobante').addEventListener('hidden.bs.modal', limpiarVistaPreviaComprobante);
         inicializada = true; enlazarEventos(); mostrarCarga(); establecerRangoUltimos30Dias();
         ponerFecha('reciboFecha', hoyIso());
         cargarClientes().then(cargarCuenta).catch(mostrarError);
