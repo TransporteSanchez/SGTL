@@ -505,7 +505,7 @@ ORDER BY c.FechaVencimiento,c.FechaEmision,c.Comprobante_ID;";
             catch (Exception)
             {
                 return Content(HttpStatusCode.InternalServerError,
-                    new { error = "No se pudieron consultar las facturas de referencia." });
+                    new { error = "No se pudieron consultar los comprobantes de referencia." });
             }
         }
 

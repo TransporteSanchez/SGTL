@@ -160,6 +160,10 @@
         porId('ccDesde').value = rango ? rango.desde : '';
         porId('ccHasta').value = rango ? rango.hasta : '';
     }
+    function textoTablaVacia() {
+        var desde = porId('ccDesde').value, hasta = porId('ccHasta').value;
+        return desde && hasta ? 'No hay resultados entre el ' + fecha(desde) + ' y el ' + fecha(hasta) + '. Probá con un rango de fechas más amplio.' : '';
+    }
     function establecerRangoUltimos30Dias() {
         var hasta = new Date();
         hasta.setHours(0, 0, 0, 0);
@@ -326,7 +330,7 @@
         var id = Number(porId('ccCliente').value || 0);
         return clientes.find(function (item) { return item.ClienteID === id; }) || null;
     }
-    function etiquetaCliente(item) { return item.RazonSocial + ' — ' + item.CUIT; }
+    function etiquetaCliente(item) { return item.RazonSocial + ' — ' + SGTLEmpresa.cuitConGuiones(item.CUIT); }
     function clienteFormularioActual(campoId) {
         var id = Number(porId(campoId).value || 0);
         return clientes.find(function (item) { return item.ClienteID === id && item.EstadoCliente; }) || null;
@@ -383,7 +387,7 @@
         var id = Number(item.ComprobanteID);
         var esRecibo = tipo === 'REC';
         var anulado = esRecibo && estadoRecibo(item) === 'ANULADO';
-        var nombre = { FAC: 'la factura', REC: 'el recibo', NC: 'la nota de crédito', ND: 'la nota de débito' }[tipo] || 'el comprobante';
+        var nombre = { REC: 'el recibo', NC: 'la nota de crédito', ND: 'la nota de débito' }[tipo] || 'el comprobante';
         var estadoDocumental = String(item.EstadoComprobante || item.EstadoDocumental || 'EMITIDO').trim().toUpperCase();
         var esCredito = esRecibo || String(item.Impacto || '').toUpperCase() === 'C';
         var mostrarImputacion = esRecibo || (esCredito && tipo !== 'NC');
@@ -441,7 +445,7 @@
             var opcionesClientes = clientes.filter(function (item) {
                 return item.EstadoCliente;
             }).map(function (item) {
-                return '<option value="' + item.ClienteID + '">' + escapar(item.RazonSocial + ' — ' + item.CUIT) + '</option>';
+                return '<option value="' + item.ClienteID + '">' + escapar(etiquetaCliente(item)) + '</option>';
             }).join('');
             select.innerHTML = '<option value="">Todos los clientes</option>' + opcionesClientes;
             porId('cmpCliente').innerHTML = '<option value="">Seleccioná un cliente</option>' + opcionesClientes;
@@ -530,7 +534,7 @@
         ordenMovimientos = window.SGTL.tabla.habilitarOrden('#ccTabla', function () { cargarCuenta(1); },
             ordenMovimientos ? ordenMovimientos.parametros() : {});
         if (!movimientos.length) {
-            window.SGTL.tabla.vacia('#ccTablaCuerpo', mostrarCliente ? 10 : 9);
+            window.SGTL.tabla.vacia('#ccTablaCuerpo', mostrarCliente ? 10 : 9, textoTablaVacia());
             return;
         }
         porId('ccTablaCuerpo').innerHTML = movimientos.map(function (item, indice) {
@@ -586,7 +590,7 @@
             '<th class="text-end">Importe original</th><th class="text-end">Aplicado</th><th class="text-end">Saldo pendiente</th>' +
             '<th>Situación</th><th class="text-center">Estado</th><th class="text-center">Acciones</th></tr>';
         if (!filas.length) {
-            window.SGTL.tabla.vacia('#ccTablaCuerpo', mostrarCliente ? 10 : 9);
+            window.SGTL.tabla.vacia('#ccTablaCuerpo', mostrarCliente ? 10 : 9, textoTablaVacia());
             return;
         }
         window.SGTL.tabla.llenar('#ccTablaCuerpo', filas.map(function (item, indice) {
@@ -688,7 +692,7 @@
         mensaje.textContent = 'Consulta de solo lectura. Los datos del comprobante no se pueden modificar.';
         var cliente = porId('cmpCliente');
         cliente.innerHTML = '<option value="' + Number(comprobante.ClienteID || 0) + '">' +
-            escapar((comprobante.RazonSocial || 'Cliente') + (comprobante.CUIT ? ' — ' + comprobante.CUIT : '')) + '</option>';
+            escapar((comprobante.RazonSocial || 'Cliente') + (comprobante.CUIT ? ' — ' + SGTLEmpresa.cuitConGuiones(comprobante.CUIT) : '')) + '</option>';
         cliente.value = String(Number(comprobante.ClienteID || 0));
         window.SelectClientePredictivo.sincronizar(cliente);
         ponerFecha('cmpFechaEmision', String(comprobante.FechaEmision || '').substring(0, 10));
@@ -1120,7 +1124,7 @@
         });
         if (!opcionExistente) {
             selectorIva.insertAdjacentHTML('beforeend', '<option class="cc-iva-factura" value="' +
-                escapar(porcentaje) + '">IVA factura (' + escapar(porcentaje.replace('.', ',')) + '%)</option>');
+                escapar(porcentaje) + '">IVA del comprobante (' + escapar(porcentaje.replace('.', ',')) + '%)</option>');
         }
         selectorIva.value = porcentaje;
         recalcularComprobante();
@@ -1756,7 +1760,7 @@
         var alto = doc.internal.pageSize.getHeight();
         var margen = 10;
         var titulo = vistaActual === 'pendientes' ? 'Listado de comprobantes sin relacionar' : 'Listado de cuenta corriente';
-        var fechaGeneracion = new Date().toLocaleString('es-AR');
+        var fechaGeneracion = SGTL.fecha(new Date(), { hora: true });
         var filtros = textoFiltroListado().join('   |   ');
         var lineasFiltros = doc.splitTextToSize(filtros, ancho - (margen * 2));
         var inicioTabla = 23 + (lineasFiltros.length * 4);
@@ -1802,7 +1806,7 @@
         var filas = [
             ['Cuenta corriente de clientes'],
             [titulo],
-            ['Generado', new Date().toLocaleString('es-AR')],
+            ['Generado', SGTL.fecha(new Date(), { hora: true })],
             ['Filtros', textoFiltroListado().join(' | ')],
             [],
             datos.cabecera

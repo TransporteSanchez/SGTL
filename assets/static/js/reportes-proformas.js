@@ -35,7 +35,7 @@
         reporte.items.forEach(function (proforma) {
             filas.push(
                 ['Proforma', numero(proforma)],
-                ['Cliente', proforma.Cliente, 'CUIT', proforma.Cuit],
+                ['Cliente', proforma.Cliente, 'CUIT', SGTLEmpresa.cuitConGuiones(proforma.Cuit)],
                 ['Emisión', SGTL.fecha(proforma.Fecha), 'Vencimiento', SGTL.fecha(proforma.FechaVencimiento)],
                 ['Estado', proforma.Estado, 'Total', proforma.Total, 'Usuario', proforma.UsuarioCreador],
                 ['Detalle de viajes'],
@@ -94,7 +94,7 @@
             doc.setTextColor(0);
             var datos = doc.splitTextToSize([
                 'Cliente: ' + (proforma.Cliente || '—'),
-                'CUIT: ' + (proforma.Cuit || '—'),
+                'CUIT: ' + (SGTLEmpresa.cuitConGuiones(proforma.Cuit) || '—'),
                 'Emisión: ' + (SGTL.fecha(proforma.Fecha) || '—'),
                 'Vencimiento: ' + (SGTL.fecha(proforma.FechaVencimiento) || '—'),
                 'Estado: ' + proforma.Estado,

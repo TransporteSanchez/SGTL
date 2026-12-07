@@ -136,7 +136,7 @@
         var fechaFactura = SGTL.fechaISO(datos.FechaFactura);
         porId('ncProformaNumero').textContent = 'Proforma ' + (datos.ProformaNumero || '#' + datos.ProformaID);
         porId('ncCliente').value = datos.Cliente || '';
-        porId('ncCuit').value = datos.CUIT || '';
+        porId('ncCuit').value = SGTLEmpresa.cuitConGuiones(datos.CUIT);
         porId('ncFactura').value = datos.FacturaNumero || '';
         porId('ncFechaFactura').value = SGTL.fecha(datos.FechaFactura);
         porId('ncImporte').value = SGTL.monto(datos.Total);

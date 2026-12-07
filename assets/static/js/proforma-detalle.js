@@ -49,7 +49,7 @@
     function titulo(proforma, fila) {
         var partes = ['<span>Ver proforma ' + SGTL.escapar(proforma.Numero) + '</span>', SGTL.estado(proforma.Estado)];
         if (fila.Plataforma) partes.push(etiqueta(fila.Plataforma + ' ' + fila.Plataforma_Numero));
-        if (fila.Factura) partes.push(etiqueta('Factura ' + fila.Factura));
+        if (fila.Factura) partes.push(etiqueta('Comprobante ' + fila.Factura));
         return partes.join('');
     }
 
@@ -57,7 +57,7 @@
         var lugar = [proforma.Cli_Ciudad, proforma.Cli_Provincia].filter(Boolean).join(', ');
         return datos([
             dato('Razón social', SGTL.escapar(proforma.Cli_RazonSocial), true),
-            dato('CUIT', SGTL.escapar(proforma.Cli_CUIT)),
+            dato('CUIT', SGTL.escapar(SGTLEmpresa.cuitConGuiones(proforma.Cli_CUIT))),
             dato('Condición frente al IVA', SGTL.escapar(proforma.Cli_CondIVA)),
             dato('Dirección', SGTL.escapar(proforma.Cli_Direccion) + aclaracion(lugar), true),
             dato('Teléfono', SGTL.escapar(proforma.Cli_Telefono)),

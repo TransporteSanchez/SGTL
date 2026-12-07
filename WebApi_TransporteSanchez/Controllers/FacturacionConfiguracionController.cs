@@ -666,8 +666,8 @@ END;", Parametro("@id", id), Parametro("@tipo", tipo["Tipo"]));
                 throw new ArgumentException("Elegí si el tipo genera deuda o crédito.");
             var impactoFijo = ImpactoFijo(entrada.Tipo);
             if (impactoFijo != null && entrada.Impacto != impactoFijo)
-                throw new ArgumentException(impactoFijo == "D" ? "Las facturas y las notas de débito tienen que generar deuda."
-                    : "Las notas de crédito y los recibos tienen que generar crédito.");
+                throw new ArgumentException(impactoFijo == "D" ? "Este tipo de comprobante tiene que generar deuda."
+                    : "Este tipo de comprobante tiene que generar crédito.");
             entrada.LetraPredeterminada = FacturacionComprobantesConfiguracion.NormalizarLetra(entrada.LetraPredeterminada);
             if (entrada.Tipo == "REC" && entrada.LetraPredeterminada != "X")
                 throw new ArgumentException("Los recibos usan la letra X.");

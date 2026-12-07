@@ -483,6 +483,11 @@ namespace WebApi_TransporteSanchez.Controllers
                                 new { message = "No tenés permiso para gestionar clientes." });
                     }
 
+                    if (!activo && await db.Database.SqlQuery<decimal>(
+                        "SELECT ISNULL(SUM(CASE Impacto WHEN 'D' THEN Importe ELSE -Importe END), 0) FROM dbo.CUENTA_CORRIENTE_MOVIMIENTOS WHERE ClienteID = @id",
+                        new SqlParameter("@id", SqlDbType.Int) { Value = id }).SingleAsync(ct) != 0)
+                        return BadRequest("No se puede inactivar el cliente: tiene saldo en la cuenta corriente.");
+
                     const string sql = @"
                     UPDATE dbo.CLIENTES
                     SET EstadoCliente = @activo, Fecha_Modi = GETUTCDATE(), Usu_Modi = LEFT(@usuario, 20)

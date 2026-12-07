@@ -1,8 +1,8 @@
 (function () {
     'use strict';
 
-    var TITULOS = { FAC: 'FACTURA', REC: 'RECIBO', NC: 'NOTA DE CRÉDITO', ND: 'NOTA DE DÉBITO' };
-    var ARCHIVOS = { FAC: 'Factura', REC: 'Recibo', NC: 'Nota_de_Credito', ND: 'Nota_de_Debito' };
+    var TITULOS = { REC: 'RECIBO', NC: 'NOTA DE CRÉDITO', ND: 'NOTA DE DÉBITO' };
+    var ARCHIVOS = { REC: 'Recibo', NC: 'Nota_de_Credito', ND: 'Nota_de_Debito' };
 
     function texto(valor) { return valor == null || valor === '' ? '-' : String(valor); }
     function fecha(valor) { return texto(SGTL.fecha(valor)); }

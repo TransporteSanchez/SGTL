@@ -255,6 +255,7 @@ function buscarProformas(page) {
         .catch(function () { if (busqueda === ultimaBusquedaProformas) errorGrilla(); });
 }
 function errorGrilla(mensaje) {
+    profState.total = 0;
     SGTL.tabla.vacia('#cuerpoProformas', 7, 'No se pudieron cargar las proformas.');
     SGTL.tabla.paginacion('#paginacion', { total: 0 });
     SGTL.toastError(mensaje || 'No se pudieron cargar las proformas. Revisá la conexión y probá de nuevo.');
@@ -350,7 +351,7 @@ function renderPag() {
 
 function filaConcepto(l) {
     l = l || {};
-    var ivaSel = IVA_OPCIONES.map(function (v) { return '<option value="' + v + '"' + (Number(l.IvaPct) === v ? ' selected' : '') + '>' + v + '%</option>'; }).join('');
+    var ivaSel = IVA_OPCIONES.map(function (v) { return '<option value="' + v + '"' + (Number(l.IvaPct == null ? 21 : l.IvaPct) === v ? ' selected' : '') + '>' + v + '%</option>'; }).join('');
     var tr = document.createElement('tr');
     tr.innerHTML =
         '<td><input class="form-control form-control-sm c-codigo" value="' + esc(l.Codigo || '') + '"></td>' +
@@ -488,7 +489,7 @@ function abrirProforma(id, soloLectura) {
         setVal('p_otros', p.OtrosImpuestos != null ? p.OtrosImpuestos : 0);
         (p.Detalle || []).forEach(function (l) { agregarLinea(l); });
         recalcularTotales();
-        document.getElementById('tituloModal').textContent = (soloLectura ? 'Ver proforma ' : 'Editar proforma ') + (p.Numero || ('#' + p.Proforma_ID));
+        document.getElementById('tituloModal').textContent = (soloLectura ? 'Ver proforma ' : 'Editar proforma ') + (p.Numero || (p.Plataforma ? 'de ' + p.Plataforma + ' ' + p.Plataforma_Numero : '#' + p.Proforma_ID));
         ponerBadgeEstado('badgeEstadoModal', estadoActual);
         var anulable = estadoActual === 'Generada' || estadoActual === 'Aceptada';
         SGTLCambiosTarifa.avisoPrecio('#cambioTarifaProforma', cambiosDeProforma(p.Proforma_ID), {

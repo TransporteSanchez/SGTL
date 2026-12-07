@@ -140,7 +140,7 @@
             doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(150, 0, 0);
             doc.text('DOCUMENTO SIN VALIDEZ FISCAL', W / 2, fy + 5, { align: 'center' });
             doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor(110);
-            doc.text('Esta proforma constituye únicamente un documento comercial y no reemplaza una factura emitida conforme a la normativa vigente de ARCA.',
+            doc.text('Esta proforma constituye únicamente un documento comercial y no reemplaza un comprobante fiscal emitido conforme a la normativa vigente de ARCA.',
                 W / 2, fy + 9, { align: 'center', maxWidth: W - 2 * M });
             doc.text('Emitido: ' + emitido + '   ·   Usuario: ' + txt(usuario), M, fy + 15);
             doc.text('Página ' + i + ' de ' + total, W - M, fy + 15, { align: 'right' });
