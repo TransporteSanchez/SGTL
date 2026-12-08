@@ -99,7 +99,7 @@
         const datosEmpresa = [empresa.nombre].concat(empresa.lineas || []).filter(Boolean);
         const datosCliente = [
             p.cliente || cliente.Razon_Social,
-            cliente.CUIT_Cliente ? 'CUIT ' + cliente.CUIT_Cliente : '',
+            cliente.CUIT_Cliente ? 'CUIT ' + SGTLEmpresa.cuitConGuiones(cliente.CUIT_Cliente) : '',
             direccion + (cliente.CodigoPostal ? ' (CP ' + cliente.CodigoPostal + ')' : ''),
             p.email || cliente.Email,
             cliente.Telefono ? 'Tel. ' + cliente.Telefono : ''

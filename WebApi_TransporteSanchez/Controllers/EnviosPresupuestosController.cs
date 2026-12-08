@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Web;
 using System.Web.Http;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -93,17 +94,22 @@ namespace WebApi_TransporteSanchez.Controllers
                         Message = "El presupuesto cambió. Cerrá el envío y volvé a abrirlo para actualizar el PDF."
                     });
 
-                var datos = JObject.Parse(fila.Datos);
-                var destinatario = entrada.Destinatario.Trim();
-                var auditado = await perfiles.EnviarPresupuestoAsync(id,
-                    (string)datos["cliente"] ?? "", destinatario, pdf, usuario, ct);
+                var perfil = await perfiles.ObtenerAsignacionAsync("PRESUPUESTOS", ct);
+                if (perfil == null)
+                    return BadRequest("Asigná un perfil de e-mail a Presupuestos en Configuración → Gestionar e-mail.");
 
-                return Ok(new
-                {
-                    Message = "Presupuesto enviado a " + destinatario + "."
-                        + (auditado ? "" : " No se pudo registrar el envío en Auditoría."),
-                    AuditoriaRegistrada = auditado
-                });
+                var cliente = (string)JObject.Parse(fila.Datos)["cliente"] ?? "";
+                var destinatario = entrada.Destinatario.Trim();
+                var asunto = Completar(string.IsNullOrWhiteSpace(perfil.Asunto) ? "Presupuesto #{{NUMERO_PRESUPUESTO}}" : perfil.Asunto,
+                    id, cliente, false);
+                var cuerpo = Completar(string.IsNullOrWhiteSpace(perfil.CuerpoHtml)
+                    ? "<p>Hola {{CLIENTE}},</p><p>Adjuntamos el presupuesto #{{NUMERO_PRESUPUESTO}}.</p>" : perfil.CuerpoHtml, id, cliente, true);
+                var adjuntos = new[] { new AdjuntoEmail { Nombre = "Presupuesto_" + id + ".pdf", Contenido = pdf } };
+
+                await perfiles.EnviarConAdjuntosAsync(perfil.EmailServidorID, destinatario, asunto, cuerpo, adjuntos, ct);
+                SGTLAuditContext.RegistrarEvento(ConnectionStringHelper.GetConnectionString("SGTLEntities"), usuario,
+                    "EMAIL_SEND", "PRESUPUESTOS", "Presupuesto_ID=" + id, "Enviado a " + destinatario + " con el PDF adjunto.", "Presupuestos");
+                return Ok(new { Message = "Presupuesto enviado a " + destinatario + "." });
             }, ct);
         }
 
@@ -114,6 +120,13 @@ namespace WebApi_TransporteSanchez.Controllers
              FROM dbo.PRESUPUESTOS
              WHERE Presupuesto_ID = @id;",
                 new SqlParameter("@id", SqlDbType.Int) { Value = id }).SingleOrDefaultAsync(ct);
+        }
+
+        private static string Completar(string plantilla, int id, string cliente, bool html)
+        {
+            return plantilla
+                .Replace("{{NUMERO_PRESUPUESTO}}", id.ToString(CultureInfo.InvariantCulture))
+                .Replace("{{CLIENTE}}", html ? HttpUtility.HtmlEncode(cliente) : cliente);
         }
 
         private static byte[] LeerAdjunto(string base64)

@@ -1231,7 +1231,7 @@
                 }
                 semanas += '<tr>' + celdas + '</tr>';
             }
-            caja.innerHTML = encabezado + '<div class="table-responsive"><table class="table table-bordered table-sm mb-0 text-center"><thead><tr>' +
+            caja.innerHTML = encabezado + '<div class="table-responsive"><table class="table table-bordered table-sm mb-0 text-center dash-calendario"><thead><tr>' +
                 nombres.map(function (nombre) { return '<th class="small text-muted fw-normal">' + nombre + '</th>'; }).join('') +
                 '</tr></thead><tbody>' + semanas + '</tbody></table></div>';
             ajustarCalendario(caja);

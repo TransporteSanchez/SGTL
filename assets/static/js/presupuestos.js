@@ -1685,6 +1685,28 @@
         if (recargar) await cargarListado();
     }
 
+    function verPdf(p) {
+        SGTL.verPdf({
+            titulo: 'Ver PDF del presupuesto #' + p.id,
+            preparar: async () => {
+                const datos = await SGTL.ajax({
+                    url: SGTL.api + '/Presupuestos/' + encodeURIComponent(p.id),
+                    type: 'GET',
+                    cache: false
+                }, 'No se pudo abrir el presupuesto. Cerrá esta ventana y probá de nuevo.');
+                const cliente = await SGTL.ajax({
+                    url: SGTL.api + '/Clientes/' + encodeURIComponent(datos.Presupuesto.clienteId),
+                    type: 'GET',
+                    cache: false
+                }, 'No se pudieron leer los datos del cliente para el PDF. Probá de nuevo.').catch(error => {
+                    if (error.xhr && error.xhr.status === 404) return null;
+                    throw error;
+                });
+                const doc = await PresupuestoPDF.preparar(datos.Presupuesto, cliente);
+                return { blob: doc.output('blob'), nombre: 'Presupuesto_' + p.id + '.pdf' };
+            }
+        });
+    }
     function abrirEnvio(p) {
         if (!window.PresupuestoEmail ||
             typeof window.PresupuestoEmail.abrir !== 'function') {
@@ -2140,9 +2162,6 @@
             'btnGuardarEstadoPresupuesto',
             'btnGenerarViaje',
             'btnEnviarPresupuesto',
-            'btnEnviarDesdeVista',
-            'btnImprimirPresupuesto',
-            'btnDescargarPresupuesto',
         ].forEach(id => {
             el(id).disabled = true;
         });
@@ -2169,6 +2188,8 @@
             } else if (boton.dataset.accion === 'editar' &&
                 p.estado === 'Pendiente' && !p.viajeId) {
                 abrirEdicion(p, boton);
+            } else if (boton.dataset.accion === 'pdf') {
+                verPdf(p);
             } else if (boton.dataset.accion === 'estado' && !p.viajeId) {
                 abrirEstado(p, boton);
             } else if (boton.dataset.accion === 'siguiente' &&

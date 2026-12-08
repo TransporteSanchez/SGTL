@@ -405,7 +405,6 @@
     <Compile Include="Controllers\AuditoriaController.cs" />
     <Compile Include="Controllers\AutenticacionController.cs" />
     <Compile Include="Controllers\EmailAccesoController.cs" />
-    <Compile Include="Controllers\EmailEnvioPresupuestos.cs" />
     <Compile Include="Controllers\EmailGestionPerfilesController.cs" />
     <Compile Include="Controllers\EmailServidorController.cs" />
     <Compile Include="Controllers\EmpresaController.cs" />

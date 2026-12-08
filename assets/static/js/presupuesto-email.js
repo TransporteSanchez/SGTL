@@ -24,7 +24,7 @@
         });
     }
 
-    async function abrir(id, documento) {
+    async function abrir(id) {
         if (preparando || enviando || cerrando || document.querySelector('.modal.show')) return;
         if (!Number.isInteger(Number(id)) || Number(id) <= 0) return;
 
@@ -56,10 +56,6 @@
             el('resumenEnviarPresupuesto').textContent = '#' + p.id + ' · ' + (p.cliente || '') +
                 ' · ' + (p.origen || '') + ' → ' + (p.destino || '');
 
-            if (documento && documento.Version !== datos.Version) {
-                aviso('El presupuesto cambió desde que abriste la vista previa. Cerrá esta ventana y volvé a abrir el PDF actualizado.');
-                return;
-            }
             if (!datos.Configurado) {
                 aviso('Asigná un perfil SMTP a Presupuestos en Configuración → Gestionar e-mail.');
                 return;
@@ -79,9 +75,7 @@
             if (version !== secuencia) return;
             if (cliente && String(cliente.Cliente_ID) !== String(p.clienteId)) throw new Error('Cliente incorrecto.');
 
-            const blob = documento && documento.Blob
-                ? documento.Blob
-                : (await PresupuestoPDF.preparar(p, cliente)).output('blob');
+            const blob = (await PresupuestoPDF.preparar(p, cliente)).output('blob');
             if (version !== secuencia) return;
             if (!(blob instanceof Blob) || blob.size < 5 || blob.size > MAXIMO_PDF) {
                 aviso('El PDF adjunto debe ser válido y no superar los 10 MB.');

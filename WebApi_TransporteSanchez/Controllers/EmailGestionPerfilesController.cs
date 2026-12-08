@@ -15,7 +15,7 @@ using SmtpClient = MailKit.Net.Smtp.SmtpClient;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
-    public sealed partial class GestionPerfilesEmail : IGestionPerfilesEmail
+    public sealed class GestionPerfilesEmail : IGestionPerfilesEmail
     {
         private static readonly string[] PropositoSecreto = { "SGTL", "EmailServidor", "SMTP-password", "v1" };
 

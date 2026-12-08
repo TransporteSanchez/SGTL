@@ -189,16 +189,48 @@
     cursor: pointer;
 }
 
+.dash-mapa-mas-1 {
+    background-color: #cdd7f1;
+    fill: #cdd7f1;
+}
+
+.dash-mapa-mas-2 {
+    background-color: #6c85d0;
+    fill: #6c85d0;
+}
+
+.dash-mapa-mas-3 {
+    background-color: #223692;
+    fill: #223692;
+}
+
+.dash-mapa-menos-1 {
+    background-color: #fcdcc0;
+    fill: #fcdcc0;
+}
+
+.dash-mapa-menos-2 {
+    background-color: #f39a4a;
+    fill: #f39a4a;
+}
+
+.dash-mapa-menos-3 {
+    background-color: #b54708;
+    fill: #b54708;
+}
+
 .leaflet-container {
     background: transparent;
     font-family: inherit;
 }
 .grid-stack { background: transparent; }
 .grid-stack-item-content { inset: 0; display: flex; }
-.grid-stack-item-content > .card { width: 100%; overflow: auto; }
+.grid-stack-item-content > .card { width: 100%; margin-bottom: 0; overflow: auto; }
 .grid-stack.editando .grid-stack-item-content > .card { outline: 2px dashed rgba(var(--bs-primary-rgb), .55); outline-offset: -2px; }
 .grid-stack.editando .card-header { cursor: move; }
 .grid-stack:not(.editando) [data-sacar] { display: none; }
 @media (max-width: 767.98px) {
     #btnPersonalizar { display: none; }
 }
+
+.dash-calendario { table-layout: fixed; }

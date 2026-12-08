@@ -404,35 +404,6 @@
             </div>
         </div>
     </div>
-    <div class="modal fade" id="modalVistaPresupuesto" tabindex="-1" aria-labelledby="tituloVistaPresupuesto"
-        aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h2 id="tituloVistaPresupuesto" class="modal-title h5">Ver presupuesto</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                </div>
-                <div class="modal-body">
-                    <div id="avisoVistaPresupuesto" class="alert alert-light-danger d-none" role="alert"></div>
-                    <p id="mensajeVistaPresupuesto" class="text-muted text-center py-4" role="status">Seleccioná un
-                        presupuesto para ver el documento.</p>
-                    <div id="contenedorPdfPresupuesto" class="ratio ratio-4x3 d-none">
-                        <iframe id="documentoPresupuesto" class="border rounded"
-                            title="Vista previa del presupuesto en PDF"></iframe>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cerrar</button>
-                    <button type="button" id="btnEnviarDesdeVista" class="btn btn-outline-secondary" disabled>Enviar por
-                        e-mail</button>
-                    <button type="button" id="btnImprimirPresupuesto" class="btn btn-outline-secondary"
-                        disabled>Imprimir</button>
-                    <button type="button" id="btnDescargarPresupuesto" class="btn btn-primary" disabled>Descargar
-                        PDF</button>
-                </div>
-            </div>
-        </div>
-    </div>
     <div class="modal fade" id="modalEnviarPresupuesto" tabindex="-1" aria-labelledby="tituloEnviarPresupuesto"
         aria-hidden="true" data-bs-backdrop="static">
         <div class="modal-dialog modal-dialog-centered">
@@ -477,7 +448,6 @@
     <script src="assets/static/js/empresa-datos.js"></script>
     <script src="assets/static/js/presupuesto-pdf.js"></script>
     <script src="assets/static/js/presupuesto-email.js"></script>
-    <script src="assets/static/js/presupuesto-vista.js"></script>
     <script src="assets/static/js/presupuestos.js"></script>
 </body>
 
