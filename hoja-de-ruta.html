@@ -32,7 +32,7 @@
                     <div class="card rounded">
                         <div class="card-header">
                             <h1 id="tituloHojaDeRuta" class="card-title h5 mb-1"><i class="bi bi-signpost-split me-2" aria-hidden="true"></i>Hojas de ruta</h1>
-                            <p id="subtituloHojaDeRuta" class="text-muted mb-0">Tus viajes: el recorrido, el camión y la entrega.</p>
+                            <p id="subtituloHojaDeRuta" class="text-muted mb-0"></p>
                         </div>
                         <div class="card-body">
                             <div class="row g-3 align-items-end">
@@ -41,8 +41,9 @@
                                     <select id="choferHojaDeRuta" class="form-select">
                                         <option value="">Buscá un chofer</option>
                                     </select>
+                                    <div id="ayudaChofer" class="form-text">Elegí un chofer para ver su hoja de ruta.</div>
                                 </div>
-                                <div id="contenidoHojaDeRuta" class="col-12 col-xl-auto d-flex flex-wrap align-items-center gap-3">
+                                <div id="contenidoHojaDeRuta" class="col-12 col-xl-auto d-flex flex-wrap align-items-center gap-3 d-none">
                                     <div id="vistaHojaDeRuta" class="btn-group" role="group" aria-label="Qué viajes ver">
                                         <input type="radio" class="btn-check" name="vistaHojaDeRuta" id="vistaProximos" value="proximos" checked>
                                         <label class="btn btn-outline-primary btn-sm" for="vistaProximos">Hoy y próximos <span data-cantidad-de="proximos"></span></label>

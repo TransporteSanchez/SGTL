@@ -271,7 +271,7 @@
         estado.viajeBuscado = null;
         if (!buscada) {
             SGTL.toastError('El viaje #' + id + ' no está en ' + (estado.soloLectura ? 'la hoja de ruta de ' + estado.nombreChofer : 'tu hoja de ruta') + '.');
-            return;
+            return cargar('proximos');
         }
         buscada.classList.add('border', 'border-2', 'border-primary');
         buscada.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -289,9 +289,9 @@
         porId('bloqueChofer').classList.toggle('d-none', !respuesta.Puede_Ver_Todas);
         porId('sinChofer').classList.toggle('d-none', respuesta.Vinculado || elegir);
         porId('contenidoHojaDeRuta').classList.toggle('d-none', !respuesta.Vinculado);
-        porId('listaViajes').classList.toggle('d-none', !respuesta.Vinculado && !elegir);
+        porId('listaViajes').classList.toggle('d-none', !respuesta.Vinculado);
+        porId('ayudaChofer').classList.toggle('d-none', !elegir);
         if (respuesta.Puede_Ver_Todas) mostrarChoferes();
-        if (elegir) porId('listaViajes').innerHTML = mensaje('Elegí un chofer para ver su hoja de ruta.');
         if (!respuesta.Vinculado) return;
         estado.anio = respuesta.Anio;
         estado.hayMas = respuesta.Hay_Mas;
