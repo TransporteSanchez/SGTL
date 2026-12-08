@@ -168,7 +168,8 @@
     }
 
     function campoVisible(campo) {
-        return campo && campo._flatpickr && campo._flatpickr.altInput ? campo._flatpickr.altInput : campo;
+        var calendario = campo && campo._flatpickr;
+        return (calendario && (calendario.altInput || calendario.mobileInput)) || campo;
     }
 
     function grupoDe(campo) {

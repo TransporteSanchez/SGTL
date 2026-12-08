@@ -3,14 +3,22 @@
 
     var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
     var POR_PAGINA = 30;
+    var LADO_FOTO = 1600;
+    var MAX_PDF = 5 * 1024 * 1024;
     var estado = {
         vista: 'proximos', hoy: '', viajes: [], pedido: 0, viajeBuscado: null, choferVisto: null, nombreChofer: '',
         soloLectura: false, anio: null, cantidad: POR_PAGINA, hayMas: false, sigue: null, mapasAbiertos: {}
     };
     var choferes = null;
     var rutas = {};
+    var urlEvidencia = null;
     var acciones = {
-        'ver-mapa': verMapa
+        'ver-mapa': verMapa,
+        iniciar: iniciarViaje,
+        entregar: abrirEntrega,
+        'sin-carga': registrarSinCarga,
+        evidencia: abrirEvidencia,
+        'ver-evidencia': verEvidencia
     };
 
     function porId(id) {
@@ -141,7 +149,7 @@
                 proforma && 'No se puede registrar la entrega: el viaje está en la proforma ' + proforma) +
                 boton(viaje, 'sin-carga', 'Registrar sin carga', 'bi-slash-circle', 'btn-outline-secondary',
                     proforma && 'No se puede registrar sin carga: el viaje está en la proforma ' + proforma);
-        } else if (viaje.Estado !== 'Facturado' && viaje.Tiene_Evidencia) {
+        } else if (viaje.Estado === 'Entregado' && viaje.Tiene_Evidencia) {
             contenido = boton(viaje, 'evidencia', 'Reemplazar evidencia', 'bi-camera', 'btn-outline-primary');
         }
         return contenido && '<div class="card-footer d-flex flex-wrap align-items-center gap-2 p-3 px-md-4">' + contenido + '</div>';
@@ -327,8 +335,230 @@
         cargar();
     }
 
+    function terminar(texto) {
+        SGTL.toastExito(texto);
+        cargar();
+    }
+
+    function iniciarViaje(id) {
+        var viaje = viajePorId(id);
+        SGTL.confirmar({
+            titulo: '¿Iniciar el viaje #' + id + '?',
+            mensaje: viaje.Origen + ' → ' + viaje.Destino + '.',
+            verbo: 'Iniciar viaje',
+            accion: function () {
+                return SGTL.ajax({ url: SGTL.api + '/HojaDeRuta/Viajes/' + id + '/Iniciar', type: 'POST' },
+                    'No se pudo iniciar el viaje. Probá de nuevo.');
+            }
+        }).then(function (hecho) {
+            if (hecho) terminar('Viaje #' + id + ' en viaje.');
+        });
+    }
+
+    function registrarSinCarga(id) {
+        SGTL.confirmar({
+            titulo: '¿Registrar el viaje #' + id + ' sin carga?',
+            mensaje: 'Llegaste a ' + viajePorId(id).Origen + ' y no había carga: el viaje se cierra así. Si después hay carga, administración registra otro viaje.',
+            verbo: 'Registrar sin carga',
+            motivo: { etiqueta: 'Observación', obligatorio: false, ayuda: 'Opcional. Queda en el viaje. Por ejemplo: la planta no tenía la carga lista.' },
+            accion: function (observacion) {
+                return SGTL.ajax({
+                    url: SGTL.api + '/HojaDeRuta/Viajes/' + id + '/SinCarga',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ Observacion: observacion || null })
+                }, 'No se pudo registrar el viaje sin carga. Probá de nuevo.');
+            }
+        }).then(function (hecho) {
+            if (hecho) terminar('Viaje #' + id + ' sin carga.');
+        });
+    }
+
+    function esPdf(archivo) {
+        return archivo.type === 'application/pdf' || /\.pdf$/i.test(archivo.name);
+    }
+
+    function problemaArchivo(archivo) {
+        if (esPdf(archivo)) return archivo.size > MAX_PDF ? 'El PDF no puede pesar más de 5 MB.' : '';
+        return archivo.type && archivo.type.indexOf('image/') !== 0 ? 'Tiene que ser una foto (JPG, PNG o WEBP) o un PDF.' : '';
+    }
+
+    function reglaArchivo(id) {
+        return {
+            id: id,
+            requerido: 'Elegí la foto o el PDF del remito.',
+            validar: function (valor, campo) { return problemaArchivo(campo.files[0]); }
+        };
+    }
+
+    function achicarFoto(archivo) {
+        return new Promise(function (resolver, rechazar) {
+            var imagen = new Image();
+            imagen.onload = function () {
+                var escala = Math.min(1, LADO_FOTO / Math.max(imagen.naturalWidth, imagen.naturalHeight));
+                var lienzo = document.createElement('canvas');
+                lienzo.width = Math.round(imagen.naturalWidth * escala);
+                lienzo.height = Math.round(imagen.naturalHeight * escala);
+                lienzo.getContext('2d').drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+                URL.revokeObjectURL(imagen.src);
+                lienzo.toBlob(resolver, 'image/jpeg', 0.85);
+            };
+            imagen.onerror = function () {
+                URL.revokeObjectURL(imagen.src);
+                rechazar({ mensajeUsuario: 'No se pudo leer la foto. Probá con otra o con un PDF.' });
+            };
+            imagen.src = URL.createObjectURL(archivo);
+        });
+    }
+
+    function leerBase64(archivo) {
+        return new Promise(function (resolver, rechazar) {
+            var lector = new FileReader();
+            lector.onload = function () { resolver(lector.result.split(',')[1]); };
+            lector.onerror = rechazar;
+            lector.readAsDataURL(archivo);
+        });
+    }
+
+    function subirEvidencia(id, archivo) {
+        var pdf = esPdf(archivo);
+        return (pdf ? Promise.resolve(archivo) : achicarFoto(archivo)).then(leerBase64).then(function (contenido) {
+            return SGTL.ajax({
+                url: SGTL.api + '/HojaDeRuta/Viajes/' + id + '/Evidencia',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    Nombre_Archivo: pdf ? archivo.name : archivo.name.replace(/\.\w+$/, '') + '.jpg',
+                    Content_Type: pdf ? 'application/pdf' : 'image/jpeg',
+                    ContenidoBase64: contenido
+                })
+            }, 'No se pudo subir la evidencia. Probá de nuevo.');
+        });
+    }
+
+    function resumen(viaje) {
+        return viaje.Destino + (viaje.Cliente ? ' · ' + viaje.Cliente : '');
+    }
+
+    function errorFechaEntrega(valor) {
+        var fecha = SGTL.leerFecha(valor);
+        var inicio = diaDe(viajePorId(porId('entregaViajeId').value).Fecha_Inicio);
+        if (!fecha) return 'Escribila como DD/MM/AAAA.';
+        if (SGTL.fechaISO(fecha) < inicio) return 'No puede ser anterior al inicio del viaje (' + SGTL.fecha(inicio) + ').';
+        return SGTL.fechaISO(fecha) > estado.hoy ? 'No puede ser posterior a hoy.' : '';
+    }
+
+    function pedirEvidencia(viaje) {
+        var obligatoria = !viaje.Tiene_Evidencia;
+        reglaEvidenciaEntrega.requerido = obligatoria ? 'Elegí la foto o el PDF del remito.' : '';
+        porId('entregaEvidenciaMarca').classList.toggle('d-none', !obligatoria);
+        porId('entregaEvidenciaActual').classList.toggle('d-none', obligatoria);
+        porId('entregaEvidenciaAyuda').textContent = (obligatoria
+            ? 'Foto o PDF del remito firmado, o con la nota de rechazo.'
+            : 'Ya cargaste la evidencia; para cambiarla, elegí otra.') + ' Las fotos se achican solas; el PDF, hasta 5 MB.';
+    }
+
+    function abrirEntrega(id) {
+        var viaje = viajePorId(id);
+        SGTL.reiniciarFormulario('#formEntrega', '#avisoEntrega');
+        validadorEntrega.reiniciar();
+        porId('entregaViajeId').value = id;
+        porId('modalEntregaTitulo').textContent = 'Registrar entrega del viaje #' + id;
+        porId('entregaResumen').textContent = resumen(viaje);
+        calendarioEntrega.setDate(fechaLocal(estado.hoy));
+        pedirEvidencia(viaje);
+        SGTL.modal('#modalEntrega', 'show');
+    }
+
+    function guardarEntrega(evento) {
+        evento.preventDefault();
+        var id = porId('entregaViajeId').value;
+        var viaje = viajePorId(id);
+        var archivo = porId('entregaEvidencia').files[0];
+        validadorEntrega.validarTodo();
+        if (!SGTL.revisarFormulario('#formEntrega', '#avisoEntrega')) return;
+        var entrega = JSON.stringify({
+            Resultado_Entrega: porId('entregaResultado').value,
+            Fecha_Entrega: SGTL.fechaISO(SGTL.leerFecha(porId('entregaFecha').value))
+        });
+        var listo = SGTL.procesando('#btnGuardarEntrega');
+        (archivo ? subirEvidencia(id, archivo) : Promise.resolve()).then(function () {
+            if (archivo) {
+                viaje.Tiene_Evidencia = true;
+                porId('entregaEvidencia').value = '';
+                pedirEvidencia(viaje);
+            }
+            return SGTL.ajax({
+                url: SGTL.api + '/HojaDeRuta/Viajes/' + id + '/Entrega',
+                type: 'POST',
+                contentType: 'application/json',
+                data: entrega
+            }, 'No se pudo registrar la entrega. Probá de nuevo.');
+        }).then(function () {
+            listo();
+            SGTL.modal('#modalEntrega', 'hide');
+            terminar('Viaje #' + id + ' entregado.');
+        }, function (error) {
+            listo();
+            SGTL.avisoFormulario('#avisoEntrega', error.mensajeUsuario || 'No se pudo registrar la entrega. Probá de nuevo.');
+        });
+    }
+
+    function abrirEvidencia(id) {
+        SGTL.reiniciarFormulario('#formEvidencia', '#avisoEvidencia');
+        validadorEvidencia.reiniciar();
+        porId('evidenciaViajeId').value = id;
+        porId('modalEvidenciaTitulo').textContent = 'Reemplazar evidencia del viaje #' + id;
+        porId('evidenciaResumen').textContent = resumen(viajePorId(id));
+        SGTL.modal('#modalEvidencia', 'show');
+    }
+
+    function guardarEvidencia(evento) {
+        evento.preventDefault();
+        var id = porId('evidenciaViajeId').value;
+        validadorEvidencia.validarTodo();
+        if (!SGTL.revisarFormulario('#formEvidencia', '#avisoEvidencia')) return;
+        var listo = SGTL.procesando('#btnGuardarEvidencia');
+        subirEvidencia(id, porId('evidenciaArchivo').files[0]).then(function () {
+            listo();
+            SGTL.modal('#modalEvidencia', 'hide');
+            terminar('Evidencia del viaje #' + id + ' reemplazada.');
+        }, function (error) {
+            listo();
+            SGTL.avisoFormulario('#avisoEvidencia', error.mensajeUsuario || 'No se pudo subir la evidencia. Probá de nuevo.');
+        });
+    }
+
+    function verEvidencia(id) {
+        var cuerpo = porId('verEvidenciaCuerpo');
+        porId('verEvidenciaTitulo').textContent = 'Ver evidencia del viaje #' + id;
+        cuerpo.innerHTML = mensaje('Cargando…');
+        SGTL.modal('#modalVerEvidencia', 'show');
+        fetch(SGTL.api + '/HojaDeRuta/Viajes/' + id + '/Evidencia', { headers: SGTL.encabezados() }).then(function (respuesta) {
+            if (!respuesta.ok) throw respuesta;
+            return respuesta.blob();
+        }).then(function (archivo) {
+            URL.revokeObjectURL(urlEvidencia);
+            urlEvidencia = URL.createObjectURL(archivo);
+            cuerpo.innerHTML = archivo.type.indexOf('image/') === 0
+                ? '<img class="img-fluid rounded d-block mx-auto" alt="Evidencia del viaje #' + id + '" src="' + urlEvidencia + '">'
+                : '<p class="mb-3">Es un PDF.</p><a class="btn btn-primary" href="' + urlEvidencia + '" target="_blank" rel="noopener">' +
+                    '<i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Abrir PDF</a>';
+        }).catch(function (respuesta) {
+            cuerpo.innerHTML = mensaje(SGTL.mensajeError(respuesta, 'No se pudo abrir la evidencia. Probá de nuevo.'));
+        });
+    }
+
     var viajePedido = /[?&]viaje=(\d+)/.exec(window.location.search);
     estado.viajeBuscado = viajePedido && viajePedido[1];
+    var calendarioEntrega = SGTL.selectorFecha('#entregaFecha');
+    var reglaEvidenciaEntrega = reglaArchivo('entregaEvidencia');
+    var validadorEntrega = SGTL.validador([
+        { id: 'entregaResultado', requerido: 'Seleccioná el resultado de la entrega.' },
+        { id: 'entregaFecha', requerido: 'Completá la fecha de entrega.', validar: errorFechaEntrega },
+        reglaEvidenciaEntrega
+    ]);
+    var validadorEvidencia = SGTL.validador([reglaArchivo('evidenciaArchivo')]);
 
     porId('vistaHojaDeRuta').addEventListener('change', function (evento) {
         cargar(evento.target.value);
@@ -350,6 +580,14 @@
         if (!elegido) return;
         if (elegido.dataset.accion === 'ver-mas') verMas(elegido);
         else acciones[elegido.dataset.accion](elegido.dataset.id);
+    });
+    porId('formEntrega').addEventListener('submit', guardarEntrega);
+    porId('formEvidencia').addEventListener('submit', guardarEvidencia);
+    porId('entregaVerEvidencia').addEventListener('click', function () {
+        verEvidencia(porId('entregaViajeId').value);
+    });
+    porId('evidenciaVerActual').addEventListener('click', function () {
+        verEvidencia(porId('evidenciaViajeId').value);
     });
     SGTLGoogleMaps.alFallarAutenticacion(function () {
         porId('listaViajes').querySelectorAll('[data-mapa]').forEach(sinMapa);
