@@ -120,6 +120,7 @@
             radio.addEventListener('change', function () { if (radio.checked) elegirPeriodo(radio.value); });
         });
         SGTL.rangoFechas('#periodoRango', {
+            static: true,
             onClose: function (fechas) {
                 if (fechas.length !== 2) { if (periodo) mostrarPeriodo(); return; }
                 if (periodo && diasEntre(periodo.desde, fechas[0]) === 0 && diasEntre(periodo.hasta, fechas[1]) === 0) return;
