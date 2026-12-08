@@ -85,7 +85,7 @@
         if (tipo === 'exito') setTimeout(function () { cerrarAviso(aviso); }, DURACION_EXITO);
     }
 
-    var CLAVES_SESION = ['token', 'username', 'userRole', 'nombre', 'apellido', 'sgtlSoloHojaDeRuta'];
+    var CLAVES_SESION = ['token', 'username', 'userRole', 'nombre', 'apellido'];
 
     function textoNoVacio(valor) {
         return typeof valor === 'string' && valor.trim() ? valor.trim() : null;

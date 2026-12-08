@@ -212,7 +212,7 @@
             rol === 'admin'
                 ? 'Tiene acceso completo por su rol.'
                 : rol === 'chofer'
-                    ? 'Por ahora, este rol no tiene pantallas habilitadas.'
+                    ? 'Tiene acceso solo a su hoja de ruta.'
                     : rol === 'user'
                         ? 'Sus grupos determinan las pantallas que puede consultar o gestionar.'
                         : '';
@@ -284,9 +284,15 @@
             el('ayudaClave').textContent = id
                 ? 'Dejá el campo vacío para conservar la contraseña. ' + AYUDA_CLAVE
                 : AYUDA_CLAVE;
-            el('usuarioRol').value = String(u.Rol || '')
+            const rol = String(u.Rol || '')
                 .trim()
                 .toLowerCase();
+            const opcionChofer = el('usuarioRol')
+                .querySelector('option[value="chofer"]');
+
+            opcionChofer.hidden = rol !== 'chofer';
+            opcionChofer.disabled = rol !== 'chofer';
+            el('usuarioRol').value = rol;
             el('usuarioRol').disabled = id === acceso.Usuario_ID;
             el('usuarioActivo').checked = u.EstadoUsuario === 'Activo';
             el('usuarioActivo').disabled = id === acceso.Usuario_ID;
@@ -452,7 +458,7 @@
                     '<p class="mb-0">Tiene acceso completo por su rol.</p>';
             } else if (rol === 'chofer') {
                 gruposHtml =
-                    '<p class="mb-0">Por ahora, el rol Chofer no tiene pantallas habilitadas.</p>';
+                    '<p class="mb-0">Tiene acceso solo a su hoja de ruta.</p>';
             } else if (detalle.Grupos.length) {
                 gruposHtml = detalle.Grupos.map(g =>
                     '<div class="border rounded p-3 mb-2">' +

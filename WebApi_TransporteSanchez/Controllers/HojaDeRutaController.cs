@@ -22,7 +22,7 @@ namespace WebApi_TransporteSanchez.Controllers
         private class ChoferInactivoException : UnauthorizedAccessException
         {
             public ChoferInactivoException()
-                : base("Tu chofer quedó inactivo, así que se cerró tu sesión. Es necesario que te comuniques con el administrador.") { }
+                : base("Se cerrará tu sesión porque tu usuario ya no tiene un chofer activo. Es necesario que te comuniques con el administrador.") { }
         }
 
         private class AccesoDenegadoException : Exception
