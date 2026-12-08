@@ -66,8 +66,8 @@
         porId('empresaLogoDetalle').textContent = detalle;
     }
 
-    function localidades(provincia, elegida) {
-        var select = porId('empresaLocalidad');
+    function localidades(prefijo, provincia, elegida) {
+        var select = porId(prefijo + 'Localidad');
         select.disabled = true;
         opciones(select, [], 'Loc_ID', 'Nombre_Localidad', 'Seleccioná una localidad');
         if (!provincia) return Promise.resolve();
@@ -75,6 +75,12 @@
             opciones(select, lista || [], 'Loc_ID', 'Nombre_Localidad', 'Seleccioná una localidad', elegida);
             select.disabled = false;
         });
+    }
+
+    function registro(datos) {
+        return datos && datos.Fecha_Modi
+            ? 'Última modificación: ' + SGTL.fecha(datos.Fecha_Modi, { hora: true }) + (datos.Usu_Modi ? ', ' + datos.Usu_Modi : '')
+            : '';
     }
 
     function mostrar(datos) {
@@ -90,12 +96,19 @@
         logoGuardado = datos ? (datos.Logo || null) : null;
         logoCambio = undefined;
         mostrarLogo();
-        porId('registroEmpresa').textContent = datos && datos.Fecha_Modi
-            ? 'Última modificación: ' + SGTL.fecha(datos.Fecha_Modi, { hora: true }) + (datos.Usu_Modi ? ', ' + datos.Usu_Modi : '')
-            : '';
+        porId('registroEmpresa').textContent = registro(datos);
         var provincia = datos && datos.ProvID ? String(datos.ProvID) : '';
         porId('empresaProvincia').value = provincia;
-        return localidades(provincia, datos && datos.LocID ? String(datos.LocID) : '');
+        return localidades('empresa', provincia, datos && datos.LocID ? String(datos.LocID) : '');
+    }
+
+    function mostrarGalpon(datos) {
+        porId('galponCalle').value = datos ? datos.Calle : '';
+        porId('galponAltura').value = datos ? (datos.AlturaCalle || '') : '';
+        porId('registroGalpon').textContent = registro(datos);
+        var provincia = datos ? String(datos.ProvID) : '';
+        porId('galponProvincia').value = provincia;
+        return localidades('galpon', provincia, datos ? String(datos.LocID) : '');
     }
 
     function cuerpo() {
@@ -129,6 +142,13 @@
         { id: 'empresaEmail', regex: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, mensaje: 'Revisá el e-mail: tiene que tener @ y un dominio.' }
     ]);
 
+    var reglasGalpon = SGTL.validador([
+        { id: 'galponProvincia', requerido: 'Seleccioná una provincia.' },
+        { id: 'galponLocalidad', requerido: 'Seleccioná una localidad.' },
+        { id: 'galponCalle', requerido: 'Completá la calle.', max: 100 },
+        { id: 'galponAltura', requerido: 'Completá la altura.', max: 10 }
+    ]);
+
     document.addEventListener('DOMContentLoaded', function () {
         window.loadHeader().catch(function (error) { console.warn('No se pudo cargar el encabezado.', error); });
         window.loadFooter();
@@ -141,14 +161,20 @@
 
         pedir('/Provincias').then(function (lista) {
             opciones(porId('empresaProvincia'), lista || [], 'Prov_ID', 'Nombre_Provincia', 'Seleccioná una provincia');
+            opciones(porId('galponProvincia'), lista || [], 'Prov_ID', 'Nombre_Provincia', 'Seleccioná una provincia');
+            pedir('/empresa/galpon').then(mostrarGalpon).catch(function (error) {
+                SGTL.avisoFormulario('#avisoGalpon', error.message);
+            });
             return pedir('/empresa');
         }).then(mostrar).catch(function (error) {
             SGTL.avisoFormulario('#avisoEmpresa', error.message);
         });
 
-        porId('empresaProvincia').addEventListener('change', function () {
-            localidades(porId('empresaProvincia').value, '').catch(function (error) {
-                SGTL.toastError(error.message);
+        ['empresa', 'galpon'].forEach(function (prefijo) {
+            porId(prefijo + 'Provincia').addEventListener('change', function () {
+                localidades(prefijo, this.value, '').catch(function (error) {
+                    SGTL.toastError(error.message);
+                });
             });
         });
         porId('btnLogoEmpresa').addEventListener('click', function () { porId('empresaLogoArchivo').click(); });
@@ -174,6 +200,23 @@
                 return pedir('/empresa').then(mostrar);
             }).catch(function (error) {
                 SGTL.avisoFormulario('#avisoEmpresa', error.message);
+            }).then(listo);
+        });
+        porId('formGalpon').addEventListener('submit', function (evento) {
+            evento.preventDefault();
+            reglasGalpon.validarTodo();
+            if (!SGTL.revisarFormulario('#formGalpon', '#avisoGalpon')) return;
+            var listo = SGTL.procesando(porId('btnGuardarGalpon'));
+            pedir('/empresa/galpon', 'PUT', {
+                ProvID: Number(porId('galponProvincia').value),
+                LocID: Number(porId('galponLocalidad').value),
+                Calle: porId('galponCalle').value,
+                AlturaCalle: porId('galponAltura').value
+            }).then(function (datos) {
+                SGTL.toastExito(datos && datos.SinCambios ? 'No hubo cambios para guardar.' : 'Galpón guardado.');
+                return pedir('/empresa/galpon').then(mostrarGalpon);
+            }).catch(function (error) {
+                SGTL.avisoFormulario('#avisoGalpon', error.message);
             }).then(listo);
         });
         porId('empresaCuit').addEventListener('input', function () {

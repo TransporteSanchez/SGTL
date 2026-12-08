@@ -116,6 +116,41 @@
                             <button type="submit" class="btn btn-primary" id="btnGuardarEmpresa">Guardar</button>
                         </div>
                     </form>
+                    <form id="formGalpon" class="card rounded mt-4" novalidate aria-labelledby="tituloGalpon">
+                        <div class="card-header">
+                            <h2 id="tituloGalpon" class="card-title h5 mb-1"><i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Galpón</h2>
+                            <p class="text-muted mb-0">De dónde salen los camiones y adónde vuelven: con él se calculan los km del recorrido completo de cada viaje.</p>
+                        </div>
+                        <div class="card-body">
+                            <div id="avisoGalpon" class="alert alert-danger d-none" role="alert"></div>
+                            <div class="row g-3">
+                                <div class="col-12 col-md-6">
+                                    <label for="galponProvincia" class="form-label">Provincia <span class="text-danger">*</span></label>
+                                    <select id="galponProvincia" class="form-select">
+                                        <option value="">Seleccioná una provincia</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label for="galponLocalidad" class="form-label">Localidad <span class="text-danger">*</span></label>
+                                    <select id="galponLocalidad" class="form-select" disabled>
+                                        <option value="">Seleccioná una localidad</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label for="galponCalle" class="form-label">Calle <span class="text-danger">*</span></label>
+                                    <input type="text" id="galponCalle" class="form-control" maxlength="100" autocomplete="off">
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label for="galponAltura" class="form-label">Altura <span class="text-danger">*</span></label>
+                                    <input type="text" id="galponAltura" class="form-control" maxlength="10" autocomplete="off">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <small class="text-muted" id="registroGalpon"></small>
+                            <button type="submit" class="btn btn-primary" id="btnGuardarGalpon">Guardar galpón</button>
+                        </div>
+                    </form>
                 </section>
             </main>
             <footer><div id="footer-container"></div></footer>
