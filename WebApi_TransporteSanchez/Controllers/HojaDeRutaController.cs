@@ -22,7 +22,7 @@ namespace WebApi_TransporteSanchez.Controllers
         private class ChoferInactivoException : UnauthorizedAccessException
         {
             public ChoferInactivoException()
-                : base("Tu chofer quedó inactivo, así que se cerró tu sesión. Es necesario que hables con administración.") { }
+                : base("Tu chofer quedó inactivo, así que se cerró tu sesión. Es necesario que te comuniques con el administrador.") { }
         }
 
         private class AccesoDenegadoException : Exception
@@ -165,7 +165,7 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
         private static int ChoferDe(SesionRow sesion)
         {
             if (!sesion.Chofer_ID.HasValue)
-                throw new AccesoDenegadoException("Tu usuario no tiene el rol de chofer asignado. Es necesario que hables con el administrador.");
+                throw new AccesoDenegadoException("Tu usuario no tiene el rol de chofer asignado. Es necesario que te comuniques con el administrador.");
             return sesion.Chofer_ID.Value;
         }
 

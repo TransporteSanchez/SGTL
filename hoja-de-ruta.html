@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transporte Sánchez - Hojas de ruta</title>
+    <link rel="shortcut icon" href="assets/static/images/logo/sgtl-icono.png" type="image/png">
+    <link rel="stylesheet" href="assets/compiled/css/app.css">
+    <link rel="stylesheet" href="assets/compiled/css/iconly.css">
+    <link rel="stylesheet" href="assets/extensions/flatpickr/flatpickr.min.css">
+    <link rel="stylesheet" href="assets/static/css/sgtl.css">
+</head>
+
+<body>
+    <div id="app">
+        <div id="sidebar"></div>
+        <div id="main" class="layout-navbar navbar-fixed">
+            <header>
+                <nav class="navbar navbar-expand navbar-light navbar-top">
+                    <div class="container-fluid">
+                        <a href="#" class="burger-btn d-block" aria-label="Abrir menú">
+                            <i class="bi bi-justify fs-3" aria-hidden="true"></i>
+                        </a>
+                        <div id="header-container"></div>
+                    </div>
+                </nav>
+            </header>
+
+            <main class="page-heading">
+                <section class="section sgtl-hoja-de-ruta mx-3 mx-md-4 mt-4" aria-labelledby="tituloHojaDeRuta">
+                    <div class="card rounded">
+                        <div class="card-header">
+                            <h1 id="tituloHojaDeRuta" class="card-title h5 mb-1"><i class="bi bi-signpost-split me-2" aria-hidden="true"></i>Hojas de ruta</h1>
+                            <p id="subtituloHojaDeRuta" class="text-muted mb-0">Tus viajes: el recorrido, el camión y la entrega.</p>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3 align-items-end">
+                                <div id="bloqueChofer" class="col-12 col-xl-6 d-none">
+                                    <label for="choferHojaDeRuta" class="form-label">Chofer</label>
+                                    <select id="choferHojaDeRuta" class="form-select">
+                                        <option value="">Buscá un chofer</option>
+                                    </select>
+                                </div>
+                                <div id="contenidoHojaDeRuta" class="col-12 col-xl-auto d-flex flex-wrap align-items-center gap-3">
+                                    <div id="vistaHojaDeRuta" class="btn-group" role="group" aria-label="Qué viajes ver">
+                                        <input type="radio" class="btn-check" name="vistaHojaDeRuta" id="vistaProximos" value="proximos" checked>
+                                        <label class="btn btn-outline-primary" for="vistaProximos">Hoy y próximos <span data-cantidad-de="proximos"></span></label>
+                                        <input type="radio" class="btn-check" name="vistaHojaDeRuta" id="vistaAnteriores" value="anteriores">
+                                        <label class="btn btn-outline-primary" for="vistaAnteriores">Anteriores <span data-cantidad-de="anteriores"></span></label>
+                                    </div>
+                                    <div id="bloqueAnio" class="d-flex align-items-center gap-2 d-none">
+                                        <label for="anioHojaDeRuta" class="form-label mb-0">Año</label>
+                                        <select id="anioHojaDeRuta" class="form-select w-auto"></select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="sinChofer" class="alert alert-info d-none" role="status">
+                        Tu usuario no tiene un chofer asignado, así que no hay viajes para mostrar. Es necesario que te comuniques con el administrador.
+                    </div>
+
+                    <div id="listaViajes" aria-live="polite">
+                        <p class="text-muted text-center my-5">Cargando…</p>
+                    </div>
+                </section>
+            </main>
+
+            <footer>
+                <div id="footer-container"></div>
+            </footer>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalEntrega" tabindex="-1" data-bs-backdrop="static"
+         aria-labelledby="modalEntregaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
+            <form id="formEntrega" class="modal-content" autocomplete="off" novalidate>
+                <div class="modal-header">
+                    <h2 id="modalEntregaTitulo" class="modal-title h5">Registrar entrega</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="avisoEntrega" class="alert alert-danger d-none" role="alert"></div>
+                    <input type="hidden" id="entregaViajeId">
+                    <p id="entregaResumen" class="text-muted mb-3"></p>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label for="entregaResultado" class="form-label">Resultado de la entrega <span class="text-danger">*</span></label>
+                            <select id="entregaResultado" class="form-select">
+                                <option value="">Seleccioná un resultado</option>
+                                <option value="Completa">Completa</option>
+                                <option value="Parcial">Parcial</option>
+                                <option value="Rechazo">Rechazo</option>
+                            </select>
+                            <div class="form-text">Parcial: se entregó una parte de la carga. Rechazo: el cliente no recibió la carga.</div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="entregaFecha" class="form-label">Fecha de entrega <span class="text-danger">*</span></label>
+                            <input type="text" id="entregaFecha" class="form-control" placeholder="DD/MM/AAAA">
+                        </div>
+                        <div class="col-12">
+                            <label for="entregaEvidencia" class="form-label">Evidencia de la entrega <span id="entregaEvidenciaMarca" class="text-danger">*</span></label>
+                            <div id="entregaEvidenciaActual" class="mb-2 d-none">
+                                <i class="bi bi-paperclip" aria-hidden="true"></i>
+                                <button type="button" id="entregaVerEvidencia" class="btn btn-link p-0 align-baseline">Ver evidencia cargada</button>
+                            </div>
+                            <input type="file" id="entregaEvidencia" class="form-control" accept="image/*,application/pdf">
+                            <div id="entregaEvidenciaAyuda" class="form-text"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btnGuardarEntrega" class="btn btn-primary">Registrar entrega</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalEvidencia" tabindex="-1" data-bs-backdrop="static"
+         aria-labelledby="modalEvidenciaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
+            <form id="formEvidencia" class="modal-content" autocomplete="off" novalidate>
+                <div class="modal-header">
+                    <h2 id="modalEvidenciaTitulo" class="modal-title h5">Reemplazar evidencia</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="avisoEvidencia" class="alert alert-danger d-none" role="alert"></div>
+                    <input type="hidden" id="evidenciaViajeId">
+                    <p id="evidenciaResumen" class="text-muted mb-3"></p>
+                    <div class="mb-2">
+                        <i class="bi bi-paperclip" aria-hidden="true"></i>
+                        <button type="button" id="evidenciaVerActual" class="btn btn-link p-0 align-baseline">Ver evidencia cargada</button>
+                    </div>
+                    <label for="evidenciaArchivo" class="form-label">Foto o PDF del remito <span class="text-danger">*</span></label>
+                    <input type="file" id="evidenciaArchivo" class="form-control" accept="image/*,application/pdf">
+                    <div class="form-text">Reemplaza la evidencia cargada. Las fotos se achican solas; el PDF, hasta 5 MB.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btnGuardarEvidencia" class="btn btn-primary">Reemplazar evidencia</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalVerEvidencia" tabindex="-1" aria-labelledby="verEvidenciaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="verEvidenciaTitulo" class="modal-title h5">Ver evidencia</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div id="verEvidenciaCuerpo" class="modal-body"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/extensions/perfect-scrollbar/perfect-scrollbar.min.js"></script>
+    <script src="assets/compiled/js/app.js"></script>
+    <script src="assets/static/js/components/sidebar.js"></script>
+    <script src="assets/static/js/sidebar-loader.js"></script>
+    <script src="assets/extensions/jquery/jqueryajax.js"></script>
+    <script src="assets/extensions/flatpickr/flatpickr.min.js"></script>
+    <script src="assets/extensions/flatpickr/l10n/es.js"></script>
+    <script src="assets/static/gestionContenido.js"></script>
+    <script src="assets/static/js/sgtl-ui.js"></script>
+    <script src="assets/static/js/header.js"></script>
+    <script src="assets/static/js/footer.js"></script>
+    <script src="assets/static/js/select-cliente-predictivo.js"></script>
+    <script src="assets/static/js/google-maps.js"></script>
+    <script src="assets/static/js/hoja-de-ruta.js"></script>
+</body>
+
+</html>
