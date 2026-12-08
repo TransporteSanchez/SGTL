@@ -267,7 +267,7 @@
             ['viajes', 'Viajes'],
             ['origenes y destinos', 'Viajes'],
             ['tarifas', 'Viajes'],
-            ['hoja de ruta', 'Viajes'],
+            ['hoja de ruta', 'Hojas de ruta'],
             ['proformas', 'Facturación'],
             ['facturacion', 'Facturación'],
             ['tipos de comprobante', 'Facturación'],
@@ -305,6 +305,9 @@
             if (menu.EsTablero) {
                 nombre = nombre.replace(/^Tableros de\s+/i, '');
                 nombre = nombre.charAt(0).toUpperCase() + nombre.slice(1);
+            }
+            if (normalizar(menu.Menu_Nombre).trim() === 'hoja de ruta') {
+                nombre = 'Ver hojas de ruta de todos los choferes';
             }
 
             return '<div class="form-check">' +

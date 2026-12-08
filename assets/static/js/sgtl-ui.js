@@ -85,7 +85,7 @@
         if (tipo === 'exito') setTimeout(function () { cerrarAviso(aviso); }, DURACION_EXITO);
     }
 
-    var CLAVES_SESION = ['token', 'username', 'userRole', 'nombre', 'apellido', 'sgtlSoloHojaDeRuta'];
+    var CLAVES_SESION = ['token', 'username', 'userRole', 'nombre', 'apellido'];
 
     function textoNoVacio(valor) {
         return typeof valor === 'string' && valor.trim() ? valor.trim() : null;
@@ -168,7 +168,8 @@
     }
 
     function campoVisible(campo) {
-        return campo && campo._flatpickr && campo._flatpickr.altInput ? campo._flatpickr.altInput : campo;
+        var calendario = campo && campo._flatpickr;
+        return (calendario && (calendario.altInput || calendario.mobileInput)) || campo;
     }
 
     function grupoDe(campo) {

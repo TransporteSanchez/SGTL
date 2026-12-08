@@ -1048,3 +1048,46 @@ body .bi::before {
 .sgtl-mapa {
     height: 340px;
 }
+
+@media (max-width: 1199.98px) {
+    .sgtl-hoja-de-ruta {
+        max-width: 760px;
+    }
+}
+
+.sgtl-viaje-chofer {
+    scroll-margin-top: 6rem;
+}
+
+.sgtl-recorrido li {
+    position: relative;
+    padding-left: 1.5rem;
+}
+
+.sgtl-recorrido li + li {
+    margin-top: .875rem;
+}
+
+.sgtl-recorrido li::before {
+    content: "";
+    position: absolute;
+    top: .4rem;
+    left: .25rem;
+    width: .625rem;
+    height: .625rem;
+    border-radius: 50%;
+    background-color: var(--sgtl-marca);
+}
+
+.sgtl-recorrido li:first-child::after {
+    content: "";
+    position: absolute;
+    top: 1.25rem;
+    bottom: -1.1rem;
+    left: calc(.5625rem - 1px);
+    border-left: 2px dotted var(--sgtl-marca);
+}
+
+.sgtl-mapa-chofer {
+    height: 240px;
+}

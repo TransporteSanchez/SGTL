@@ -152,8 +152,6 @@ namespace WebApi_TransporteSanchez.Controllers
                         usuario.Clave = hash;
                         usuario.VersionSesion++;
                     }
-                    // Un cambio simultáneo de contraseña, estado o rol
-                    // impide emitir una sesión con los datos anteriores.
                     var vigentes = await db.Database
                         .SqlQuery<UsuarioAcceso>(
                             SeguridadSql.Usuario +
@@ -183,6 +181,27 @@ namespace WebApi_TransporteSanchez.Controllers
                     }
 
                     usuario = vigentes[0];
+
+                    if (PermisosAdministracion.Iguales(usuario.Rol, "chofer") &&
+                        await db.Database
+                            .SqlQuery<int>(
+                                @"SELECT COUNT(*) FROM dbo.USUARIOS u
+                                JOIN dbo.CHOFERES c ON c.Chofer_ID = u.ChoferID
+                                WHERE u.Usuario_ID = @id
+                                AND c.EstadoChofer = 'Activo';",
+                                SeguridadSql.P(
+                                    "@id",
+                                    SqlDbType.Int,
+                                    usuario.Usuario_ID))
+                            .SingleAsync(ct) == 0)
+                    {
+                        return Content(
+                            HttpStatusCode.Forbidden,
+                            new
+                            {
+                                error = "Tu usuario no tiene un chofer activo. Es necesario que te comuniques con el administrador."
+                            });
+                    }
 
                     var token = SesionSegura.Emitir(usuario);
 
