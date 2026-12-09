@@ -492,7 +492,9 @@
             fin: el('finPresupuesto').value,
             camionId: el('camionPresupuesto').value || 0,
             choferId: el('choferPresupuesto').value || 0,
-            presupuestoId: el('presupuestoId').value || 0
+            presupuestoId: el('presupuestoId').value || 0,
+            origenId: el('origenPresupuesto').value || 0,
+            destinoId: el('destinoPresupuesto').value || 0
         };
         let errores = [];
 
@@ -2144,6 +2146,7 @@
                 el('distanciaPresupuesto').value = '';
                 invalidarImporte();
                 calcularRuta(false);
+                revisarOcupado();
             });
         });
 

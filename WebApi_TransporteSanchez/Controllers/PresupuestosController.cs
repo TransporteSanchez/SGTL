@@ -1004,7 +1004,9 @@ namespace WebApi_TransporteSanchez.Controllers
                         pedido.FechaInicio.Value,
                         pedido.FechaFin.Value,
                         0,
-                        id
+                        id,
+                        pedido.OrigenId,
+                        pedido.DestinoId
                     );
 
                     if (ocupados.Any())
@@ -1951,7 +1953,9 @@ namespace WebApi_TransporteSanchez.Controllers
                             pedido.FechaInicio.Value,
                             pedido.FechaFin.Value,
                             0,
-                            id
+                            id,
+                            pedido.OrigenId,
+                            pedido.DestinoId
                         );
 
                         if (ocupados.Any())

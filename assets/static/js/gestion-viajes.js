@@ -112,6 +112,7 @@
         }
         if (!campoViaje('distanciaKm').value) resolverTarifa();
         actualizarAvisoWhatsApp();
+        revisarOcupado();
     }
 
     function alCambiarCamion() {

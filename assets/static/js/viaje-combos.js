@@ -149,7 +149,9 @@ function revisarOcupado() {
         fin: campoViaje('fechaFin').value,
         camionId: campoViaje('camionSelect').value || 0,
         choferId: campoViaje('choferSelect').value || 0,
-        viajeId: campoViaje('viajeIdEdicion').value || 0
+        viajeId: campoViaje('viajeIdEdicion').value || 0,
+        origenId: campoViaje('origenSelect').value || 0,
+        destinoId: campoViaje('destinoSelect').value || 0
     };
     if (!datos.inicio || !datos.fin || (!datos.camionId && !datos.choferId) || campoViaje('camionSelect').disabled) return ponerOcupado([]);
     SGTL.ajax({ url: SGTL.api + '/Viajes/Ocupado', type: 'GET', data: datos }).then(function (errores) {

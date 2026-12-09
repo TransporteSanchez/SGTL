@@ -76,6 +76,8 @@ namespace WebApi_TransporteSanchez.Viajes
             public string Tarifa_Detalle { get; set; }
             public string EnProforma_Estado { get; set; }
             public bool Facturada { get; set; }
+            public DateTime? Salida_Galpon { get; set; }
+            public DateTime? Vuelta_Galpon { get; set; }
         }
 
         public class Pagina
@@ -117,7 +119,9 @@ SELECT v.Viaje_ID, v.Fecha_Inicio, v.Fecha_Fin, v.Estado,
             AND (EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv WHERE pv.ProformaID = cp.ProformaID AND pv.ViajeID = v.Viaje_ID)
             OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE de WHERE de.Proforma_ID = cp.ProformaID
                        AND LTRIM(RTRIM(de.Codigo)) = CONCAT('V', v.Viaje_ID)))
-        ) THEN 1 ELSE 0 END AS bit) AS Facturada
+        ) THEN 1 ELSE 0 END AS bit) AS Facturada,
+        DATEADD(MINUTE, -ki.Minutos, v.Fecha_Inicio) AS Salida_Galpon,
+        DATEADD(MINUTE, kv.Minutos, v.Fecha_Fin) AS Vuelta_Galpon
 FROM dbo.VIAJES v
 LEFT JOIN dbo.CLIENTES c ON c.Cliente_ID = v.ClienteID
 LEFT JOIN dbo.CHOFERES ch ON ch.Chofer_ID = v.ChoferID
@@ -128,6 +132,9 @@ LEFT JOIN dbo.PROVINCIAS po ON po.Prov_ID = o.ProvID
 LEFT JOIN dbo.DESTINO d ON d.Destino_ID = v.DestinoID
 LEFT JOIN dbo.LOCALIDADES ld ON ld.Loc_ID = d.LocID
 LEFT JOIN dbo.PROVINCIAS pd ON pd.Prov_ID = d.ProvID
+OUTER APPLY (SELECT TOP (1) Galpon_ID FROM dbo.GALPON ORDER BY Galpon_ID) g
+LEFT JOIN dbo.GALPON_KM ki ON ki.Galpon_ID = g.Galpon_ID AND ki.Tipo = 'Origen' AND ki.Lugar_ID = v.OrigenID
+LEFT JOIN dbo.GALPON_KM kv ON kv.Galpon_ID = g.Galpon_ID AND kv.Tipo = 'Destino' AND kv.Lugar_ID = v.DestinoID
 OUTER APPLY (
     SELECT TOP (1) p.Proforma_ID, p.Numero, p.Estado
     FROM dbo.PROFORMAS p

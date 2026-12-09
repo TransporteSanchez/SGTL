@@ -91,10 +91,15 @@
         ];
     }
 
+    function galpon(texto, momento) {
+        return momento ? texto + ': ' + fechaHora(momento) : '';
+    }
+
     function asignacion(viaje) {
         return [
-            dato('Inicio', fechaHora(viaje.Fecha_Inicio)),
-            dato('Fin', fechaHora(viaje.Fecha_Fin)),
+            dato('Inicio', fechaHora(viaje.Fecha_Inicio) + aclaracion(galpon('Salida del galpón', viaje.Salida_Galpon))),
+            dato('Fin', fechaHora(viaje.Fecha_Fin) +
+                aclaracion(viaje.Estado !== 'Sin_carga' && galpon('Vuelta al galpón', viaje.Vuelta_Galpon))),
             dato('Camión', SGTL.escapar(viaje.Camion)),
             dato('Chofer', SGTL.escapar(viaje.Chofer) || 'Sin asignar')
         ];
