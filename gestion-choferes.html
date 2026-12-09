@@ -55,6 +55,7 @@
                                 </div>
                                 <div class="col-12 d-flex justify-content-end gap-2">
                                     <button type="submit" class="btn btn-light"><i class="bi bi-search me-1" aria-hidden="true"></i>Buscar</button>
+                                    <button type="button" id="btnRegistrar" class="btn btn-success"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar chofer</button>
                                 </div>
                             </form>
                             <div class="table-responsive">
@@ -132,6 +133,93 @@
                     <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cerrar</button>
                 </div>
             </div>
+        </div>
+    </div>
+    <div class="modal fade" id="altaChofer" tabindex="-1" data-bs-backdrop="static" aria-labelledby="altaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+            <form id="altaForm" class="modal-content" autocomplete="off" novalidate>
+                <div class="modal-header">
+                    <h2 id="altaTitulo" class="modal-title h5">Registrar chofer</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="altaAviso" class="alert alert-light-danger d-none" role="alert"></div>
+                    <div class="sgtl-bloque-titulo">Datos</div>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6"><label for="altaNombre" class="form-label">Nombre <span class="text-danger" aria-hidden="true">*</span></label><input id="altaNombre" class="form-control" maxlength="50"></div>
+                        <div class="col-md-6"><label for="altaApellido" class="form-label">Apellido <span class="text-danger" aria-hidden="true">*</span></label><input id="altaApellido" class="form-control" maxlength="50"></div>
+                        <div class="col-md-6"><label for="altaDni" class="form-label">DNI <span class="text-danger" aria-hidden="true">*</span></label><input id="altaDni" class="form-control" inputmode="numeric" maxlength="8" placeholder="Sin puntos ni espacios" autocomplete="off"></div>
+                        <div class="col-md-6"><label for="altaCuil" class="form-label">CUIL <span class="text-danger" aria-hidden="true">*</span></label><input id="altaCuil" class="form-control" inputmode="numeric" maxlength="11" placeholder="Sin guiones" autocomplete="off"></div>
+                        <div class="col-md-6"><label for="altaCelular" class="form-label">Teléfono celular <span class="text-danger" aria-hidden="true">*</span></label><input id="altaCelular" class="form-control" inputmode="numeric" maxlength="10" placeholder="Cód. área sin 0 + cel. sin 15" autocomplete="off"></div>
+                        <div class="col-md-6"><label for="altaParticular" class="form-label">Teléfono particular</label><input id="altaParticular" class="form-control" inputmode="numeric" maxlength="10" placeholder="Cód. área sin 0 + tel." autocomplete="off"></div>
+                        <div class="col-12"><label for="altaEmail" class="form-label">E-mail <span class="text-danger" aria-hidden="true">*</span></label><input id="altaEmail" class="form-control" maxlength="50" autocomplete="off"><div class="form-text">Con este e-mail recupera la contraseña.</div></div>
+                    </div>
+                    <div class="sgtl-bloque-titulo">Domicilio</div>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6"><label for="altaProvincia" class="form-label">Provincia <span class="text-danger" aria-hidden="true">*</span></label><select id="altaProvincia" class="form-select"></select></div>
+                        <div class="col-md-6"><label for="altaLocalidad" class="form-label">Localidad <span class="text-danger" aria-hidden="true">*</span></label><select id="altaLocalidad" class="form-select" disabled></select></div>
+                        <div class="col-md-8"><label for="altaCalle" class="form-label">Calle <span class="text-danger" aria-hidden="true">*</span></label><input id="altaCalle" class="form-control" maxlength="50"></div>
+                        <div class="col-md-4"><label for="altaAltura" class="form-label">Altura</label><input id="altaAltura" class="form-control" maxlength="10" placeholder="Número o S/N"></div>
+                    </div>
+                    <div class="sgtl-bloque-titulo">Acceso al sistema</div>
+                    <div class="row g-3">
+                        <div class="col-md-6"><label for="altaUsuario" class="form-label">Usuario <span class="text-danger" aria-hidden="true">*</span></label><input id="altaUsuario" class="form-control" maxlength="50" autocomplete="off"></div>
+                        <div class="col-md-6"><label for="altaClave" class="form-label">Contraseña <span class="text-danger" aria-hidden="true">*</span></label><input id="altaClave" class="form-control" type="password" maxlength="20" autocomplete="new-password"><div class="form-text">De 8 a 20 caracteres, con al menos una letra y un número.</div></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="altaGuardar" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="editarChofer" tabindex="-1" data-bs-backdrop="static" aria-labelledby="editarTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+            <form id="editarForm" class="modal-content" autocomplete="off" novalidate>
+                <div class="modal-header">
+                    <h2 id="editarTitulo" class="modal-title h5">Editar chofer</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="editarAviso" class="alert alert-light-danger d-none" role="alert"></div>
+                    <div class="d-flex flex-wrap gap-4 mb-3">
+                        <div><div class="text-muted small">Estado</div><div id="editarEstado"></div></div>
+                        <div><div class="text-muted small">Fecha de alta</div><div id="editarFechaAlta"></div></div>
+                    </div>
+                    <div class="sgtl-bloque-titulo">Datos</div>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6"><label for="editarNombre" class="form-label">Nombre <span class="text-danger" aria-hidden="true">*</span></label><input id="editarNombre" class="form-control" maxlength="50"></div>
+                        <div class="col-md-6"><label for="editarApellido" class="form-label">Apellido <span class="text-danger" aria-hidden="true">*</span></label><input id="editarApellido" class="form-control" maxlength="50"></div>
+                        <div class="col-md-6"><label for="editarDni" class="form-label">DNI <span class="text-danger" aria-hidden="true">*</span></label><input id="editarDni" class="form-control" inputmode="numeric" maxlength="8" placeholder="Sin puntos ni espacios" autocomplete="off"></div>
+                        <div class="col-md-6"><label for="editarCuil" class="form-label">CUIL <span class="text-danger" aria-hidden="true">*</span></label><input id="editarCuil" class="form-control" inputmode="numeric" maxlength="11" placeholder="Sin guiones" autocomplete="off"></div>
+                        <div class="col-md-6"><label for="editarCelular" class="form-label">Teléfono celular <span class="text-danger" aria-hidden="true">*</span></label><input id="editarCelular" class="form-control" inputmode="numeric" maxlength="10" placeholder="Cód. área sin 0 + cel. sin 15" autocomplete="off"></div>
+                        <div class="col-md-6"><label for="editarParticular" class="form-label">Teléfono particular</label><input id="editarParticular" class="form-control" inputmode="numeric" maxlength="10" placeholder="Cód. área sin 0 + tel." autocomplete="off"></div>
+                        <div class="col-12"><label for="editarEmail" class="form-label">E-mail</label><input id="editarEmail" class="form-control" maxlength="50" autocomplete="off"></div>
+                    </div>
+                    <div class="sgtl-bloque-titulo">Domicilio</div>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6"><label for="editarProvincia" class="form-label">Provincia <span class="text-danger" aria-hidden="true">*</span></label><select id="editarProvincia" class="form-select"></select></div>
+                        <div class="col-md-6"><label for="editarLocalidad" class="form-label">Localidad <span class="text-danger" aria-hidden="true">*</span></label><select id="editarLocalidad" class="form-select" disabled></select></div>
+                        <div class="col-md-8"><label for="editarCalle" class="form-label">Calle <span class="text-danger" aria-hidden="true">*</span></label><input id="editarCalle" class="form-control" maxlength="50"></div>
+                        <div class="col-md-4"><label for="editarAltura" class="form-label">Altura</label><input id="editarAltura" class="form-control" maxlength="10" placeholder="Número o S/N"></div>
+                    </div>
+                    <div class="sgtl-bloque-titulo">Acceso al sistema</div>
+                    <div id="editarAccesoActual" class="d-none"><p class="mb-0" id="editarUsuarioActual"></p></div>
+                    <div id="editarAccesoNuevo">
+                        <p class="text-muted small">Opcional. Si le creás el usuario, completá también la contraseña y el e-mail.</p>
+                        <div class="row g-3">
+                            <div class="col-md-6"><label for="editarUsuario" class="form-label">Usuario</label><input id="editarUsuario" class="form-control" maxlength="50" autocomplete="off"></div>
+                            <div class="col-md-6"><label for="editarClave" class="form-label">Contraseña</label><input id="editarClave" class="form-control" type="password" maxlength="20" autocomplete="new-password"><div class="form-text">De 8 a 20 caracteres, con al menos una letra y un número.</div></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="editarGuardar" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
         </div>
     </div>
 
