@@ -17,7 +17,7 @@ namespace WebApi_TransporteSanchez.Security
                 "viajesmes", "clientesmes", "recorridos", "rechazos", "estadocliente", "salidashora", "ingresokm", "chofercliente", "provinciames", "provincias", "balancedestinos", "comparativadestinos", "ultimos", "comparativa", "calendario" } },
             { "flota", new[] { "camiones", "kpikm", "itv", "kmmes", "kmcamion", "kmcamionmes", "ingresoscamionmes", "diascamion" } },
             { "choferes", new[] { "choferes", "kmchofer", "kmchofermes" } },
-            { "facturacion", new[] { "kpifacturado", "costo", "topclientes", "deudavencida", "facturacionmes", "deudaantiguedad" } }
+            { "facturacion", new[] { "kpifacturado", "pendientefacturar", "costo", "topclientes", "deudavencida", "facturacionmes", "deudaantiguedad" } }
         };
         public static bool EsPermisoAnterior(string nombre)
         {

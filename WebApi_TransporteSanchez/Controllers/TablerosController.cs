@@ -92,6 +92,53 @@ JOIN dbo.CLIENTES cl ON cl.Cliente_ID = d.ClienteID
 WHERE d.Pendiente > 0
 GROUP BY d.ClienteID, cl.Razon_Social
 ORDER BY Vencida DESC, PorVencer DESC, Cliente;";
+        private const string SqlPendienteFacturar = @"
+WITH Pendientes AS (
+    SELECT v.ClienteID,
+           CASE WHEN v.Importe > 0 THEN v.Importe ELSE 0 END AS Importe,
+           CASE WHEN v.Importe IS NULL OR v.Importe <= 0 THEN 1 ELSE 0 END AS SinImporte,
+           CASE WHEN EXISTS (
+               SELECT 1 FROM dbo.PROFORMAS p
+               WHERE p.Estado <> 'Anulada' AND (
+                   EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv
+                           WHERE pv.ProformaID = p.Proforma_ID AND pv.ViajeID = v.Viaje_ID)
+                   OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE pd
+                              WHERE pd.Proforma_ID = p.Proforma_ID
+                                AND UPPER(LTRIM(RTRIM(ISNULL(pd.Codigo, '')))) = 'V' + CONVERT(varchar(11), v.Viaje_ID))
+               )
+           ) THEN 1 ELSE 0 END AS EnProforma,
+           CASE WHEN f.Fecha IS NULL THEN NULL
+                WHEN f.Fecha > @hoy THEN 0
+                ELSE DATEDIFF(day, f.Fecha, @hoy) END AS Dias
+    FROM dbo.VIAJES v
+    CROSS APPLY (SELECT COALESCE(v.Fecha_Entrega, v.Fecha_Fin) AS Fecha) f
+    WHERE (v.Estado IN (N'Entregado', N'Listo_para_facturar')
+           OR (v.Estado = N'Sin_carga' AND v.Falso_Flete = 1))
+      AND NOT EXISTS (
+          SELECT 1 FROM dbo.COMPROBANTES_PROFORMAS cp
+          JOIN dbo.COMPROBANTES c ON c.Comprobante_ID = cp.ComprobanteID
+          WHERE cp.Vigente = 1 AND c.Impacto = 'D' AND c.Estado = 'EMITIDO' AND (
+              EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv
+                      WHERE pv.ProformaID = cp.ProformaID AND pv.ViajeID = v.Viaje_ID)
+              OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE pd
+                         WHERE pd.Proforma_ID = cp.ProformaID
+                           AND UPPER(LTRIM(RTRIM(ISNULL(pd.Codigo, '')))) = 'V' + CONVERT(varchar(11), v.Viaje_ID))
+          )
+      )
+)
+SELECT p.ClienteID,
+       COALESCE(NULLIF(LTRIM(RTRIM(cl.Razon_Social)), N''), N'Sin nombre') AS Cliente,
+       CAST(SUM(CASE WHEN p.EnProforma = 0 THEN p.Importe ELSE 0 END) AS decimal(18,2)) AS SinProforma,
+       CAST(SUM(CASE WHEN p.EnProforma = 1 THEN p.Importe ELSE 0 END) AS decimal(18,2)) AS EnProforma,
+       SUM(CASE WHEN p.EnProforma = 0 THEN 1 ELSE 0 END) AS ViajesSinProforma,
+       SUM(CASE WHEN p.EnProforma = 1 THEN 1 ELSE 0 END) AS ViajesEnProforma,
+       MAX(CASE WHEN p.EnProforma = 0 THEN p.Dias END) AS DiasSinProforma,
+       MAX(CASE WHEN p.EnProforma = 1 THEN p.Dias END) AS DiasEnProforma,
+       SUM(p.SinImporte) AS ViajesSinImporte
+FROM Pendientes p
+LEFT JOIN dbo.CLIENTES cl ON cl.Cliente_ID = p.ClienteID
+GROUP BY p.ClienteID, cl.Razon_Social
+ORDER BY SUM(p.Importe) DESC, Cliente, p.ClienteID;";
         private const string SqlViajesPeriodo = @"
 SELECT v.Viaje_ID,
        v.Fecha_Inicio,
@@ -240,6 +287,24 @@ ORDER BY v.Fecha_Fin, v.Viaje_ID;";
                 var filas = await db.Database.SqlQuery<FacturacionTablero>(SqlFacturacion,
                     new SqlParameter("@desde", SqlDbType.Date) { Value = desde.Date },
                     new SqlParameter("@hasta", SqlDbType.Date) { Value = hasta.Date.AddDays(1) }).ToListAsync(ct);
+                return Ok(filas);
+            }
+        }
+
+        [HttpGet, Route("pendiente-facturar")]
+        public async Task<IHttpActionResult> GetPendienteFacturar(CancellationToken ct)
+        {
+            var sesion = await new AccesoEmail().AutenticarAsync(Request.Headers.Authorization, ct);
+            if (sesion == null || string.IsNullOrWhiteSpace(sesion.Nombre)) return Unauthorized();
+            using (var db = new SGTLAuditContext(conexion))
+            {
+                var ids = await db.Database.SqlQuery<int>(SqlUsuario,
+                    new SqlParameter("@nombre", SqlDbType.NVarChar, 50) { Value = sesion.Nombre }).ToListAsync(ct);
+                if (ids.Count != 1) return Unauthorized();
+                if (!sesion.EsAdministrador && !await PuedeVerFacturacion(db, ids[0], ct))
+                    return Content(HttpStatusCode.Forbidden, new { mensaje = "No tenés permiso para ver la facturación." });
+                var filas = await db.Database.SqlQuery<PendienteFacturarTablero>(SqlPendienteFacturar,
+                    new SqlParameter("@hoy", SqlDbType.Date) { Value = AhoraArgentina().Date }).ToListAsync(ct);
                 return Ok(filas);
             }
         }
@@ -402,6 +467,18 @@ ORDER BY v.Fecha_Fin, v.Viaje_ID;";
         public DateTime Fecha { get; set; }
         public decimal Total { get; set; }
         public int Comprobantes { get; set; }
+    }
+    public sealed class PendienteFacturarTablero
+    {
+        public int ClienteID { get; set; }
+        public string Cliente { get; set; }
+        public decimal SinProforma { get; set; }
+        public decimal EnProforma { get; set; }
+        public int ViajesSinProforma { get; set; }
+        public int ViajesEnProforma { get; set; }
+        public int? DiasSinProforma { get; set; }
+        public int? DiasEnProforma { get; set; }
+        public int ViajesSinImporte { get; set; }
     }
     public sealed class DeudaTablero
     {

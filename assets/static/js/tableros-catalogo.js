@@ -62,6 +62,7 @@
         { id: 'kmchofer', tema: 'choferes', titulo: 'Km por chofer', tipo: 'grafico', cuerpo: '<div id="grafico-choferes"></div>' },
         { id: 'kmchofermes', tema: 'choferes', titulo: 'Km por chofer y por mes', tituloId: 'titulo-kmchofermes', tipo: 'natural', cuerpo: mapa('calor-choferes') },
         { id: 'kpifacturado', tema: 'facturacion', titulo: 'Facturado', tipo: 'kpi', cuerpo: kpi('kpi-facturado') },
+        { id: 'pendientefacturar', tema: 'facturacion', titulo: 'Pendiente de facturar por cliente', tipo: 'grafico', cuerpo: '<div id="grafico-pendiente-facturar"></div>' + '<p id="pendiente-facturar-nota" class="small text-muted mt-2 mb-0"></p>' + '<div id="pendiente-facturar-detalle" class="mt-3"></div>' },
         { id: 'costo', tema: 'facturacion', titulo: 'Importe promedio por viaje', tipo: 'kpi', cuerpo: kpi('costo-promedio-texto').replace('id="costo-promedio-texto-detalle"', 'id="costo-detalle"') },
         { id: 'topclientes', tema: 'facturacion', titulo: 'Top clientes en facturación', tipo: 'lista', cuerpo: '<div id="top-clientes-list"><p class="text-muted text-center py-4 mb-0">Cargando…</p></div>' },
         { id: 'deudavencida', tema: 'facturacion', titulo: 'Deuda vencida por cliente', tipo: 'lista', cuerpo: '<div class="small text-muted px-3 py-2 d-none" id="deuda-resumen"></div>' + tabla('deuda-clientes', 3, '<th>Cliente</th><th class="text-end">Vencido</th><th class="text-end">Por vencer</th>') },

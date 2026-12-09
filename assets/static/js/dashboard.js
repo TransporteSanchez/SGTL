@@ -1083,6 +1083,149 @@
             graficosClientes.push(grafico);
         });
     }
+    function limpiarPendienteFacturar(mensaje) {
+        vaciarGrafico('grafico-pendiente-facturar', mensaje);
+        titulo('pendiente-facturar-nota', '');
+        var detalle = nodo('pendiente-facturar-detalle');
+        if (detalle) detalle.innerHTML = '';
+    }
+
+    function mostrarPendienteFacturar(datos) {
+        var id = 'grafico-pendiente-facturar';
+        if (!visible(id)) return;
+        limpiarPendienteFacturar('Cargando…');
+        var filas = (Array.isArray(datos) ? datos : []).slice();
+        nodo(id).dataset.filas = String(filas.length);
+
+        function totalDe(fila) {
+            return (Number(fila.SinProforma) || 0) + (Number(fila.EnProforma) || 0);
+        }
+
+        filas.sort(function (a, b) {
+            return totalDe(b) - totalDe(a) ||
+                texto(a.Cliente).localeCompare(texto(b.Cliente), 'es');
+        });
+
+        if (!filas.length) {
+            vaciarGrafico(id, 'Ningún cliente tiene viajes pendientes de facturar.');
+            return;
+        }
+
+        var tramos = [
+            {
+                nombre: 'Sin proforma',
+                importe: 'SinProforma',
+                viajes: 'ViajesSinProforma',
+                dias: 'DiasSinProforma'
+            },
+            {
+                nombre: 'En proforma sin emitir',
+                importe: 'EnProforma',
+                viajes: 'ViajesEnProforma',
+                dias: 'DiasEnProforma'
+            }
+        ];
+
+        function antiguedadDe(dias) {
+            return dias == null ? 'Sin fecha de finalización'
+                : 'Más viejo: hace ' + formatoEntero.format(dias) +
+                (dias === 1 ? ' día' : ' días');
+        }
+
+        function detalleTramo(fila, tramo) {
+            if (!fila[tramo.viajes]) {
+                return '<span class="text-muted">Sin viajes</span>';
+            }
+            var monto = fila[tramo.importe] > 0
+                ? SGTL.monto(fila[tramo.importe])
+                : 'Sin importe calculado';
+            return SGTL.escapar(monto) + '<small class="d-block text-muted">' +
+                SGTL.escapar(cantidadViajes(fila[tramo.viajes])) + ' · ' +
+                SGTL.escapar(antiguedadDe(fila[tramo.dias])) + '</small>';
+        }
+
+        var detalle = nodo('pendiente-facturar-detalle');
+        if (detalle) {
+            detalle.innerHTML = '<details><summary class="small">Ver cantidades y antigüedad por cliente</summary>' +
+                '<div class="table-responsive mt-2"><table class="table table-sm align-middle mb-0">' +
+                '<thead><tr><th scope="col">Cliente</th><th scope="col">Sin proforma</th>' +
+                '<th scope="col">En proforma sin emitir</th>' +
+                '<th scope="col" class="text-end">Viajes sin importe válido</th></tr></thead>' +
+                '<tbody></tbody></table></div></details>';
+
+            SGTL.tabla.llenar(detalle.querySelector('tbody'), filas.map(function (fila) {
+                return '<tr><td>' + SGTL.escapar(fila.Cliente) + '</td>' +
+                    '<td>' + detalleTramo(fila, tramos[0]) + '</td>' +
+                    '<td>' + detalleTramo(fila, tramos[1]) + '</td>' +
+                    '<td class="text-end">' + formatoEntero.format(fila.ViajesSinImporte) + '</td></tr>';
+            }).join(''));
+        }
+
+        var importe = suma(filas.map(totalDe));
+        var cantidad = suma(filas.map(function (fila) {
+            return fila.ViajesSinProforma + fila.ViajesEnProforma;
+        }));
+        var sinImporte = suma(filas.map(function (fila) {
+            return fila.ViajesSinImporte;
+        }));
+
+        titulo('pendiente-facturar-nota', 'Hoy · ' + cantidadViajes(cantidad) +
+            ' · Importe calculado: ' + SGTL.monto(importe) + '.' +
+            (sinImporte ? ' Hay ' + cantidadViajes(sinImporte) + ' sin importe válido.' : ''));
+
+        if (!(importe > 0)) {
+            vaciarGrafico(id, 'Hay viajes pendientes, pero todavía no tienen un importe válido para graficar.');
+            return;
+        }
+        if (!window.ApexCharts) {
+            vaciarGrafico(id, 'No se pudo cargar el gráfico. Recargá la página.');
+            return;
+        }
+
+        var opciones = baseGrafico('bar');
+        opciones.chart.stacked = true;
+
+        pintarGrafico(id, Object.assign(opciones, {
+            series: tramos.map(function (tramo) {
+                return {
+                    name: tramo.nombre,
+                    data: filas.map(function (fila) {
+                        return Number(fila[tramo.importe]) || 0;
+                    })
+                };
+            }),
+            colors: ['#435ebe', '#ffc107'],
+            plotOptions: {
+                bar: { horizontal: true, borderRadius: 3 }
+            },
+            xaxis: {
+                categories: filas.map(function (fila) {
+                    return texto(fila.Cliente) || 'Sin nombre';
+                }),
+                labels: { formatter: montoCompacto }
+            },
+            yaxis: { labels: { maxWidth: 180 } },
+            legend: {
+                show: true,
+                position: 'top',
+                horizontalAlign: 'left'
+            },
+            tooltip: {
+                shared: false,
+                intersect: true,
+                custom: function (opcionesGlobo) {
+                    var fila = filas[opcionesGlobo.dataPointIndex];
+                    var tramo = tramos[opcionesGlobo.seriesIndex];
+                    if (!fila || !tramo) return '';
+                    return '<div class="p-2"><strong>' + SGTL.escapar(fila.Cliente) + '</strong>' +
+                        '<div>' + SGTL.escapar(tramo.nombre) + '</div>' +
+                        '<div>' + SGTL.escapar(SGTL.monto(fila[tramo.importe])) + '</div>' +
+                        '<div>' + SGTL.escapar(cantidadViajes(fila[tramo.viajes])) + '</div>' +
+                        '<div>' + SGTL.escapar(antiguedadDe(fila[tramo.dias])) + '</div></div>';
+                }
+            }
+        }));
+    }
     function mostrarGraficos(viajes, columnas) {
         var semana = periodo.porSemana ? 'semana' : 'mes';
         titulo('titulo-grafico-viajes', 'Viajes por ' + semana);
@@ -1411,6 +1554,15 @@
                         : variacion(totalFacturado(respuestas[0]), totalFacturado(anterior.filas), true));
                 });
             }
+        }
+        if (visible('grafico-pendiente-facturar')) {
+            limpiarPendienteFacturar('Cargando…');
+            pedir('/tableros/pendiente-facturar').then(function (datos) {
+                if (numero === pedido) mostrarPendienteFacturar(datos);
+            }).catch(function (error) {
+                if (numero !== pedido) return;
+                limpiarPendienteFacturar(error.message);
+            });
         }
         if (visible('deuda-clientes') || visible('calor-deuda')) {
             pedir('/tableros/deuda').then(function (datos) {
