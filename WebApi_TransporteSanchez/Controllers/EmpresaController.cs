@@ -73,7 +73,7 @@ SELECT COUNT(*) FROM dbo.LOCALIDADES WHERE Loc_ID = @loc AND ProvID = @prov;";
 INSERT INTO dbo.AUDITORIA
     (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
 VALUES
-    (GETDATE(), @usu, 'INSERT', 'EMPRESA', @clave, @ant, @nue, 'Gestionar empresa');";
+    (GETDATE(), @usu, 'INSERT', 'EMPRESA', @clave, @ant, @nue, @origen);";
         private const int LargoMaximoLogo = 1500000;
         private static readonly Regex FormatoLogo = new Regex(
             @"^data:image/(png|jpeg|jpg|svg\+xml|webp|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=\r\n]+$",
@@ -113,7 +113,8 @@ VALUES
                         new SqlParameter("@usu", usuario.Nombre),
                         new SqlParameter("@clave", "Empresa_ID=" + id.ToString(CultureInfo.InvariantCulture)),
                         new SqlParameter("@ant", (object)JsonConvert.SerializeObject(Valores(cambios, 0)) ?? DBNull.Value),
-                        new SqlParameter("@nue", (object)JsonConvert.SerializeObject(Valores(cambios, 1)) ?? DBNull.Value));
+                        new SqlParameter("@nue", (object)JsonConvert.SerializeObject(Valores(cambios, 1)) ?? DBNull.Value),
+                        new SqlParameter("@origen", (object)SGTLAuditContext.OrigenHttp() ?? DBNull.Value));
                     tx.Commit();
                     return Ok(new { SinCambios = false, Empresa_ID = id });
                 }
@@ -183,8 +184,8 @@ ELSE
                         new SqlParameter("@usu", usuario.Nombre)).SingleAsync(ct);
                     SGTLAuditContext.RegistrarEvento(conexion, usuario.Nombre, actual == null ? "INSERT" : "UPDATE", "GALPON",
                         "Galpon_ID=" + id.ToString(CultureInfo.InvariantCulture),
-                        JsonConvert.SerializeObject(Valores(cambios, 1)), "Gestionar empresa",
-                        JsonConvert.SerializeObject(Valores(cambios, 0)));
+                        JsonConvert.SerializeObject(Valores(cambios, 1)),
+                        valoresAnteriores: JsonConvert.SerializeObject(Valores(cambios, 0)));
                     return Ok(new { SinCambios = false, Galpon_ID = id });
                 }
             }
