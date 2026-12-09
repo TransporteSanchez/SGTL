@@ -139,6 +139,66 @@ FROM Pendientes p
 LEFT JOIN dbo.CLIENTES cl ON cl.Cliente_ID = p.ClienteID
 GROUP BY p.ClienteID, cl.Razon_Social
 ORDER BY SUM(p.Importe) DESC, Cliente, p.ClienteID;";
+        private const string SqlDelViajeCobro = @"
+WITH Facturas AS (
+    SELECT Comprobante_ID, ClienteID, FechaEmision, Total
+    FROM dbo.COMPROBANTES
+    WHERE Estado = 'EMITIDO' AND Impacto = 'D'
+      AND FechaEmision >= @desde AND FechaEmision < @hasta
+), Vinculos AS (
+    SELECT cp.ComprobanteID, pv.ViajeID
+    FROM Facturas f
+    JOIN dbo.COMPROBANTES_PROFORMAS cp ON cp.ComprobanteID = f.Comprobante_ID AND cp.Vigente = 1
+    JOIN dbo.PROFORMAS_VIAJES pv ON pv.ProformaID = cp.ProformaID
+    UNION
+    SELECT cp.ComprobanteID, v.Viaje_ID
+    FROM Facturas f
+    JOIN dbo.COMPROBANTES_PROFORMAS cp ON cp.ComprobanteID = f.Comprobante_ID AND cp.Vigente = 1
+    JOIN dbo.PROFORMA_DETALLE pd ON pd.Proforma_ID = cp.ProformaID
+    JOIN dbo.VIAJES v ON UPPER(LTRIM(RTRIM(ISNULL(pd.Codigo, '')))) = 'V' + CONVERT(varchar(11), v.Viaje_ID)
+), PorFactura AS (
+    SELECT f.Comprobante_ID, f.ClienteID, f.FechaEmision, f.Total,
+           SUM(CASE WHEN COALESCE(v.Fecha_Entrega, v.Fecha_Fin) IS NULL
+                         OR DATEDIFF(day, COALESCE(v.Fecha_Entrega, v.Fecha_Fin), f.FechaEmision) < 0
+                    THEN 1 ELSE 0 END) AS SinFecha,
+           AVG(CAST(DATEDIFF(day, COALESCE(v.Fecha_Entrega, v.Fecha_Fin), f.FechaEmision)
+                    AS decimal(18,4))) AS DiasFacturar
+    FROM Facturas f
+    JOIN Vinculos r ON r.ComprobanteID = f.Comprobante_ID
+    JOIN dbo.VIAJES v ON v.Viaje_ID = r.ViajeID
+    GROUP BY f.Comprobante_ID, f.ClienteID, f.FechaEmision, f.Total
+), Medidas AS (
+    SELECT f.*,
+           CASE WHEN f.Total > 0 AND ISNULL(a.Aplicado, 0) < f.Total THEN 1 ELSE 0 END AS Pendiente,
+           CASE WHEN f.Total > 0 AND a.Aplicado >= f.Total THEN 1 ELSE 0 END AS Cancelado,
+           CASE WHEN f.Total > 0 AND a.Aplicado >= f.Total AND f.SinFecha = 0
+                          AND DATEDIFF(day, f.FechaEmision, a.Ultima) >= 0
+                    THEN 1 ELSE 0 END AS EnMuestra,
+           DATEDIFF(day, f.FechaEmision, a.Ultima) AS DiasCobrar,
+           ISNULL(a.ConCreditos, 0) AS ConCreditos
+    FROM PorFactura f
+    OUTER APPLY (
+        SELECT SUM(a.Importe) AS Aplicado, MAX(a.FechaAplicacion) AS Ultima,
+               MAX(CASE WHEN cr.Tipo <> 'REC' THEN 1 ELSE 0 END) AS ConCreditos
+        FROM dbo.CUENTA_CORRIENTE_APLICACIONES a
+        LEFT JOIN dbo.COMPROBANTES cr ON cr.Comprobante_ID = a.ComprobanteCreditoID
+        WHERE a.ComprobanteDeudaID = f.Comprobante_ID AND a.Vigente = 1
+    ) a
+)
+SELECT m.ClienteID,
+       COALESCE(NULLIF(LTRIM(RTRIM(cl.Razon_Social)), N''), N'Sin nombre') AS Cliente,
+       COUNT(*) AS Comprobantes,
+       SUM(m.EnMuestra) AS Muestra,
+       SUM(m.Pendiente) AS Pendientes,
+       SUM(CASE WHEN m.Cancelado = 1 AND m.EnMuestra = 0 THEN 1 ELSE 0 END) AS SinFechas,
+       SUM(CASE WHEN m.Total > 0 THEN 0 ELSE 1 END) AS SinImporte,
+       SUM(CASE WHEN m.EnMuestra = 1 AND m.ConCreditos = 1 THEN 1 ELSE 0 END) AS ConCreditos,
+       CAST(AVG(CASE WHEN m.EnMuestra = 1 THEN m.DiasFacturar END) AS decimal(18,2)) AS DiasFacturar,
+       CAST(AVG(CASE WHEN m.EnMuestra = 1 THEN CAST(m.DiasCobrar AS decimal(18,4)) END) AS decimal(18,2)) AS DiasCobrar
+FROM Medidas m
+LEFT JOIN dbo.CLIENTES cl ON cl.Cliente_ID = m.ClienteID
+GROUP BY m.ClienteID, cl.Razon_Social
+ORDER BY Cliente, m.ClienteID;";
         private const string SqlViajesPeriodo = @"
 SELECT v.Viaje_ID,
        v.Fecha_Inicio,
@@ -308,6 +368,29 @@ ORDER BY v.Fecha_Fin, v.Viaje_ID;";
                 return Ok(filas);
             }
         }
+        [HttpGet, Route("del-viaje-cobro")]
+        public async Task<IHttpActionResult> GetDelViajeCobro(CancellationToken ct, string fechaDesde = null, string fechaHasta = null)
+        {
+            DateTime desde, hasta;
+            string error = LeerPeriodo(fechaDesde, fechaHasta, out desde, out hasta);
+            if (error != null) return BadRequest(error);
+            if (hasta.Date == DateTime.MaxValue.Date) return BadRequest("La fecha hasta está fuera del rango permitido.");
+            var sesion = await new AccesoEmail().AutenticarAsync(Request.Headers.Authorization, ct);
+            if (sesion == null || string.IsNullOrWhiteSpace(sesion.Nombre)) return Unauthorized();
+            using (var db = new SGTLAuditContext(conexion))
+            {
+                var ids = await db.Database.SqlQuery<int>(SqlUsuario,
+                    new SqlParameter("@nombre", SqlDbType.NVarChar, 50) { Value = sesion.Nombre }).ToListAsync(ct);
+                if (ids.Count != 1) return Unauthorized();
+                if (!sesion.EsAdministrador && !await PuedeVerFacturacion(db, ids[0], ct))
+                    return Content(HttpStatusCode.Forbidden, new { mensaje = "No tenés permiso para ver la facturación." });
+                var filas = await db.Database.SqlQuery<DelViajeCobroTablero>(SqlDelViajeCobro,
+                    new SqlParameter("@desde", SqlDbType.Date) { Value = desde.Date },
+                    new SqlParameter("@hasta", SqlDbType.Date) { Value = hasta.Date.AddDays(1) }).ToListAsync(ct);
+                return Ok(filas);
+            }
+        }
+
         [HttpGet, Route("deuda")]
         public async Task<IHttpActionResult> GetDeuda(CancellationToken ct)
         {
@@ -479,6 +562,19 @@ ORDER BY v.Fecha_Fin, v.Viaje_ID;";
         public int? DiasSinProforma { get; set; }
         public int? DiasEnProforma { get; set; }
         public int ViajesSinImporte { get; set; }
+    }
+    public sealed class DelViajeCobroTablero
+    {
+        public int ClienteID { get; set; }
+        public string Cliente { get; set; }
+        public int Comprobantes { get; set; }
+        public int Muestra { get; set; }
+        public int Pendientes { get; set; }
+        public int SinFechas { get; set; }
+        public int SinImporte { get; set; }
+        public int ConCreditos { get; set; }
+        public decimal? DiasFacturar { get; set; }
+        public decimal? DiasCobrar { get; set; }
     }
     public sealed class DeudaTablero
     {

@@ -1226,6 +1226,140 @@
             }
         }));
     }
+    function limpiarDelViajeCobro(mensaje) {
+        vaciarGrafico('grafico-del-viaje-cobro', mensaje);
+        titulo('del-viaje-cobro-nota', '');
+        var detalle = nodo('del-viaje-cobro-detalle');
+        if (detalle) detalle.innerHTML = '';
+    }
+
+    function mostrarDelViajeCobro(datos) {
+        var id = 'grafico-del-viaje-cobro';
+        if (!visible(id)) return;
+        limpiarDelViajeCobro('Cargando…');
+        var filas = (Array.isArray(datos) ? datos : []).slice();
+
+        function total(fila) {
+            return (Number(fila.DiasFacturar) || 0) + (Number(fila.DiasCobrar) || 0);
+        }
+
+        function dias(valor) {
+            return valor == null ? 'Sin datos' : formatoUnDecimal.format(valor) + ' días';
+        }
+
+        filas.sort(function (a, b) {
+            return total(b) - total(a) || texto(a.Cliente).localeCompare(texto(b.Cliente), 'es');
+        });
+
+        if (!filas.length) {
+            vaciarGrafico(id, 'No hay comprobantes emitidos con viajes en el período.');
+            return;
+        }
+
+        titulo('del-viaje-cobro-nota', 'Comprobantes emitidos en el período. Promedios solo sobre los cancelados con fechas válidas. ' +
+            'Cada comprobante pesa igual; si incluye varios viajes, se promedian sus días. ' +
+            'La cancelación puede incluir notas de crédito y otros créditos, además de recibos.');
+
+        var detalle = nodo('del-viaje-cobro-detalle');
+        if (detalle) {
+            detalle.innerHTML = '<details><summary class="small">Ver días y comprobantes por cliente</summary>' +
+                '<div class="table-responsive mt-2"><table class="table table-sm align-middle mb-0">' +
+                '<thead><tr><th scope="col">Cliente</th><th scope="col">Viaje → factura</th>' +
+                '<th scope="col">Factura → cancelación</th><th scope="col">En cálculo</th>' +
+                '<th scope="col">Pendientes</th><th scope="col">Sin fechas</th>' +
+                '<th scope="col">Sin importe válido</th><th scope="col">Con créditos</th></tr></thead>' +
+                '<tbody></tbody></table></div>' +
+                '<p class="small text-muted mt-2 mb-0">Sin fechas: cancelados con fechas faltantes o inconsistentes. ' +
+                'Con créditos: incluidos en el cálculo que tienen aplicaciones distintas de recibos.</p></details>';
+
+            SGTL.tabla.llenar(detalle.querySelector('tbody'), filas.map(function (fila) {
+                return '<tr><td>' + SGTL.escapar(fila.Cliente) + '</td><td class="text-nowrap">' +
+                    SGTL.escapar(dias(fila.DiasFacturar)) + '</td><td class="text-nowrap">' +
+                    SGTL.escapar(dias(fila.DiasCobrar)) + '</td>' +
+                    ['Muestra', 'Pendientes', 'SinFechas', 'SinImporte', 'ConCreditos'].map(function (campo) {
+                        return '<td class="text-end">' + formatoEntero.format(fila[campo]) + '</td>';
+                    }).join('') + '</tr>';
+            }).join(''));
+        }
+
+        var medidas = filas.filter(function (fila) {
+            return fila.Muestra > 0 && fila.DiasFacturar != null && fila.DiasCobrar != null;
+        });
+
+        nodo(id).dataset.filas = String(medidas.length);
+
+        if (!medidas.length) {
+            vaciarGrafico(id, 'Todavía no hay comprobantes cancelados con todas las fechas válidas. Consultá el detalle por cliente.');
+            return;
+        }
+
+        if (!medidas.some(function (fila) { return total(fila) > 0; })) {
+            vaciarGrafico(id, 'Los comprobantes medidos tienen demoras de 0 días. Consultá el detalle por cliente.');
+            return;
+        }
+
+        if (!window.ApexCharts) {
+            vaciarGrafico(id, 'No se pudo cargar el gráfico. Recargá la página.');
+            return;
+        }
+
+        var tramos = [
+            { nombre: 'Viaje → factura', campo: 'DiasFacturar' },
+            { nombre: 'Factura → cancelación', campo: 'DiasCobrar' }
+        ];
+
+        var opciones = baseGrafico('bar');
+        opciones.chart.stacked = true;
+
+        pintarGrafico(id, Object.assign(opciones, {
+            series: tramos.map(function (tramo) {
+                return {
+                    name: tramo.nombre,
+                    data: medidas.map(function (fila) {
+                        return Number(fila[tramo.campo]);
+                    })
+                };
+            }),
+            colors: ['#435ebe', '#198754'],
+            plotOptions: {
+                bar: { horizontal: true, borderRadius: 3 }
+            },
+            xaxis: {
+                categories: medidas.map(function (fila) {
+                    return texto(fila.Cliente) || 'Sin nombre';
+                }),
+                title: { text: 'Días promedio' },
+                labels: {
+                    formatter: function (valor) {
+                        return formatoUnDecimal.format(valor);
+                    }
+                }
+            },
+            yaxis: { labels: { maxWidth: 180 } },
+            legend: {
+                show: true,
+                position: 'top',
+                horizontalAlign: 'left'
+            },
+            tooltip: {
+                shared: false,
+                intersect: true,
+                custom: function (opcionesGlobo) {
+                    var fila = medidas[opcionesGlobo.dataPointIndex];
+                    var tramo = tramos[opcionesGlobo.seriesIndex];
+                    if (!fila || !tramo) return '';
+
+                    return '<div class="p-2"><strong>' + SGTL.escapar(fila.Cliente) + '</strong>' +
+                        '<div>' + SGTL.escapar(tramo.nombre + ': ' + dias(fila[tramo.campo])) + '</div>' +
+                        '<div>' + formatoEntero.format(fila.Muestra) + ' en cálculo de ' + formatoEntero.format(fila.Comprobantes) + ' comprobantes</div>' +
+                        '<div>' + formatoEntero.format(fila.Pendientes) + ' pendientes</div>' +
+                        '<div>' + formatoEntero.format(fila.SinFechas) + ' cancelados sin fechas válidas</div>' +
+                        '<div>' + formatoEntero.format(fila.SinImporte) + ' sin importe válido</div>' +
+                        '<div>' + formatoEntero.format(fila.ConCreditos) + ' en cálculo con créditos distintos de recibos</div></div>';
+                }
+            }
+        }));
+    }
     function mostrarGraficos(viajes, columnas) {
         var semana = periodo.porSemana ? 'semana' : 'mes';
         titulo('titulo-grafico-viajes', 'Viajes por ' + semana);
@@ -1562,6 +1696,15 @@
             }).catch(function (error) {
                 if (numero !== pedido) return;
                 limpiarPendienteFacturar(error.message);
+            });
+        }
+        if (visible('grafico-del-viaje-cobro')) {
+            limpiarDelViajeCobro('Cargando…');
+            pedir('/tableros/del-viaje-cobro', fechas).then(function (datos) {
+                if (numero === pedido) mostrarDelViajeCobro(datos);
+            }).catch(function (error) {
+                if (numero !== pedido) return;
+                limpiarDelViajeCobro(error.message);
             });
         }
         if (visible('deuda-clientes') || visible('calor-deuda')) {
