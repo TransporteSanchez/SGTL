@@ -5,6 +5,7 @@ var distanciaManual = false, errorGoogleRuta = '', kmGuardadoViaje = '';
 var viajeEditado = null;
 var baseTarifa = null, tarifarioSeq = 0, tarifariosPorFecha = {}, inicioVisto = '';
 var formularioViaje = null;
+var cambiosViaje = null;
 const ETIQUETA_RUKAS = '<span class="badge rounded-pill bg-white text-dark border">Rukas</span>';
 const ENLACE_TARIFAS = '<a href="gestion-tarifas.html" class="alert-link" target="_blank" rel="noopener">Gestionar tarifas</a>';
 
@@ -429,6 +430,7 @@ function abrirModalAltaViaje() {
     cargarCamionesViaje();
     cargarChoferesViaje();
     cargarOrigenesDestinos();
+    cambiosViaje.limpiar();
     SGTL.modal('#ModalAltaViaje', 'show');
 }
 
@@ -501,6 +503,7 @@ function abrirModalEditarViaje(id) {
                     else setTarifaInfo('No se pudo leer el importe de la tarifa guardada.');
                 });
                 actualizarAvisoWhatsApp();
+                cambiosViaje.limpiar();
                 SGTL.modal('#ModalAltaViaje', 'show');
             })
             .fail(function () { SGTL.toastError('No se pudo cargar el viaje. Probá de nuevo.'); });
@@ -585,6 +588,7 @@ var reglasViaje = {
 };
 function crearFormularioViaje() {
     formularioViaje = SGTL.validador(Object.keys(reglasViaje).map(function (k) { return reglasViaje[k]; }));
+    cambiosViaje = SGTL.cambiosSinGuardar('#ModalAltaViaje');
 }
 
 function validarTarifa() {
@@ -618,9 +622,10 @@ function guardarViaje() {
         data: JSON.stringify(dto),
         success: function (r) {
             listo();
+            cambiosViaje.limpiar();
             SGTL.modal('#ModalAltaViaje', 'hide');
-            SGTL.toastExito(window.SGTLOrdenDelDia ? SGTLOrdenDelDia.textoGuardado(esEdicion ? 'Viaje guardado.' : 'Viaje registrado.', r && r.Orden)
-                : (esEdicion ? 'Viaje guardado.' : 'Viaje registrado.'));
+            var texto = esEdicion ? 'Viaje guardado.' : 'Viaje #' + r.Viaje_ID + ' registrado.';
+            SGTL.toastExito(window.SGTLOrdenDelDia ? SGTLOrdenDelDia.textoGuardado(texto, r.Orden) : texto);
             avisarWhatsAppsRespuesta(r);
             document.dispatchEvent(new CustomEvent('sgtl:viaje-cambiado'));
         },
