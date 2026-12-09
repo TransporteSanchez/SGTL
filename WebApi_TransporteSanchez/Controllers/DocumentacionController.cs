@@ -1,5 +1,9 @@
 ﻿using System;
+using System.Data;
 using System.Data.Entity;
+using System.Data.SqlClient;
+using System.Globalization;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -13,9 +17,19 @@ namespace WebApi_TransporteSanchez.Controllers
     [FiltroSesionSegura, RoutePrefix("api/Documentacion")]
     public class DocumentacionController : ApiController
     {
+        private const string OrdenVersiones =
+            " ORDER BY FechaVersion DESC, Version_ID DESC";
+
         private sealed class ManualDatos
         {
             public DateTime FechaPublicacion { get; set; }
+        }
+
+        private sealed class VersionDatos
+        {
+            public int Version_ID { get; set; }
+            public string NumeroVersion { get; set; }
+            public DateTime FechaVersion { get; set; }
         }
 
         private sealed class PdfDatos
@@ -88,6 +102,68 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception)
             {
                 return Error("No se pudo cargar el PDF del manual. Probá de nuevo.");
+            }
+        }
+
+        [HttpGet, Route("versiones")]
+        public async Task<IHttpActionResult> Versiones(CancellationToken ct)
+        {
+            try
+            {
+                using (var db = AbrirContexto())
+                {
+                    var versiones = await db.Database.SqlQuery<VersionDatos>(
+                        @"SELECT Version_ID, NumeroVersion, FechaVersion
+                          FROM dbo.VERSIONES" + OrdenVersiones)
+                        .ToListAsync(ct);
+
+                    return Ok(versiones.Select(version => new
+                    {
+                        id = version.Version_ID,
+                        version = version.NumeroVersion,
+                        fecha = version.FechaVersion.ToString(
+                            "yyyy-MM-dd", CultureInfo.InvariantCulture)
+                    }).ToList());
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                return Error(
+                    "No se pudieron cargar los informes de versión. Probá de nuevo.");
+            }
+        }
+
+        [HttpGet, Route("versiones/{id:int}/pdf")]
+        public async Task<IHttpActionResult> PdfVersion(
+            int id, CancellationToken ct)
+        {
+            try
+            {
+                using (var db = AbrirContexto())
+                {
+                    var documento = await db.Database.SqlQuery<PdfDatos>(
+                        @"SELECT Pdf
+                          FROM dbo.VERSIONES
+                          WHERE Version_ID = @id",
+                        new SqlParameter("@id", SqlDbType.Int) { Value = id })
+                        .SingleOrDefaultAsync(ct);
+
+                    return ResponderPdf(documento,
+                        "Esta versión no tiene el informe cargado.");
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                return Error(
+                    "No se pudo cargar el informe de versión. Probá de nuevo.");
             }
         }
 

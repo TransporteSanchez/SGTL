@@ -110,6 +110,83 @@
             SGTL.toastError(error.mensajeUsuario || porDefecto);
         }
     }
+    function filaVersion(version) {
+        const acciones = SGTL.accionesFila([
+            SGTL.botonFila('ver', {
+                id: version.id,
+                texto: 'Ver informe'
+            })
+        ]);
+
+        return '<tr>' +
+            '<td>' + SGTL.escapar(version.version) + '</td>' +
+            '<td class="text-center">' +
+            SGTL.escapar(SGTL.fecha(version.fecha) || '—') +
+            '</td>' +
+            '<td class="text-center">' + acciones + '</td>' +
+            '</tr>';
+    }
+
+    function seleccionarVersion(version) {
+        const titulo = porId('tituloVista');
+        titulo.textContent = 'Versión ' + version.version;
+        titulo.classList.remove('d-none');
+        visor.title = 'Vista previa del informe de la versión ' + version.version;
+
+        return mostrarPdf('/versiones/' + version.id + '/pdf', {
+            faltante: 'Esta versión no tiene el informe cargado.',
+            nombre: 'informe-version-' + version.id + '.pdf'
+        });
+    }
+
+    async function cargarVersiones() {
+        const cuerpo = porId('listaVersiones');
+        const titulo = porId('tituloVista');
+        const porDefecto = 'No se pudieron cargar los informes de versión. Probá de nuevo.';
+
+        limpiarPdf();
+        mensaje.textContent = '';
+        titulo.textContent = '';
+        titulo.classList.add('d-none');
+        cuerpo.onclick = null;
+        SGTL.tabla.cargando(cuerpo, 3);
+
+        try {
+            const versiones = await SGTL.ajax({
+                url: SGTL.api + '/Documentacion/versiones',
+                type: 'GET',
+                dataType: 'json',
+                cache: false
+            }, porDefecto);
+
+            if (!Array.isArray(versiones)) throw new Error();
+
+            if (!versiones.length) {
+                SGTL.tabla.vacia(cuerpo, 3,
+                    'Todavía no hay informes de versión publicados.');
+                return;
+            }
+
+            SGTL.tabla.llenar(cuerpo, versiones.map(filaVersion).join(''));
+
+            cuerpo.onclick = evento => {
+                const boton = evento.target.closest('button[data-accion="ver"]');
+                if (!boton) return;
+
+                const version = versiones.find(item =>
+                    String(item.id) === boton.dataset.id);
+
+                if (version) seleccionarVersion(version);
+            };
+
+            await seleccionarVersion(versiones[0]);
+        } catch (error) {
+            SGTL.tabla.vacia(cuerpo, 3,
+                'No se pudieron cargar los informes de versión.');
+            SGTL.toastError(error.mensajeUsuario || porDefecto);
+        }
+    }
+
     window.addEventListener('pagehide', evento => {
         if (!evento.persisted) limpiarPdf();
     });
@@ -137,4 +214,5 @@
     });
 
     if (pantalla === 'manual') cargarManual();
+    if (pantalla === 'versiones') cargarVersiones();
 })();
