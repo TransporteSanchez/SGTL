@@ -738,6 +738,10 @@ SELECT CAST(CASE WHEN EXISTS (
                 "WHERE v.Viaje_ID=@id AND ps.ViajeID IS NOT NULL AND ps.ViajeID <> @id", P("@id", id)).FirstOrDefault();
             if (otro != null)
                 return ErrorEstado("Estado", "No se puede reactivar el viaje: el presupuesto #" + otro.Presupuesto_ID + " ya generó el viaje #" + otro.ViajeID + ".");
+            var rechazado = db.Database.SqlQuery<int>(
+                "SELECT Presupuesto_ID FROM dbo.PRESUPUESTOS WHERE ViajeID=@id AND Estado='Rechazado'", P("@id", id)).FirstOrDefault();
+            if (rechazado > 0)
+                return ErrorEstado("Estado", "No se puede reactivar el viaje: el presupuesto #" + rechazado + " está rechazado.");
             var viaje = db.Set<VIAJES>().Find(id);
             var ocupado = Ocupacion.Errores(db, viaje.CamionID, viaje.ChoferID, viaje.Fecha_Inicio, viaje.Fecha_Fin, id, 0);
             if (ocupado.Any())

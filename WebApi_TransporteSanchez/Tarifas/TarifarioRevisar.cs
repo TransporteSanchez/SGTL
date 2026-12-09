@@ -73,9 +73,8 @@ namespace WebApi_TransporteSanchez.Tarifas
             var filas = db.Database.SqlQuery<Fila>(SELECT_PENDIENTES + filtro
                 + "ORDER BY c.Fecha DESC, r.Revisar_ID", P("@id", id)).ToList();
             foreach (var f in filas) f.Que_Hacer = QueHacer(f);
-            if (id > 0)
-                foreach (var f in filas.Where(x => x.Tipo_Cambio == "Orden del día" && x.Vuelta_Nueva == 1))
-                    f.Unico = OrdenDelDia.EsUnico(db, f.Viaje_ID, f.Presupuesto_ID);
+            foreach (var f in filas.Where(x => x.Tipo_Cambio == "Orden del día" && x.Vuelta_Nueva == 1))
+                f.Unico = OrdenDelDia.EsUnico(db, f.Viaje_ID, f.Presupuesto_ID);
             return filas;
         }
 
@@ -84,7 +83,7 @@ namespace WebApi_TransporteSanchez.Tarifas
             if (f.Tipo == "Viaje")
                 return "Decidir si se actualiza el precio.";
             if (f.Tipo == "Presupuesto")
-                return f.Vuelta_Nueva.HasValue ? "Decidir si se vuelve a Pendiente y se reenvía." : "Reenviárselo al cliente desde Ver PDF.";
+                return f.Vuelta_Nueva.HasValue ? "Decidir si se vuelve a Pendiente y se reenvía." : "Reenviárselo al cliente con Enviar por e-mail.";
             if (f.Tipo == "Proforma")
                 return "Anular la proforma " + (f.Documento ?? "") + " y generarla de nuevo.";
             decimal diferencia = (f.Importe_Nuevo ?? 0) - (f.Importe_Anterior ?? 0);
@@ -98,10 +97,11 @@ namespace WebApi_TransporteSanchez.Tarifas
                 P("@id", revisarId)).FirstOrDefault();
         }
 
-        public static int Resolver(DbContext db, string usuario, string como, int revisarId = 0, int presupuestoId = 0, int viajeId = 0)
+        public static int Resolver(DbContext db, string usuario, string como, int revisarId = 0, int presupuestoId = 0, int viajeId = 0,
+            bool soloParaReenviar = false)
         {
             string filtro = revisarId > 0 ? "Revisar_ID = @id" : viajeId > 0 ? "Viaje_ID = @id AND Tipo = N'Viaje'"
-                : "Presupuesto_ID = @id AND Tipo = N'Presupuesto'";
+                : "Presupuesto_ID = @id AND Tipo = N'Presupuesto'" + (soloParaReenviar ? " AND Vuelta_Nueva IS NULL" : "");
             return db.Database.ExecuteSqlCommand(
                 "UPDATE dbo.TARIFARIO_REVISAR SET Resuelto_Fecha = @f, Resuelto_Usuario = @u, Resuelto_Como = @como WHERE " + filtro + " AND Resuelto_Fecha IS NULL",
                 P("@f", AhoraArgentina()), P("@u", Recortar(usuario, 50)), P("@como", Recortar(como, 300)),

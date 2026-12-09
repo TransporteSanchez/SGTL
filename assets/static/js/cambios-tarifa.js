@@ -34,13 +34,34 @@
 
     function cambio(fila) { return monto(fila.Importe_Anterior) + ' → ' + monto(fila.Importe_Nuevo); }
 
+    function dePresupuesto(fila) {
+        if (fila.Vuelta_Nueva) {
+            return {
+                titulo: 'Precio para revisar',
+                que: 'Ahora es el ' + lugar(fila) + ' viaje del día de este cliente y recorrido: le corresponde ' + monto(fila.Importe_Nuevo) +
+                    ' en lugar de los ' + monto(fila.Importe_Anterior) + ' que aceptó el cliente.',
+                falta: 'Como está aceptado no se cambia solo, es necesario que lo vuelvas a Pendiente desde Cambiar estado y se lo reenvíes al cliente.'
+            };
+        }
+        return {
+            titulo: esOrden(fila) ? 'Cambió el precio' : 'Cambió la tarifa',
+            que: 'Pasa de ' + monto(fila.Importe_Anterior) + ' a ' + monto(fila.Importe_Nuevo) + '.',
+            falta: 'Es necesario que se lo reenvíes al cliente con Enviar por e-mail.'
+        };
+    }
+
     function titulo(fila, opciones) {
+        if (fila.Tipo === 'Presupuesto') return dePresupuesto(fila).titulo;
         var viaje = opciones.enLaProforma ? fila.Viaje_ID : null;
         if (esOrden(fila)) return 'Precio para revisar' + (viaje ? ': viaje #' + viaje : '');
         return 'Cambió la tarifa' + (viaje ? ' del viaje #' + viaje : '') + ': ' + cambio(fila);
     }
 
     function texto(fila, opciones) {
+        if (fila.Tipo === 'Presupuesto') {
+            var partes = dePresupuesto(fila);
+            return partes.que + ' ' + partes.falta;
+        }
         if (!esOrden(fila)) return porQueNoSolo(fila, opciones);
         return 'Ahora es el ' + lugar(fila) + ' viaje del día de este cliente y recorrido: le corresponde ' + monto(fila.Importe_Nuevo) +
             ' en lugar de ' + monto(fila.Importe_Anterior) + '. ' + porQueNoSolo(fila, opciones);
@@ -51,8 +72,14 @@
         return motivo ? ': ' + motivo.charAt(0).toLowerCase() + motivo.slice(1) : '';
     }
 
+    function renglones(partes) {
+        return '<div class="fw-bold mb-1">' + SGTL.escapar(partes.titulo) + '</div>' +
+            '<div>' + SGTL.escapar(partes.que) + '</div><div class="suave mt-2">' + SGTL.escapar(partes.falta) + '</div>';
+    }
+
     function globo(filas) {
         return (filas || []).map(function (fila) {
+            if (fila.Tipo === 'Presupuesto') return renglones(dePresupuesto(fila));
             var que = esOrden(fila)
                 ? 'Le corresponde el precio de ' + posicion(fila.Vuelta_Nueva) + ' viaje del día (' + monto(fila.Importe_Nuevo) + ')' + motivoCorto(fila) + '.'
                 : 'Pasa de ' + monto(fila.Importe_Anterior) + ' a ' + monto(fila.Importe_Nuevo) + '.';
@@ -61,8 +88,7 @@
                 : fila.Tipo === 'Comprobante'
                     ? 'Como está ' + facturado(fila) + ' no se cambia solo, es necesario emitir ' + nota(fila) + ' en Cuenta corriente.'
                     : 'Es necesario que lo revises en Ver detalle del viaje.';
-            return '<div class="fw-bold mb-1">' + (esOrden(fila) ? 'Precio para revisar' : 'Cambió la tarifa') + '</div>' +
-                '<div>' + SGTL.escapar(que) + '</div><div class="suave mt-2">' + SGTL.escapar(falta) + '</div>';
+            return renglones({ titulo: esOrden(fila) ? 'Precio para revisar' : 'Cambió la tarifa', que: que, falta: falta });
         }).join('<div class="mt-2"></div>');
     }
 

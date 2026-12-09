@@ -17,7 +17,6 @@ namespace WebApi_TransporteSanchez.Controllers
     public sealed class EmpresaController : ApiController
     {
         private readonly string conexion = ConnectionStringHelper.GetConnectionString("SGTLEntities");
-        // Sin fecha: la vigente. Con fecha: la de ese día, o la más vieja si el documento es anterior.
         private const string SqlVersion = @"
 SELECT TOP (1) e.Empresa_ID, e.Vigente_Desde, e.Razon_Social, e.Nombre_Comercial, e.CUIT,
        CAST(e.Cond_Fiscal AS int) AS Cond_Fiscal,
@@ -74,7 +73,7 @@ SELECT COUNT(*) FROM dbo.LOCALIDADES WHERE Loc_ID = @loc AND ProvID = @prov;";
 INSERT INTO dbo.AUDITORIA
     (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
 VALUES
-    (GETDATE(), @usu, 'INSERT', 'EMPRESA', @clave, @ant, @nue, 'Gestionar empresa');";
+    (GETDATE(), @usu, 'INSERT', 'EMPRESA', @clave, @ant, @nue, @origen);";
         private const int LargoMaximoLogo = 1500000;
         private static readonly Regex FormatoLogo = new Regex(
             @"^data:image/(png|jpeg|jpg|svg\+xml|webp|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=\r\n]+$",
@@ -114,7 +113,8 @@ VALUES
                         new SqlParameter("@usu", usuario.Nombre),
                         new SqlParameter("@clave", "Empresa_ID=" + id.ToString(CultureInfo.InvariantCulture)),
                         new SqlParameter("@ant", (object)JsonConvert.SerializeObject(Valores(cambios, 0)) ?? DBNull.Value),
-                        new SqlParameter("@nue", (object)JsonConvert.SerializeObject(Valores(cambios, 1)) ?? DBNull.Value));
+                        new SqlParameter("@nue", (object)JsonConvert.SerializeObject(Valores(cambios, 1)) ?? DBNull.Value),
+                        new SqlParameter("@origen", (object)SGTLAuditContext.OrigenHttp() ?? DBNull.Value));
                     tx.Commit();
                     return Ok(new { SinCambios = false, Empresa_ID = id });
                 }
@@ -122,6 +122,76 @@ VALUES
             catch (Exception)
             {
                 return Content(HttpStatusCode.InternalServerError, new { mensaje = "No se pudieron guardar los datos de la empresa. Probá de nuevo." });
+            }
+        }
+        private const string SqlGalpon = @"
+SELECT TOP (1) Galpon_ID, ProvID, LocID, Calle, AlturaCalle, Fecha_Modi, Usu_Modi
+FROM dbo.GALPON
+ORDER BY Galpon_ID;";
+        private const string SqlGuardarGalpon = @"
+IF @id IS NULL
+    INSERT INTO dbo.GALPON (ProvID, LocID, Calle, AlturaCalle, Fecha_Modi, Usu_Modi)
+    OUTPUT INSERTED.Galpon_ID
+    VALUES (@prov, @loc, @calle, @altura,
+            CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Argentina Standard Time' AS datetime), @usu);
+ELSE
+    UPDATE dbo.GALPON
+    SET ProvID = @prov, LocID = @loc, Calle = @calle, AlturaCalle = @altura,
+        Fecha_Modi = CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Argentina Standard Time' AS datetime), Usu_Modi = @usu
+    OUTPUT INSERTED.Galpon_ID
+    WHERE Galpon_ID = @id;";
+        [HttpGet, Route("galpon")]
+        public async Task<IHttpActionResult> GetGalpon(CancellationToken ct)
+        {
+            var usuario = await new AccesoEmail().AutenticarAsync(Request.Headers.Authorization, ct);
+            if (usuario == null) return Unauthorized();
+            using (var db = new SGTLAuditContext(conexion))
+            {
+                var galpon = await db.Database.SqlQuery<GalponDto>(SqlGalpon).FirstOrDefaultAsync(ct);
+                if (galpon == null) return NotFound();
+                return Ok(galpon);
+            }
+        }
+        [HttpPut, Route("galpon")]
+        public async Task<IHttpActionResult> PutGalpon([FromBody] GalponEntrada datos, CancellationToken ct)
+        {
+            var usuario = await new AccesoEmail().AutenticarAsync(Request.Headers.Authorization, ct);
+            if (usuario == null || string.IsNullOrWhiteSpace(usuario.Nombre)) return Unauthorized();
+            if (!usuario.EsAdministrador)
+                return Content(HttpStatusCode.Forbidden, new { mensaje = "Solo un administrador puede modificar el galpón." });
+            if (datos == null) return BadRequest("Completá los datos del galpón.");
+            datos.Calle = Limpiar(datos.Calle);
+            datos.AlturaCalle = Limpiar(datos.AlturaCalle);
+            string error = ValidarDomicilio(datos.ProvID, datos.LocID, datos.Calle, datos.AlturaCalle);
+            if (error != null) return BadRequest(error);
+            try
+            {
+                using (var db = new SGTLAuditContext(conexion))
+                {
+                    bool localidadOk = await db.Database.SqlQuery<int>(SqlLocalidad,
+                        new SqlParameter("@loc", datos.LocID),
+                        new SqlParameter("@prov", datos.ProvID)).SingleAsync(ct) > 0;
+                    if (!localidadOk) return BadRequest("La localidad elegida no es de esa provincia. Seleccioná la localidad de nuevo.");
+                    var actual = await db.Database.SqlQuery<GalponDto>(SqlGalpon).FirstOrDefaultAsync(ct);
+                    var cambios = Cambios(actual, datos);
+                    if (cambios.Count == 0) return Ok(new { SinCambios = true, actual.Galpon_ID });
+                    int id = await db.Database.SqlQuery<int>(SqlGuardarGalpon,
+                        new SqlParameter("@id", SqlDbType.Int) { Value = actual == null ? (object)DBNull.Value : actual.Galpon_ID },
+                        new SqlParameter("@prov", datos.ProvID),
+                        new SqlParameter("@loc", datos.LocID),
+                        new SqlParameter("@calle", datos.Calle),
+                        new SqlParameter("@altura", datos.AlturaCalle),
+                        new SqlParameter("@usu", usuario.Nombre)).SingleAsync(ct);
+                    SGTLAuditContext.RegistrarEvento(conexion, usuario.Nombre, actual == null ? "INSERT" : "UPDATE", "GALPON",
+                        "Galpon_ID=" + id.ToString(CultureInfo.InvariantCulture),
+                        JsonConvert.SerializeObject(Valores(cambios, 1)),
+                        valoresAnteriores: JsonConvert.SerializeObject(Valores(cambios, 0)));
+                    return Ok(new { SinCambios = false, Galpon_ID = id });
+                }
+            }
+            catch (Exception)
+            {
+                return Content(HttpStatusCode.InternalServerError, new { mensaje = "No se pudo guardar el galpón. Probá de nuevo." });
             }
         }
         private static SqlParameter[] Parametros(EmpresaEntrada datos, string usuario)
@@ -174,18 +244,24 @@ VALUES
             if (d.CUIT == null) return "Completá el CUIT.";
             if (d.CUIT.Length != 11) return "El CUIT tiene que tener 11 números.";
             if (!d.Cond_Fiscal.HasValue || d.Cond_Fiscal < 1 || d.Cond_Fiscal > 3) return "Seleccioná la condición de IVA.";
-            if (!d.ProvID.HasValue || d.ProvID <= 0) return "Seleccioná una provincia.";
-            if (!d.LocID.HasValue || d.LocID <= 0) return "Seleccioná una localidad.";
-            if (d.Calle == null) return "Completá la calle.";
-            if (d.Calle.Length > 100) return "La calle admite hasta 100 caracteres.";
-            if (d.AlturaCalle == null) return "Completá la altura.";
-            if (d.AlturaCalle.Length > 10) return "La altura admite hasta 10 caracteres.";
+            string domicilio = ValidarDomicilio(d.ProvID, d.LocID, d.Calle, d.AlturaCalle);
+            if (domicilio != null) return domicilio;
             if (d.CodigoPostal != null && d.CodigoPostal.Length > 20) return "El código postal admite hasta 20 caracteres.";
             if (d.Telefono != null && d.Telefono.Length > 10) return "El teléfono admite hasta 10 números.";
             if (d.Email != null && (d.Email.Length > 320 || !Regex.IsMatch(d.Email, @"^[^\s@]+@[^\s@]+\.[^\s@]+$")))
                 return "Revisá el e-mail: tiene que tener @ y un dominio, como nombre@correo.com.";
             if (d.Logo != null && d.Logo.Length > LargoMaximoLogo) return "El logo supera 1 MB. Elegí una imagen más liviana.";
             if (d.Logo != null && !FormatoLogo.IsMatch(d.Logo)) return "Ese formato no sirve para el logo. Elegí un .png, .jpg, .svg, .webp o .ico.";
+            return null;
+        }
+        private static string ValidarDomicilio(int? provId, int? locId, string calle, string altura)
+        {
+            if (!provId.HasValue || provId <= 0) return "Seleccioná una provincia.";
+            if (!locId.HasValue || locId <= 0) return "Seleccioná una localidad.";
+            if (calle == null) return "Completá la calle.";
+            if (calle.Length > 100) return "La calle admite hasta 100 caracteres.";
+            if (altura == null) return "Completá la altura.";
+            if (altura.Length > 10) return "La altura admite hasta 10 caracteres.";
             return null;
         }
         private static string Limpiar(string valor)
@@ -209,6 +285,15 @@ VALUES
             string logoAntes = actual == null ? null : actual.Logo;
             if (!string.Equals(logoAntes ?? "", nuevo.Logo ?? "", StringComparison.Ordinal))
                 cambios["Logo"] = new[] { ResumirLogo(logoAntes), ResumirLogo(nuevo.Logo) };
+            return cambios;
+        }
+        private static Dictionary<string, string[]> Cambios(GalponDto actual, GalponEntrada nuevo)
+        {
+            var cambios = new Dictionary<string, string[]>();
+            Comparar(cambios, "ProvID", actual?.ProvID, nuevo.ProvID);
+            Comparar(cambios, "LocID", actual?.LocID, nuevo.LocID);
+            Comparar(cambios, "Calle", actual?.Calle, nuevo.Calle);
+            Comparar(cambios, "AlturaCalle", actual?.AlturaCalle, nuevo.AlturaCalle);
             return cambios;
         }
         private static void Comparar(Dictionary<string, string[]> cambios, string campo, object antes, object despues)
@@ -267,5 +352,22 @@ VALUES
         public string Telefono { get; set; }
         public string Email { get; set; }
         public string Logo { get; set; }
+    }
+    public sealed class GalponDto
+    {
+        public int Galpon_ID { get; set; }
+        public int ProvID { get; set; }
+        public int LocID { get; set; }
+        public string Calle { get; set; }
+        public string AlturaCalle { get; set; }
+        public DateTime Fecha_Modi { get; set; }
+        public string Usu_Modi { get; set; }
+    }
+    public sealed class GalponEntrada
+    {
+        public int? ProvID { get; set; }
+        public int? LocID { get; set; }
+        public string Calle { get; set; }
+        public string AlturaCalle { get; set; }
     }
 }

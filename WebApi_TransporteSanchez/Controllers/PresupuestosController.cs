@@ -81,6 +81,11 @@ namespace WebApi_TransporteSanchez.Controllers
             [Required(ErrorMessage = "Calculá la distancia con el mapa.")]
             public decimal? Distancia { get; set; }
 
+            public int? MinutosRuta { get; set; }
+
+            public string MotivoKmManual { get; set; }
+            public string ErrorGoogle { get; set; }
+
             [Required(ErrorMessage = "Seleccioná un tipo de tarifa.")]
             [RegularExpression(
                 "^(fija|km)$",
@@ -275,12 +280,13 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             db.Database.ExecuteSqlCommand(
                 @"INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
-                VALUES (GETDATE(), @usuario, @accion, N'PRESUPUESTOS', @clave, @antes, @despues, N'Presupuestos')",
+                VALUES (GETDATE(), @usuario, @accion, N'PRESUPUESTOS', @clave, @antes, @despues, @origen)",
                 new SqlParameter("@usuario", db.UsuarioAuditoria),
                 new SqlParameter("@accion", accion),
                 new SqlParameter("@clave", "Presupuesto_ID=" + id.ToString(CultureInfo.InvariantCulture)),
                 new SqlParameter("@antes", SqlDbType.NVarChar, -1) { Value = (object)antes ?? DBNull.Value },
-                new SqlParameter("@despues", SqlDbType.NVarChar, -1) { Value = (object)despues ?? DBNull.Value });
+                new SqlParameter("@despues", SqlDbType.NVarChar, -1) { Value = (object)despues ?? DBNull.Value },
+                new SqlParameter("@origen", (object)SGTLAuditContext.OrigenHttp() ?? DBNull.Value));
         }
 
         private const string Consulta = @"
@@ -710,7 +716,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 .Where(c =>
                     c.Camion_ID == e.CamionId
                     && c.EstadoCamion == "Activo")
-                .Select(c => c.Dominio)
+                .Select(c => c.Dominio.Trim())
                 .SingleOrDefault();
 
             if (camion == null)
@@ -729,7 +735,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     .Where(c =>
                         c.Chofer_ID == choferId
                         && c.EstadoChofer == "Activo")
-                    .Select(c => c.Apellido + ", " + c.Nombre)
+                    .Select(c => c.Nombre + " " + c.Apellido)
                     .SingleOrDefault();
 
                 if (chofer == null)
@@ -757,9 +763,10 @@ namespace WebApi_TransporteSanchez.Controllers
                 ["camion"] = camion,
                 ["choferId"] = e.ChoferId,
                 ["chofer"] = chofer,
-                ["fechaInicio"] = e.FechaInicio.Value.ToString("yyyy-MM-ddTHH:mm",CultureInfo.InvariantCulture),
-                ["fechaFin"] = e.FechaFin.Value.ToString("yyyy-MM-ddTHH:mm",CultureInfo.InvariantCulture),
+                ["fechaInicio"] = e.FechaInicio.Value.ToString("yyyy-MM-ddTHH:mm:ss",CultureInfo.InvariantCulture),
+                ["fechaFin"] = e.FechaFin.Value.ToString("yyyy-MM-ddTHH:mm:ss",CultureInfo.InvariantCulture),
                 ["distancia"] = e.Distancia.Value,
+                ["minutosRuta"] = e.MinutosRuta,
                 ["tipoTarifa"] = e.TipoTarifa,
                 ["email"] = Texto(e.Email),
                 ["validez"] = Texto(e.Validez),
@@ -1008,7 +1015,8 @@ namespace WebApi_TransporteSanchez.Controllers
                                 + string.Join(
                                     " ",
                                     ocupados.Select(e => e.ErrorMessage)
-                                )
+                                ),
+                            Ocupados = ocupados
                         });
                     }
 
@@ -1307,6 +1315,31 @@ namespace WebApi_TransporteSanchez.Controllers
                     );
                 }
 
+                var hoy = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(
+                    DateTime.UtcNow,
+                    "Argentina Standard Time"
+                ).Date;
+
+                if (entrada.FechaInicio.Value.Date < hoy)
+                {
+                    return BadRequest(
+                        "El inicio no puede ser anterior a hoy."
+                    );
+                }
+
+                var llegada = entrada.FechaInicio.Value.AddMinutes(
+                    entrada.MinutosRuta ?? 0
+                );
+
+                if (entrada.FechaFin.Value < llegada)
+                {
+                    return BadRequest(
+                        "Fin no permitido: tiene que ser el " +
+                        llegada.ToString("dd/MM/yyyy 'a las' HH:mm", CultureInfo.InvariantCulture) +
+                        " hs o después."
+                    );
+                }
+
                 using (var tx = db.Database.BeginTransaction(IsolationLevel.Serializable))
                 {
                     FilaEdicion anterior = null;
@@ -1477,6 +1510,14 @@ namespace WebApi_TransporteSanchez.Controllers
                     }
 
                     Auditar(db, anterior == null ? "INSERT" : "UPDATE", id, anterior?.Datos, json);
+
+                    if (!string.IsNullOrWhiteSpace(entrada.MotivoKmManual))
+                    {
+                        Auditar(db, "KM_MANUAL", id, null,
+                            "Km cargados a mano: " + entrada.Distancia.Value.ToString("0.#", CultureInfo.GetCultureInfo("es-AR")) +
+                            ". Motivo: " + entrada.MotivoKmManual.Trim() +
+                            ". Google: " + (string.IsNullOrWhiteSpace(entrada.ErrorGoogle) ? "-" : entrada.ErrorGoogle.Trim()));
+                    }
 
                     tx.Commit();
 
@@ -1762,10 +1803,11 @@ namespace WebApi_TransporteSanchez.Controllers
                 using (var tx = db.Database.BeginTransaction(
                     IsolationLevel.Serializable))
                 {
-                    var fila = db.Database.SqlQuery<FilaEdicion>(
-                        @"SELECT Presupuesto_ID AS Id,Datos,Estado,ViajeID,FechaAlta
-                        FROM dbo.PRESUPUESTOS WITH (UPDLOCK, HOLDLOCK)
-                        WHERE Presupuesto_ID = @id",
+                    var fila = db.Database.SqlQuery<FilaDetalle>(
+                        @"SELECT p.Presupuesto_ID AS Id,p.Datos,p.Estado,p.ViajeID,v.Estado AS ViajeEstado,p.FechaAlta,p.FechaModificacion
+                        FROM dbo.PRESUPUESTOS p WITH (UPDLOCK, HOLDLOCK)
+                        LEFT JOIN dbo.VIAJES v WITH (UPDLOCK, HOLDLOCK) ON v.Viaje_ID = p.ViajeID
+                        WHERE p.Presupuesto_ID = @id",
                         new SqlParameter("@id", id)
                     ).SingleOrDefault();
 
@@ -1774,11 +1816,15 @@ namespace WebApi_TransporteSanchez.Controllers
                         return NotFound();
                     }
 
-                    if (fila.ViajeID.HasValue)
+                    if (fila.ViajeID.HasValue
+                        && (fila.ViajeEstado != "Cancelado"
+                            || entrada.Estado != "Rechazado"))
                     {
                         return Content(HttpStatusCode.Conflict, new
                         {
-                            Message = "No se puede cambiar el estado de un presupuesto que ya tiene un viaje generado."
+                            Message = fila.ViajeEstado == "Cancelado"
+                                ? "Con el viaje cancelado, el presupuesto solo se puede rechazar."
+                                : "No se puede cambiar el estado de un presupuesto que ya tiene un viaje generado."
                         });
                     }
 
@@ -1916,7 +1962,8 @@ namespace WebApi_TransporteSanchez.Controllers
                                     + string.Join(
                                         " ",
                                         ocupados.Select(e => e.ErrorMessage)
-                                    )
+                                    ),
+                                Ocupados = ocupados
                             });
                         }
                     }
@@ -2115,10 +2162,14 @@ namespace WebApi_TransporteSanchez.Controllers
                         SET Estado = @estado,FechaModificacion = GETDATE()
                         WHERE Presupuesto_ID = @id
                         AND Estado = @anterior
-                        AND ViajeID IS NULL",
+                        AND (ViajeID = @viaje OR (ViajeID IS NULL AND @viaje IS NULL))",
                         new SqlParameter("@estado", entrada.Estado),
                         new SqlParameter("@anterior", fila.Estado),
-                        new SqlParameter("@id", id)
+                        new SqlParameter("@id", id),
+                        new SqlParameter("@viaje", SqlDbType.Int)
+                        {
+                            Value = (object)fila.ViajeID ?? DBNull.Value
+                        }
                     );
 
                     if (actualizados != 1)
@@ -2159,6 +2210,14 @@ namespace WebApi_TransporteSanchez.Controllers
                                 Message = "No se pudo actualizar el precio para volver a pendiente. Revisá la configuración de tarifas y probá de nuevo."
                             });
                         }
+                    }
+
+                    if (entrada.Estado == "Rechazado")
+                    {
+                        TarifarioRevisar.Resolver(
+                            db, db.UsuarioAuditoria,
+                            "Se rechazó el presupuesto #" + id + ".",
+                            presupuestoId: id);
                     }
 
                     if (importeNuevo != importePrevisto)

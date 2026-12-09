@@ -62,10 +62,10 @@
         return SGTL.accionesFila([
             SGTL.botonFila('ver', { id: id }),
             SGTL.botonFila('editar', { id: id, texto: registrado(viaje) ? 'Editar' : 'Completar el viaje', deshabilitado: !!noEditar,
-                motivo: 'No se puede editar el viaje: ' + noEditar }),
-            SGTL.botonFila('whatsapp', { id: id, deshabilitado: !!noWhatsApp, motivo: 'No se puede reenviar el WhatsApp: ' + noWhatsApp }),
-            SGTL.botonFila('estado', { id: id, deshabilitado: !!bloqueo, motivo: 'No se puede cambiar el estado: el viaje ' + bloqueo }),
-            SGTL.botonFila('eliminar', { id: id, deshabilitado: !!noEliminar, motivo: 'No se puede eliminar el viaje: ' + noEliminar })
+                motivo: 'No se puede editar el viaje: ' + noEditar + '.' }),
+            SGTL.botonFila('whatsapp', { id: id, deshabilitado: !!noWhatsApp, motivo: 'No se puede reenviar el WhatsApp: ' + noWhatsApp + '.' }),
+            SGTL.botonFila('estado', { id: id, deshabilitado: !!bloqueo, motivo: 'No se puede cambiar el estado: el viaje ' + bloqueo + '.' }),
+            SGTL.botonFila('eliminar', { id: id, deshabilitado: !!noEliminar, motivo: 'No se puede eliminar el viaje: ' + noEliminar + '.' })
         ]);
     }
 
