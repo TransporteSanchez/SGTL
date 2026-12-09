@@ -962,7 +962,7 @@
         SGTLMapasTableros.alMostrar();
     }
     function altoLibre(cont) {
-        var tarjeta = cont.closest('.grid-stack-item .card');
+        var tarjeta = cont.closest('.grid-stack-item .card, .dash-tablero-ampliado');
         var alto = 280;
 
         if (tarjeta) {
@@ -986,7 +986,7 @@
 
         return cont.id === 'grafico-pendiente-facturar' || cont.id === 'grafico-del-viaje-cobro'
             ? Math.max(alto, (Number(cont.dataset.filas) || 0) * 30 + 90)
-            : alto;
+            : Math.max(140, alto);
     }
     function baseGrafico(tipo) {
         return {
@@ -1830,6 +1830,7 @@
     var mesCalendario = null;
     var viajesCalendario = {};
     function ajustarCalendario(caja) {
+        if (tableroAmpliado) return;
         var item = caja.closest('.grid-stack-item');
         if (!grillaInicio || !item) return;
         var filas = Math.ceil((item.offsetHeight - altoLibre(caja) + caja.offsetHeight) / grillaInicio.getCellHeight());
@@ -2094,18 +2095,268 @@
         if (['provincias', 'balancedestinos', 'comparativadestinos'].indexOf(tablero.id) !== -1) return { w: 12, h: 10, min: 6 };
         return { w: 12, h: 6, min: 4 };
     }
+
+    var tableroAmpliado = null;
+    var ajusteAmpliado = 0;
+
+    function redimensionarTablero(tarjeta) {
+        alMostrar();
+
+        Object.keys(graficos).forEach(function (id) {
+            var cont = nodo(id);
+
+            if (cont && tarjeta.contains(cont)) {
+                graficos[id].updateOptions({
+                    chart: {
+                        width: '100%',
+                        height: altoLibre(cont)
+                    }
+                }, false, false);
+            }
+        });
+
+        if (tarjeta.querySelector('#clientes-mes')) {
+            graficosClientes.forEach(function (grafico) {
+                grafico.updateOptions({
+                    chart: { width: '100%' }
+                }, false, false);
+            });
+        }
+    }
+
+    function ajustarAmpliacion() {
+        if (!tableroAmpliado || ajusteAmpliado) return;
+
+        ajusteAmpliado = requestAnimationFrame(function () {
+            ajusteAmpliado = 0;
+
+            if (tableroAmpliado) {
+                redimensionarTablero(tableroAmpliado.tarjeta);
+            }
+        });
+    }
+
+    function accionAmpliar(boton, ampliado) {
+        var texto = ampliado ? 'Reducir tablero' : 'Ampliar tablero';
+
+        boton.title = texto;
+        boton.setAttribute('aria-label', texto);
+        boton.setAttribute('aria-expanded', String(ampliado));
+        boton.innerHTML = '<i class="bi ' +
+            (ampliado ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen') +
+            '" aria-hidden="true"></i>';
+    }
+
+    function cambiarMenuContraido(contraido) {
+        var boton = document.querySelector('.burger-btn');
+
+        if (window.innerWidth > 1200 && boton &&
+            document.body.classList.contains('js-sidebar-collapsed') !== contraido) {
+            boton.click();
+        }
+    }
+
+    function contraerMenuAmpliado() {
+        cambiarMenuContraido(true);
+
+        if (window.innerWidth <= 1200 && window.sidebar &&
+            typeof window.sidebar.hide === 'function') {
+            window.sidebar.hide();
+        }
+    }
+
+    function ampliarTablero(boton) {
+        if (tableroAmpliado) {
+            if (tableroAmpliado.boton === boton) reducirTablero();
+            return;
+        }
+
+        var tarjeta = boton.closest('.card');
+        var item = boton.closest('.grid-stack-item');
+        var personalizar = nodo('btnPersonalizar');
+
+        if (!tarjeta || !item || !nodo('dashContenido') || !grillaInicio ||
+            nodo('dashTarjetas').classList.contains('editando')) return;
+
+        tableroAmpliado = {
+            tarjeta: tarjeta,
+            item: item,
+            boton: boton,
+            scroll: tarjeta.scrollTop,
+            scrollCuerpo: tarjeta.querySelector('.card-body').scrollTop,
+            scrollX: window.scrollX,
+            scrollY: window.scrollY,
+            menuContraido: document.body.classList.contains('js-sidebar-collapsed'),
+            personalizarDeshabilitado: personalizar ? personalizar.disabled : false
+        };
+
+        item.classList.add('dash-item-ampliado');
+        tarjeta.classList.add('dash-tablero-ampliado');
+        document.body.classList.add('dash-ampliacion-activa');
+
+        if (personalizar) personalizar.disabled = true;
+
+        contraerMenuAmpliado();
+
+        tarjeta.scrollTop = 0;
+        tarjeta.querySelector('.card-body').scrollTop = 0;
+
+        accionAmpliar(boton, true);
+        ajustarAmpliacion();
+        boton.focus({ preventScroll: true });
+    }
+
+    function reducirTablero() {
+        if (!tableroAmpliado) return;
+
+        var anterior = tableroAmpliado;
+        var personalizar = nodo('btnPersonalizar');
+        var rango = nodo('periodoRango');
+
+        if (rango && rango._flatpickr) rango._flatpickr.close();
+
+        tableroAmpliado = null;
+
+        anterior.item.classList.remove('dash-item-ampliado');
+        anterior.tarjeta.classList.remove('dash-tablero-ampliado');
+        document.body.classList.remove('dash-ampliacion-activa');
+
+        cambiarMenuContraido(anterior.menuContraido);
+
+        if (window.innerWidth <= 1200) {
+            document.body.classList.toggle(
+                'js-sidebar-collapsed',
+                anterior.menuContraido
+            );
+        }
+
+        if (personalizar) {
+            personalizar.disabled = anterior.personalizarDeshabilitado;
+        }
+
+        accionAmpliar(anterior.boton, false);
+
+        requestAnimationFrame(function () {
+            redimensionarTablero(anterior.tarjeta);
+
+            anterior.tarjeta.scrollTop = anterior.scroll;
+            anterior.tarjeta.querySelector('.card-body').scrollTop =
+                anterior.scrollCuerpo;
+
+            anterior.boton.focus({ preventScroll: true });
+
+            window.scrollTo({
+                left: anterior.scrollX,
+                top: anterior.scrollY,
+                behavior: 'instant'
+            });
+        });
+    }
+
+    function prepararAmpliacionInicio() {
+        if (!nodo('dashContenido')) return;
+
+        var focosDetalle = new WeakMap();
+
+        document.addEventListener('show.bs.modal', function (evento) {
+            if (tableroAmpliado) {
+                focosDetalle.set(evento.target, document.activeElement);
+            }
+        });
+
+        document.addEventListener('shown.bs.modal', function (evento) {
+            if (tableroAmpliado) {
+                evento.target.focus({ preventScroll: true });
+            }
+        });
+
+        document.addEventListener('hidden.bs.modal', function (evento) {
+            var foco = focosDetalle.get(evento.target);
+            focosDetalle.delete(evento.target);
+
+            if (tableroAmpliado && foco && foco.isConnected &&
+                foco.getClientRects().length) {
+                foco.focus({ preventScroll: true });
+            }
+        });
+
+        document.addEventListener('keydown', function (evento) {
+            if (evento.key !== 'Escape' || !tableroAmpliado ||
+                document.querySelector(
+                    '.modal.show, .dropdown-menu.show, .popover.show'
+                )) return;
+
+            var rango = nodo('periodoRango');
+
+            if (rango && rango._flatpickr && rango._flatpickr.isOpen) {
+                evento.preventDefault();
+                evento.stopPropagation();
+                rango._flatpickr.close();
+                return;
+            }
+
+            if (document.querySelector('.flatpickr-calendar.open')) return;
+
+            evento.preventDefault();
+            reducirTablero();
+        }, true);
+
+        window.addEventListener('resize', function () {
+            if (!tableroAmpliado) return;
+
+            contraerMenuAmpliado();
+            ajustarAmpliacion();
+        });
+
+        if (window.ResizeObserver) {
+            var observador = new ResizeObserver(function () {
+                if (tableroAmpliado) ajustarAmpliacion();
+                else alMostrar();
+            });
+
+            var barra = document.querySelector(
+                '#dashContenido .dash-barra-periodo'
+            );
+
+            if (barra) observador.observe(barra);
+
+            observador.observe(nodo('dashTarjetas'));
+
+            nodo('dashTarjetas').querySelectorAll('.card-body').forEach(function (cuerpo) {
+                observador.observe(cuerpo);
+            });
+        }
+    }
+
     function tarjetaInicio(tablero, lugar) {
         var titulo = tablero.tituloId
-            ? '<h2 class="card-title h5 mb-0" id="' + tablero.tituloId + '">' + SGTL.escapar(tablero.titulo) + '</h2>'
-            : '<h2 class="card-title h5 mb-0">' + SGTL.escapar(tablero.titulo) + '</h2>';
-        return '<div class="grid-stack-item" gs-id="' + tablero.id + '" data-tema="' + tablero.tema + '" gs-x="' + lugar.x +
-            '" gs-y="' + lugar.y + '" gs-w="' + lugar.w + '" gs-h="' + lugar.h + '" gs-min-h="' + lugar.min + '">' +
+            ? '<h2 class="card-title h5 mb-0" id="' + tablero.tituloId + '">' +
+            SGTL.escapar(tablero.titulo) + '</h2>'
+            : '<h2 class="card-title h5 mb-0">' +
+            SGTL.escapar(tablero.titulo) + '</h2>';
+
+        var ampliar = tablero.tipo === 'kpi' ? '' :
+            '<button type="button" class="btn btn-sm btn-outline-secondary py-0" data-ampliar' +
+            ' title="Ampliar tablero" aria-label="Ampliar tablero"' +
+            ' aria-expanded="false" aria-controls="dashContenido">' +
+            '<i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>';
+
+        return '<div class="grid-stack-item" gs-id="' + tablero.id +
+            '" data-tema="' + tablero.tema + '" gs-x="' + lugar.x +
+            '" gs-y="' + lugar.y + '" gs-w="' + lugar.w +
+            '" gs-h="' + lugar.h + '" gs-min-h="' + lugar.min + '">' +
             '<div class="grid-stack-item-content"><div class="card rounded h-100">' +
-            '<div class="card-header d-flex justify-content-between align-items-center gap-2">' + titulo +
+            '<div class="card-header d-flex justify-content-between align-items-center gap-2">' +
+            titulo +
+            '<div class="d-flex align-items-center gap-2 flex-shrink-0">' +
+            ampliar +
             '<button type="button" class="btn btn-sm btn-outline-secondary py-0" data-sacar' +
-            ' aria-label="' + SGTL.escapar('Sacar ' + tablero.titulo + ' del inicio') + '">' +
-            '<i class="bi bi-star-fill text-warning" aria-hidden="true"></i></button></div>' +
-            '<div class="card-body">' + tablero.cuerpo + '</div></div></div></div>';
+            ' aria-label="' +
+            SGTL.escapar('Sacar ' + tablero.titulo + ' del inicio') + '">' +
+            '<i class="bi bi-star-fill text-warning" aria-hidden="true"></i>' +
+            '</button></div></div>' +
+            '<div class="card-body">' + tablero.cuerpo +
+            '</div></div></div></div>';
     }
     function restablecerInicio() {
         SGTL.confirmar({
@@ -2176,12 +2427,22 @@
                 if (cont && item.contains(cont)) graficos[id].updateOptions({ chart: { height: altoLibre(cont) } });
             });
         });
+        prepararAmpliacionInicio();
+
         caja.addEventListener('click', function (evento) {
+            var ampliar = evento.target.closest('[data-ampliar]');
+
+            if (ampliar) {
+                ampliarTablero(ampliar);
+                return;
+            }
+
             var sacar = evento.target.closest('[data-sacar]');
             if (sacar) grillaInicio.removeWidget(sacar.closest('.grid-stack-item'));
         });
     }
     function editarInicio(editando) {
+        if (editando && tableroAmpliado) return;
         var caja = nodo('dashTarjetas');
         if (grillaInicio) grillaInicio.setStatic(!editando);
         if (caja) caja.classList.toggle('editando', editando);
