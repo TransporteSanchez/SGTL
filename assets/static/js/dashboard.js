@@ -330,7 +330,7 @@
             var estado = viaje.Estado || 'Registrado';
             var clave = (estado === 'Registrado' || estado === 'En_viaje') ? 'pendiente'
                 : (estado === 'Sin_carga' || (estado === 'Facturado' && viaje.Falso_Flete)) ? 'sinCarga'
-                : estado === 'Listo_para_facturar' ? 'facturar' : estado === 'Facturado' ? 'facturado' : 'entregado';
+                    : estado === 'Listo_para_facturar' ? 'facturar' : estado === 'Facturado' ? 'facturado' : 'entregado';
             filas[clientes.lugar(viaje)].valores[indice[clave]]++;
         });
         mapaCalor(nodo('calor-estadocliente'), {
@@ -903,10 +903,30 @@
     }
     function altoLibre(cont) {
         var tarjeta = cont.closest('.grid-stack-item .card');
-        if (!tarjeta) return 280;
-        var cuerpo = getComputedStyle(cont.closest('.card-body'));
-        return tarjeta.clientHeight - tarjeta.querySelector('.card-header').offsetHeight -
-            parseFloat(cuerpo.paddingTop) - parseFloat(cuerpo.paddingBottom);
+        var alto = 280;
+
+        if (tarjeta) {
+            var cuerpo = getComputedStyle(cont.closest('.card-body'));
+            var auxiliares = {
+                'grafico-recorridos-ingreso': ['recorridos-ingreso-nota'],
+                'grafico-pendiente-facturar': ['pendiente-facturar-nota', 'pendiente-facturar-detalle'],
+                'grafico-del-viaje-cobro': ['del-viaje-cobro-nota', 'del-viaje-cobro-detalle']
+            };
+
+            var espacio = (auxiliares[cont.id] || []).reduce(function (total, id) {
+                var elemento = nodo(id);
+                return total + (elemento
+                    ? elemento.offsetHeight + parseFloat(getComputedStyle(elemento).marginTop)
+                    : 0);
+            }, 0);
+
+            alto = tarjeta.clientHeight - tarjeta.querySelector('.card-header').offsetHeight -
+                parseFloat(cuerpo.paddingTop) - parseFloat(cuerpo.paddingBottom) - espacio;
+        }
+
+        return cont.id === 'grafico-pendiente-facturar' || cont.id === 'grafico-del-viaje-cobro'
+            ? Math.max(alto, (Number(cont.dataset.filas) || 0) * 30 + 90)
+            : alto;
     }
     function baseGrafico(tipo) {
         return {
@@ -1083,8 +1103,10 @@
             motivos.push({ fecha: fin, estado: 'Atrasado', detalle: 'Llegada prevista ' + SGTL.fecha(fin, { hora: true }) + ' y sigue en viaje' });
         }
         if (viaje.Estado === 'Registrado' && directo && inicio && inicio < hoy) {
-            motivos.push({ fecha: inicio, estado: 'Sin salir',
-                detalle: 'Salida prevista ' + SGTL.fecha(inicio, { hora: true }) + ' y sigue registrado' });
+            motivos.push({
+                fecha: inicio, estado: 'Sin salir',
+                detalle: 'Salida prevista ' + SGTL.fecha(inicio, { hora: true }) + ' y sigue registrado'
+            });
         }
         if (viaje.Estado === 'Registrado' && !directo && fin && fin < hoy) {
             motivos.push({ fecha: fin, estado: 'Sin cerrar', detalle: 'Terminó el ' + SGTL.fecha(fin) + ': falta marcarlo listo para facturar' });
@@ -1338,6 +1360,14 @@
         }
     }
     var grillaInicio = null;
+    var distribucionInicio = [];
+
+    function recordarDistribucionInicio() {
+        if (grillaInicio &&
+            (grillaInicio.getColumn() > 1 || !distribucionInicio.length)) {
+            distribucionInicio = grillaInicio.save(false);
+        }
+    }
     function medidaInicio(tablero) {
         if (tablero.tipo === 'kpi') return { w: 4, h: 3, min: 3 };
         if (tablero.tipo === 'grafico') return { w: 6, h: 7, min: 7 };
@@ -1418,6 +1448,8 @@
             column: 12, cellHeight: 62, margin: 8, float: false, staticGrid: true, handle: '.card-header',
             columnOpts: { breakpointForWindow: true, breakpoints: [{ w: 768, c: 1 }] }
         }, caja);
+        recordarDistribucionInicio();
+        grillaInicio.on('change', recordarDistribucionInicio);
         grillaInicio.on('resizestop', function (evento, item) {
             alMostrar();
             Object.keys(graficos).forEach(function (id) {
@@ -1443,26 +1475,67 @@
     }
     function guardarInicio() {
         if (!grillaInicio) return;
-        var items = grillaInicio.engine.nodes.map(function (nodoGrilla) {
-            var id = nodoGrilla.id || (nodoGrilla.el && nodoGrilla.el.getAttribute('gs-id'));
-            return { Tablero: id, X: nodoGrilla.x, Y: nodoGrilla.y, Ancho: nodoGrilla.w, Alto: nodoGrilla.h };
-        }).filter(function (item) { return item.Tablero; }).sort(function (a, b) { return a.Y - b.Y || a.X - b.X; });
+
+        var actuales = grillaInicio.save(false);
+        var posiciones = grillaInicio.getColumn() === 1
+            ? distribucionInicio
+            : actuales;
+
+        var items = posiciones.filter(function (nodoGrilla) {
+            return actuales.some(function (actual) {
+                return actual.id === nodoGrilla.id;
+            });
+        }).map(function (nodoGrilla) {
+            return {
+                Tablero: nodoGrilla.id,
+                X: nodoGrilla.x || 0,
+                Y: nodoGrilla.y || 0,
+                Ancho: nodoGrilla.w || nodoGrilla.minW || 1,
+                Alto: nodoGrilla.h || nodoGrilla.minH || 1
+            };
+        }).filter(function (item) {
+            return item.Tablero;
+        }).sort(function (a, b) {
+            return a.Y - b.Y || a.X - b.X;
+        });
+
         var listo = SGTL.procesando(nodo('btnGuardarLayout'), 'Guardando…');
+
         fetch(SGTL.api + '/tableros/favoritos', {
             method: 'PUT',
-            headers: SGTL.encabezados({ 'Content-Type': 'application/json' }),
+            headers: SGTL.encabezados({
+                'Content-Type': 'application/json'
+            }),
             body: JSON.stringify({ Favoritos: items })
         }).then(function (respuesta) {
-            return respuesta.json().catch(function () { return null; }).then(function (cuerpo) {
-                if (!respuesta.ok) throw { mensajeUsuario: (respuesta.status === 403 && cuerpo && cuerpo.mensaje) ||
-                    SGTL.mensajeError({ status: respuesta.status, responseJSON: cuerpo || {} }, 'No se pudo guardar el inicio.') };
+            return respuesta.json().catch(function () {
+                return null;
+            }).then(function (cuerpo) {
+                if (!respuesta.ok) throw {
+                    mensajeUsuario:
+                        (respuesta.status === 403 && cuerpo && cuerpo.mensaje) ||
+                        SGTL.mensajeError({
+                            status: respuesta.status,
+                            responseJSON: cuerpo || {}
+                        }, 'No se pudo guardar el inicio.')
+                };
+
                 listo();
                 SGTL.toastExito('Inicio guardado.');
                 editarInicio(false);
+
+                if (!items.length) {
+                    armarInicio({
+                        Personalizado: true,
+                        Favoritos: []
+                    });
+                }
             });
         }).catch(function (error) {
             listo();
-            SGTL.toastError(error.mensajeUsuario || 'No se pudo guardar el inicio.');
+            SGTL.toastError(
+                error.mensajeUsuario || 'No se pudo guardar el inicio.'
+            );
         });
     }
     function abrirViaje(id) {
@@ -1472,7 +1545,7 @@
             SGTL.toastError('No se pudo abrir el detalle.');
         });
     }
-    function iniciar() {
+    function iniciar(datosIniciales) {
         prepararPeriodo();
         document.addEventListener('click', function (evento) {
             var origen = evento.target.closest ? evento.target : evento.target.parentElement;
@@ -1509,7 +1582,11 @@
         if (guardar) guardar.addEventListener('click', guardarInicio);
         var cancelar = nodo('btnCancelarLayout');
         if (cancelar) cancelar.addEventListener('click', function () { window.location.reload(); });
-        pedir('/tableros/favoritos').then(function (datos) {
+        var inicio = datosIniciales === undefined
+            ? pedir('/tableros/favoritos')
+            : Promise.resolve(datosIniciales);
+
+        inicio.then(function (datos) {
             armarInicio(datos);
             aplicarTemas((datos && datos.TemasPermitidos) || []);
             iniciarGrilla();
