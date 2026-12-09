@@ -642,24 +642,77 @@
     function mostrarTopClientes(filasApi) {
         var cont = nodo('top-clientes-list');
         if (!cont) return;
-        var porCliente = {};
+        var porCliente = Object.create(null);
         (filasApi || []).forEach(function (fila) {
-            var id = fila.ClienteID;
-            var cliente = porCliente[id] || (porCliente[id] = { nombre: texto(fila.Cliente) || 'Sin nombre', total: 0 });
-            cliente.total += Number(fila.Total) || 0;
+            var id = String(fila.ClienteID);
+            var cliente = porCliente[id] || (porCliente[id] = {
+                nombre: texto(fila.Cliente) || 'Sin nombre', centavos: 0
+            });
+            cliente.centavos += Math.round((Number(fila.Total) || 0) * 100);
         });
-        var filas = Object.keys(porCliente).map(function (clave) { return porCliente[clave]; })
-            .filter(function (fila) { return fila.total !== 0; })
-            .sort(function (a, b) { return b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'); })
-            .slice(0, 5);
+        var filas = Object.keys(porCliente).map(function (id) { return porCliente[id]; })
+            .filter(function (fila) { return fila.centavos !== 0; })
+            .sort(function (a, b) {
+                return b.centavos - a.centavos || a.nombre.localeCompare(b.nombre, 'es');
+            });
         if (!filas.length) {
-            aviso('top-clientes-list', 'No hay comprobantes emitidos en el período.');
+            aviso('top-clientes-list', (filasApi || []).length
+                ? 'No hay facturación neta por cliente en el período.'
+                : 'No hay comprobantes emitidos en el período.');
             return;
         }
-        cont.innerHTML = filas.map(function (fila) {
-            return '<div class="list-group-item d-flex justify-content-between align-items-center gap-3"><span class="text-truncate">' +
-                SGTL.escapar(fila.nombre) + '</span><strong class="text-nowrap">' + SGTL.escapar(SGTL.monto(fila.total)) + '</strong></div>';
-        }).join('');
+
+        var total = filas.reduce(function (suma, fila) { return suma + fila.centavos; }, 0);
+        var hayNegativos = filas.some(function (fila) { return fila.centavos < 0; });
+        var calcularPorcentajes = total > 0 && !hayNegativos;
+        var resumen;
+        if (calcularPorcentajes) {
+            var acumulado80 = 0;
+            var clientes80 = 0;
+            var objetivo80 = Math.ceil(total * 0.8);
+            while (clientes80 < filas.length && acumulado80 < objetivo80) {
+                acumulado80 += filas[clientes80].centavos;
+                clientes80++;
+            }
+            resumen = clientes80 + (clientes80 === 1 ? ' cliente concentra' : ' clientes concentran') +
+                ' al menos el 80 % de la facturación neta.';
+        } else {
+            resumen = total <= 0
+                ? 'El total neto es cero o negativo. Se muestran los importes sin porcentajes.'
+                : 'Hay clientes con facturación neta negativa. Se muestran los importes sin porcentajes.';
+        }
+
+        var visibles = filas.slice(0, 10);
+        if (filas.length > 10) {
+            var resto = filas.slice(10);
+            visibles.push({
+                nombre: 'Otros (' + resto.length + ')',
+                centavos: resto.reduce(function (suma, fila) { return suma + fila.centavos; }, 0)
+            });
+        }
+        function porcentaje(centavos) {
+            return calcularPorcentajes ? formatoUnDecimal.format(centavos / total * 100) + ' %' : '—';
+        }
+
+        cont.innerHTML = '<p class="small mb-3">' + SGTL.escapar(resumen) + '</p>' +
+            '<div class="table-responsive"><table class="table table-sm align-middle mb-0">' +
+            '<thead><tr><th scope="col">Cliente</th><th scope="col" class="text-end">Importe</th>' +
+            '<th scope="col" class="text-end text-nowrap">% del total</th>' +
+            '<th scope="col" class="text-end text-nowrap">% acumulado</th></tr></thead>' +
+            '<tbody></tbody><tfoot><tr class="fw-bold"><th scope="row">Total del período</th>' +
+            '<td class="text-end text-nowrap">' + SGTL.escapar(SGTL.monto(total / 100)) + '</td>' +
+            '<td class="text-end text-nowrap">' + porcentaje(total) + '</td>' +
+            '<td class="text-end text-nowrap">' + porcentaje(total) + '</td>' +
+            '</tr></tfoot></table></div>';
+
+        var acumulado = 0;
+        SGTL.tabla.llenar(cont.querySelector('tbody'), visibles.map(function (fila) {
+            acumulado += fila.centavos;
+            return '<tr><td>' + SGTL.escapar(fila.nombre) + '</td>' +
+                '<td class="text-end text-nowrap">' + SGTL.escapar(SGTL.monto(fila.centavos / 100)) + '</td>' +
+                '<td class="text-end text-nowrap">' + porcentaje(fila.centavos) + '</td>' +
+                '<td class="text-end text-nowrap">' + porcentaje(acumulado) + '</td></tr>';
+        }).join(''));
     }
     function contar(viajes) {
         var cuenta = { viajes: 0, entregado: 0, parcial: 0, rechazo: 0, pendiente: 0, sinCarga: 0, enViaje: 0, km: 0, importe: 0, conImporte: 0 };
