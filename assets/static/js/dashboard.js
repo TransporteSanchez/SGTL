@@ -1360,6 +1360,123 @@
             }
         }));
     }
+    function mostrarDispersionRecorridos(viajes) {
+        var id = 'grafico-recorridos-ingreso';
+        if (!visible(id)) return;
+        titulo('recorridos-ingreso-nota', '');
+        if (!viajes.length) {
+            vaciarGrafico(id, 'No hay viajes en el período.');
+            return;
+        }
+        var grupos = Object.create(null);
+        viajes.forEach(function (viaje) {
+            var importe = Number(viaje.Importe);
+            var km = Number(viaje._km);
+            if (!isFinite(importe) || !isFinite(km) || importe <= 0 || km <= 0) return;
+            var origen = texto(viaje.Origen) || 'Sin origen';
+            var destino = texto(viaje.Destino) || 'Sin destino';
+            var clave = JSON.stringify([origen, destino]);
+            var fila = grupos[clave] || (grupos[clave] = {
+                nombre: origen + ' → ' + destino, viajes: 0, centavos: 0, km: 0
+            });
+            fila.viajes++;
+            fila.centavos += Math.round(importe * 100);
+            fila.km += km;
+        });
+        var recorridos = Object.keys(grupos).map(function (clave) { return grupos[clave]; })
+            .sort(function (a, b) {
+                return b.centavos - a.centavos || a.nombre.localeCompare(b.nombre, 'es');
+            });
+        if (!recorridos.length) {
+            vaciarGrafico(id, 'No hay viajes con importe y km mayores que cero en el período.');
+            return;
+        }
+        if (!window.ApexCharts) {
+            vaciarGrafico(id, 'No se pudo cargar el gráfico. Recargá la página.');
+            return;
+        }
+
+        var totalViajes = suma(recorridos.map(function (fila) { return fila.viajes; }));
+        var totalImporte = suma(recorridos.map(function (fila) { return fila.centavos; })) / 100;
+        var totalKm = suma(recorridos.map(function (fila) { return fila.km; }));
+        var promedioViajes = totalViajes / recorridos.length;
+        var textoPromedioViajes = formatoUnDecimal.format(promedioViajes);
+        var promedioKm = totalImporte / totalKm;
+        var visibles = recorridos.slice(0, 15);
+        var puntos = visibles.map(function (fila) {
+            return { x: fila.viajes, y: fila.centavos / 100 / fila.km, z: fila.centavos / 100 };
+        });
+        var maxX = Math.max(2, Math.ceil(Math.max(
+            promedioViajes,
+            Math.max.apply(null, puntos.map(function (p) { return p.x; }))
+        ) * 1.15));
+        var maxY = Math.max(
+            promedioKm,
+            Math.max.apply(null, puntos.map(function (p) { return p.y; }))
+        ) * 1.15;
+
+        titulo('recorridos-ingreso-nota',
+            (recorridos.length > 15
+                ? 'Se muestran los 15 recorridos de mayor importe de ' + recorridos.length + '. '
+                : '') +
+            'Tamaño según el importe total. Las líneas toman todos los recorridos con importe y km mayores que cero.');
+
+        pintarGrafico(id, Object.assign(baseGrafico('bubble'), {
+            series: [{ name: 'Recorridos', data: puntos }],
+            colors: ['#435ebe'],
+            fill: { opacity: 0.65 },
+            plotOptions: {
+                bubble: { minBubbleRadius: 5, maxBubbleRadius: 32 }
+            },
+            xaxis: {
+                type: 'numeric',
+                min: 0,
+                max: maxX,
+                tickAmount: Math.min(maxX, 6),
+                decimalsInFloat: 0,
+                title: { text: 'Viajes' },
+                labels: { formatter: kmTexto }
+            },
+            yaxis: {
+                min: 0,
+                max: maxY,
+                title: { text: '$ por km' },
+                labels: { formatter: montoCompacto }
+            },
+            annotations: {
+                xaxis: [{
+                    x: promedioViajes,
+                    borderColor: '#6c757d',
+                    label: {
+                        text: 'Promedio: ' + textoPromedioViajes +
+                            (textoPromedioViajes === '1' ? ' viaje' : ' viajes'),
+                        orientation: 'horizontal',
+                        position: 'bottom'
+                    }
+                }],
+                yaxis: [{
+                    y: promedioKm,
+                    borderColor: '#6c757d',
+                    label: {
+                        text: 'Promedio: ' + SGTL.monto(promedioKm) + ' por km'
+                    }
+                }]
+            },
+            tooltip: {
+                shared: false,
+                intersect: true,
+                custom: function (opciones) {
+                    var fila = visibles[opciones.dataPointIndex];
+                    if (!fila) return '';
+                    return '<div class="p-2"><strong>' + SGTL.escapar(fila.nombre) + '</strong>' +
+                        '<div>' + SGTL.escapar(cantidadViajes(fila.viajes)) + '</div>' +
+                        '<div>' + SGTL.escapar(SGTL.monto(fila.centavos / 100 / fila.km)) + ' por km</div>' +
+                        '<div>Importe: ' + SGTL.escapar(SGTL.monto(fila.centavos / 100)) + '</div>' +
+                        '<div>Distancia: ' + SGTL.escapar(SGTL.km(fila.km)) + ' km</div></div>';
+                }
+            }
+        }));
+    }
     function mostrarGraficos(viajes, columnas) {
         var semana = periodo.porSemana ? 'semana' : 'mes';
         titulo('titulo-grafico-viajes', 'Viajes por ' + semana);
@@ -1616,8 +1733,25 @@
         var fechasAnteriores = { fechaDesde: SGTL.fechaISO(desdeAnterior), fechaHasta: SGTL.fechaISO(hastaAnterior) };
         var hayNumeros = nodo('kpi-viajes') || nodo('kpi-km') || nodo('costo-promedio-texto');
         MAPAS.forEach(function (id) { if (visible(id)) aviso(id, 'Cargando…'); });
-        if (MAPAS_VIAJES.some(visible) || hayNumeros) {
-            Promise.all([pedir('/tableros/viajes', fechas), pedir('/tableros/viajes', fechasAnteriores)]).then(function (respuestas) {
+        var necesitaViajes = MAPAS_VIAJES.some(visible) || hayNumeros;
+        var necesitaDispersion = visible('grafico-recorridos-ingreso');
+        var viajesActuales = necesitaViajes || necesitaDispersion
+            ? pedir('/tableros/viajes', fechas)
+            : null;
+
+        if (necesitaDispersion) {
+            vaciarGrafico('grafico-recorridos-ingreso', 'Cargando…');
+            titulo('recorridos-ingreso-nota', '');
+            viajesActuales.then(function (datos) {
+                if (numero === pedido) mostrarDispersionRecorridos(viajesDe(datos));
+            }).catch(function (error) {
+                if (numero !== pedido) return;
+                vaciarGrafico('grafico-recorridos-ingreso', error.message);
+                titulo('recorridos-ingreso-nota', '');
+            });
+        }
+        if (necesitaViajes) {
+            Promise.all([viajesActuales, pedir('/tableros/viajes', fechasAnteriores)]).then(function (respuestas) {
                 if (numero !== pedido) return;
                 var viajes = viajesDe(respuestas[0]);
                 var anteriores = viajesDe(respuestas[1]).filter(function (viaje) {
@@ -1633,7 +1767,9 @@
             }).catch(function (error) {
                 if (numero !== pedido) return;
                 var texto = SGTL.escapar(error.message);
-                MAPAS_VIAJES.forEach(function (id) { if (visible(id)) aviso(id, error.message); });
+                MAPAS_VIAJES.forEach(function (id) {
+                    if (visible(id)) aviso(id, error.message);
+                });
                 ['kpi-viajes', 'kpi-entregados', 'kpi-pendientes', 'kpi-rechazo', 'kpi-km', 'costo-promedio-texto'].forEach(function (id) {
                     ponerNumero(id, '—');
                 });
@@ -1641,9 +1777,13 @@
                     ponerDetalle(id, texto);
                 });
                 var ultimos = nodo('ultimos-viajes');
-                if (ultimos) ultimos.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">' + texto + '</td></tr>';
+                if (ultimos) {
+                    ultimos.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">' + texto + '</td></tr>';
+                }
                 var comparativa = nodo('comparativa-meses');
-                if (comparativa) comparativa.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">' + texto + '</td></tr>';
+                if (comparativa) {
+                    comparativa.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">' + texto + '</td></tr>';
+                }
                 aviso('clientes-mes', error.message);
             });
         }
