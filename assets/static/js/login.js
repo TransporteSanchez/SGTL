@@ -315,6 +315,29 @@
             });
     });
 
+    function cargarVersionSistema() {
+        const etiqueta = porId('versionSistema');
+        etiqueta.textContent = '';
+        etiqueta.classList.add('d-none');
+
+        $.ajax({
+            url: SGTL.api + '/Documentacion/version-actual',
+            method: 'GET',
+            dataType: 'json',
+            cache: false,
+            timeout: 15000
+        }).done(datos => {
+            const numero = typeof datos?.version === 'string'
+                ? datos.version.trim().replace(/^v/i, '')
+                : '';
+
+            if (!numero) return;
+
+            etiqueta.textContent = 'V' + numero;
+            etiqueta.classList.remove('d-none');
+        });
+    }
+
     function cargarContenido() {
         $.ajax({
             url: SGTL.api + '/GestionContenido/1', method: 'GET', dataType: 'json', timeout: 15000
@@ -456,4 +479,5 @@
 
     leerEnlace();
     cargarContenido();
+    cargarVersionSistema();
 })();

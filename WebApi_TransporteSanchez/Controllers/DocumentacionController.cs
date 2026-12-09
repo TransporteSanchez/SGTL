@@ -167,6 +167,51 @@ namespace WebApi_TransporteSanchez.Controllers
             }
         }
 
+        [AllowAnonymous, HttpGet, Route("version-actual")]
+        public async Task<IHttpActionResult> VersionActual(CancellationToken ct)
+        {
+            try
+            {
+                using (var db = AbrirContexto())
+                {
+                    var numero = await db.Database.SqlQuery<string>(
+                        @"SELECT TOP (1) NumeroVersion
+                          FROM dbo.VERSIONES" + OrdenVersiones)
+                        .FirstOrDefaultAsync(ct);
+
+                    if (numero == null)
+                    {
+                        return Content(HttpStatusCode.NotFound,
+                            new
+                            {
+                                message = "Todavía no hay informes de versión publicados."
+                            });
+                    }
+
+                    var respuesta = Request.CreateResponse(
+                        HttpStatusCode.OK, new { version = numero });
+
+                    respuesta.Headers.CacheControl = new CacheControlHeaderValue
+                    {
+                        NoCache = true,
+                        NoStore = true,
+                        MustRevalidate = true
+                    };
+
+                    return ResponseMessage(respuesta);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                return Error(
+                    "No se pudo consultar la versión del sistema. Probá de nuevo.");
+            }
+        }
+
         private IHttpActionResult ResponderPdf(
             PdfDatos documento, string mensajeFaltante)
         {
