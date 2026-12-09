@@ -7,7 +7,7 @@
     var MAX_PDF = 5 * 1024 * 1024;
     var estado = {
         vista: 'proximos', hoy: '', viajes: [], pedido: 0, viajeBuscado: null, choferVisto: null, nombreChofer: '',
-        soloLectura: false, anio: null, cantidad: POR_PAGINA, hayMas: false, sigue: null, mapasAbiertos: {}
+        soloLectura: false, anio: null, cantidad: POR_PAGINA, hayMas: false, sigue: null, mapasAbiertos: {}, galpon: ''
     };
     var choferes = null;
     var rutas = {};
@@ -88,6 +88,12 @@
         return elegido === undefined ? viaje.Viaje_ID === estado.sigue : elegido;
     }
 
+    function letras(viaje) {
+        if (!estado.galpon) return '';
+        return '<div class="form-text">A: galpón · B: origen · ' +
+            (viaje.Estado === 'Sin_carga' ? 'C: vuelta al galpón.' : 'C: destino · D: vuelta al galpón.') + '</div>';
+    }
+
     function mapa(viaje) {
         if (!viaje.Maps_Url) return '<div class="form-text">No hay dirección cargada para mostrar el recorrido en el mapa.</div>';
         var abierto = mapaAbierto(viaje);
@@ -96,7 +102,8 @@
             '<i class="bi bi-map me-1" aria-hidden="true"></i>' + (abierto ? 'Ocultar mapa' : 'Ver mapa') + '</button>' +
             '<a class="btn btn-link px-0" href="' + SGTL.escapar(viaje.Maps_Url) + '" target="_blank" rel="noopener">' +
             '<i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Abrir en Google Maps</a></div>' +
-            (abierto ? '<div class="sgtl-mapa-chofer border rounded bg-light d-flex align-items-center justify-content-center" data-mapa="' + viaje.Viaje_ID + '"></div>' : '');
+            (abierto ? '<div class="sgtl-mapa-chofer border rounded bg-light d-flex align-items-center justify-content-center" data-mapa="' + viaje.Viaje_ID + '"></div>' +
+                letras(viaje) : '');
     }
 
     function dato(etiqueta, valor) {
@@ -104,9 +111,21 @@
             '<div class="sgtl-dato-valor">' + valor + '</div></div>';
     }
 
-    function datos(viaje) {
+    function distancia(viaje) {
         var km = Number(String(viaje.Distancia_KM).replace(',', '.'));
-        var html = dato('Camión', SGTL.escapar(viaje.Camion)) + dato('Distancia', km ? SGTL.km(km) + ' km' : '');
+        if (viaje.Estado === 'Sin_carga' && viaje.Km_Ida != null) {
+            return dato('Recorrido completo', SGTL.km(viaje.Km_Ida * 2) + ' km<div class="suave">galpón → origen → galpón</div>');
+        }
+        if (km && viaje.Km_Ida != null && viaje.Km_Vuelta != null) {
+            return dato('Recorrido completo', SGTL.km(viaje.Km_Ida + km + viaje.Km_Vuelta) + ' km<div class="suave">' +
+                SGTL.km(km) + ' km de origen a destino</div>');
+        }
+        return dato('Distancia', km ? SGTL.km(km) + ' km<div class="suave">de origen a destino</div>' : '');
+    }
+
+    function datos(viaje) {
+        var html = dato('Camión', SGTL.escapar(viaje.Camion)) + distancia(viaje);
+        if (viaje.Salida_Real) html += dato('Salida real', horaDe(viaje.Salida_Real));
         if (viaje.Num_Remito) html += dato('Número de remito', SGTL.escapar(viaje.Num_Remito));
         if (!esDirecto(viaje) && viaje.Num_Transporte) html += dato('N° transporte SAP', SGTL.escapar(viaje.Num_Transporte));
         if (!esDirecto(viaje) && viaje.Num_de_Carga) html += dato('N° entrega Rukas', SGTL.escapar(viaje.Num_de_Carga));
@@ -171,6 +190,20 @@
         contenedor.innerHTML = '<p class="text-muted small text-center m-0">No se pudo cargar el mapa: abrilo en Google Maps.</p>';
     }
 
+    function pedidoRuta(viaje) {
+        var origen = viaje.Origen_Direccion + ', Argentina';
+        var destino = viaje.Destino_Direccion + ', Argentina';
+        if (!estado.galpon) return { origin: origen, destination: destino, travelMode: 'DRIVING' };
+        var galpon = estado.galpon + ', Argentina';
+        var paradas = viaje.Estado === 'Sin_carga' ? [origen] : [origen, destino];
+        return {
+            origin: galpon,
+            destination: galpon,
+            waypoints: paradas.map(function (lugar) { return { location: lugar, stopover: true }; }),
+            travelMode: 'DRIVING'
+        };
+    }
+
     function dibujarMapa(contenedor) {
         var viaje = viajePorId(contenedor.dataset.mapa);
         contenedor.innerHTML = '<p class="text-muted small m-0">Cargando el mapa…</p>';
@@ -189,13 +222,11 @@
                     fullscreenControl: false
                 })
             });
-            if (rutas[viaje.Viaje_ID]) return dibujo.setDirections(rutas[viaje.Viaje_ID]);
-            return new librerias[1].DirectionsService().route({
-                origin: viaje.Origen_Direccion + ', Argentina',
-                destination: viaje.Destino_Direccion + ', Argentina',
-                travelMode: 'DRIVING'
-            }).then(function (ruta) {
-                rutas[viaje.Viaje_ID] = ruta;
+            var pedido = pedidoRuta(viaje);
+            var clave = JSON.stringify(pedido);
+            if (rutas[clave]) return dibujo.setDirections(rutas[clave]);
+            return new librerias[1].DirectionsService().route(pedido).then(function (ruta) {
+                rutas[clave] = ruta;
                 dibujo.setDirections(ruta);
             });
         }).catch(function () {
@@ -283,6 +314,7 @@
         estado.soloLectura = !!respuesta.Solo_Lectura;
         estado.nombreChofer = respuesta.Chofer;
         estado.choferVisto = respuesta.Chofer_ID || estado.choferVisto;
+        estado.galpon = respuesta.Galpon || '';
         porId('subtituloHojaDeRuta').textContent = estado.soloLectura
             ? 'Los viajes de ' + respuesta.Chofer + ', para ver: los cambios se hacen en Gestionar viajes.'
             : elegir ? 'Los viajes de cada chofer: el recorrido, el camión y la entrega.' : 'Tus viajes: el recorrido, el camión y la entrega.';
@@ -340,15 +372,31 @@
         cargar();
     }
 
+    function ubicacionActual() {
+        return new Promise(function (resolver) {
+            if (!navigator.geolocation) return resolver(null);
+            setTimeout(function () { resolver(null); }, 10000);
+            navigator.geolocation.getCurrentPosition(function (posicion) {
+                resolver({ Latitud: posicion.coords.latitude, Longitud: posicion.coords.longitude });
+            }, function () { resolver(null); }, { enableHighAccuracy: true, maximumAge: 60000 });
+        });
+    }
+
     function iniciarViaje(id) {
         var viaje = viajePorId(id);
         SGTL.confirmar({
             titulo: '¿Iniciar el viaje #' + id + '?',
-            mensaje: viaje.Origen + ' → ' + viaje.Destino + '.',
+            mensaje: viaje.Origen + ' → ' + viaje.Destino + '. Se guarda la hora de salida y, si el celular lo permite, dónde estás.',
             verbo: 'Iniciar viaje',
             accion: function () {
-                return SGTL.ajax({ url: SGTL.api + '/HojaDeRuta/Viajes/' + id + '/Iniciar', type: 'POST' },
-                    'No se pudo iniciar el viaje. Probá de nuevo.');
+                return ubicacionActual().then(function (ubicacion) {
+                    return SGTL.ajax({
+                        url: SGTL.api + '/HojaDeRuta/Viajes/' + id + '/Iniciar',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify(ubicacion)
+                    }, 'No se pudo iniciar el viaje. Probá de nuevo.');
+                });
             }
         }).then(function (hecho) {
             if (hecho) terminar('Viaje #' + id + ' en viaje.');

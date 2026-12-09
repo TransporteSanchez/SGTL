@@ -260,7 +260,7 @@ namespace WebApi_TransporteSanchez.Controllers
             return u.Length > 20 ? u.Substring(0, 20) : u;
         }
 
-        private static string EstadoActual(DbContext db, int id)
+        internal static string EstadoActual(DbContext db, int id)
         {
             return db.Database.SqlQuery<string>("SELECT Estado FROM VIAJES WHERE Viaje_ID=@id", P("@id", id)).FirstOrDefault();
         }
@@ -462,14 +462,15 @@ namespace WebApi_TransporteSanchez.Controllers
 
         [HttpGet]
         [Route("api/Viajes/Ocupado")]
-        public IHttpActionResult Ocupado(string inicio, string fin, int camionId = 0, int choferId = 0, int viajeId = 0, int presupuestoId = 0)
+        public IHttpActionResult Ocupado(string inicio, string fin, int camionId = 0, int choferId = 0, int viajeId = 0, int presupuestoId = 0,
+            int origenId = 0, int destinoId = 0)
         {
             DateTime desde, hasta;
             if (!LeerFecha(inicio, out desde) || !LeerFecha(fin, out hasta)) return Ok(new List<object>());
             try
             {
                 using (var db = new DbContext(Cn()))
-                    return Ok(Ocupacion.Errores(db, camionId, choferId, desde, hasta, viajeId, presupuestoId));
+                    return Ok(Ocupacion.Errores(db, camionId, choferId, desde, hasta, viajeId, presupuestoId, origenId, destinoId));
             }
             catch (Exception ex) { return InternalServerError(ex); }
         }
@@ -679,6 +680,9 @@ SELECT CAST(CASE WHEN EXISTS (
                     db.Database.ExecuteSqlCommand(
                         "UPDATE VIAJES SET Estado=@e, Resultado_Entrega=@r, Fecha_Entrega=@f, Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Viaje_ID=@id",
                         P("@e", nuevo), P("@r", resultado), P("@f", body.Fecha_Entrega), P("@u", usuario), P("@id", id));
+                    if (nuevo == EstadoRegistrado)
+                        db.Database.ExecuteSqlCommand(
+                            "UPDATE VIAJES SET Salida_Real=NULL, Salida_Latitud=NULL, Salida_Longitud=NULL WHERE Viaje_ID=@id", P("@id", id));
 
                     SGTLAuditContext.RegistrarEvento(Cn(), usuario, "ESTADO", "VIAJES", "Viaje_ID=" + id,
                         "Estado=" + v.Estado + " -> " + nuevo + "; Resultado_Entrega=" + (resultado ?? "") +
@@ -743,7 +747,8 @@ SELECT CAST(CASE WHEN EXISTS (
             if (rechazado > 0)
                 return ErrorEstado("Estado", "No se puede reactivar el viaje: el presupuesto #" + rechazado + " está rechazado.");
             var viaje = db.Set<VIAJES>().Find(id);
-            var ocupado = Ocupacion.Errores(db, viaje.CamionID, viaje.ChoferID, viaje.Fecha_Inicio, viaje.Fecha_Fin, id, 0);
+            var ocupado = Ocupacion.Errores(db, viaje.CamionID, viaje.ChoferID, viaje.Fecha_Inicio, viaje.Fecha_Fin, id, 0,
+                viaje.OrigenID, viaje.DestinoID);
             if (ocupado.Any())
                 return ErrorEstado("Estado", "No se puede reactivar el viaje. " + string.Join(" ", ocupado.Select(e => e.ErrorMessage)));
 
@@ -1117,7 +1122,8 @@ SELECT CAST(CASE WHEN EXISTS (
                     var erroresAdicionales = ValidarAdicionales(db, viajeDto);
                     if (erroresAdicionales.Any()) return Content(HttpStatusCode.BadRequest, erroresAdicionales);
 
-                    var ocupado = Ocupacion.Errores(db, viajeDto.CamionID, viajeDto.ChoferID, viajeDto.Fecha_Inicio, viajeDto.Fecha_Fin, 0, 0);
+                    var ocupado = Ocupacion.Errores(db, viajeDto.CamionID, viajeDto.ChoferID, viajeDto.Fecha_Inicio, viajeDto.Fecha_Fin, 0, 0,
+                        viajeDto.OrigenID, viajeDto.DestinoID);
                     if (ocupado.Any())
                     {
                         return Content(HttpStatusCode.BadRequest, ocupado);
@@ -1283,7 +1289,8 @@ SELECT CAST(CASE WHEN EXISTS (
                         return Content(HttpStatusCode.BadRequest, erroresChofer);
                     }
 
-                    var ocupado = Ocupacion.Errores(db, viajeDto.CamionID, viajeDto.ChoferID, viajeDto.Fecha_Inicio, viajeDto.Fecha_Fin, id, 0);
+                    var ocupado = Ocupacion.Errores(db, viajeDto.CamionID, viajeDto.ChoferID, viajeDto.Fecha_Inicio, viajeDto.Fecha_Fin, id, 0,
+                        viajeDto.OrigenID, viajeDto.DestinoID);
                     if (ocupado.Any())
                     {
                         return Content(HttpStatusCode.BadRequest, ocupado);
@@ -1339,7 +1346,8 @@ SELECT CAST(CASE WHEN EXISTS (
                         var erroresChofer = ValidarChofer(db, viajeDto);
                         if (erroresChofer.Any()) return Content(HttpStatusCode.BadRequest, erroresChofer);
                         var ocupado = Ocupacion.Errores(db, viaje.CamionID != viajeDto.CamionID ? viajeDto.CamionID : 0,
-                            viaje.ChoferID != viajeDto.ChoferID ? viajeDto.ChoferID : 0, viaje.Fecha_Inicio, viaje.Fecha_Fin, id, 0);
+                            viaje.ChoferID != viajeDto.ChoferID ? viajeDto.ChoferID : 0, viaje.Fecha_Inicio, viaje.Fecha_Fin, id, 0,
+                            viaje.OrigenID, viaje.DestinoID);
                         if (ocupado.Any()) return Content(HttpStatusCode.BadRequest, ocupado);
                         var partes = new List<string>();
                         if (viaje.CamionID != viajeDto.CamionID) partes.Add("CamionID " + viaje.CamionID + " -> " + viajeDto.CamionID);

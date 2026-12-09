@@ -91,10 +91,23 @@
         ];
     }
 
+    function galpon(texto, momento) {
+        return momento ? texto + ': ' + fechaHora(momento) : '';
+    }
+
+    function salidaReal(viaje) {
+        if (!viaje.Salida_Real) return '';
+        var lugar = viaje.Salida_Latitud == null ? 'sin ubicación'
+            : '<a href="https://www.google.com/maps/search/?api=1&query=' + Number(viaje.Salida_Latitud) + ',' + Number(viaje.Salida_Longitud) +
+                '" target="_blank" rel="noopener">ver en el mapa</a>';
+        return '<div class="suave">Salida real: ' + fechaHora(viaje.Salida_Real) + ' · ' + lugar + '</div>';
+    }
+
     function asignacion(viaje) {
         return [
-            dato('Inicio', fechaHora(viaje.Fecha_Inicio)),
-            dato('Fin', fechaHora(viaje.Fecha_Fin)),
+            dato('Inicio', fechaHora(viaje.Fecha_Inicio) + aclaracion(galpon('Salida del galpón', viaje.Salida_Galpon)) + salidaReal(viaje)),
+            dato('Fin', fechaHora(viaje.Fecha_Fin) +
+                aclaracion(viaje.Estado !== 'Sin_carga' && galpon('Vuelta al galpón', viaje.Vuelta_Galpon))),
             dato('Camión', SGTL.escapar(viaje.Camion)),
             dato('Chofer', SGTL.escapar(viaje.Chofer) || 'Sin asignar')
         ];

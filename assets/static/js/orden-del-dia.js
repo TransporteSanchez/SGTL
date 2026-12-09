@@ -24,7 +24,7 @@
         if (item.Via === 'solo') return SGTL.estado('Se actualiza', 'Se actualiza', 'azul');
         if (item.Via) return SGTL.estado('Para revisar', 'Para revisar', 'amarillo');
         if (item.Clase === 'Presupuesto') return SGTL.estado('Aceptado', 'Aceptado', 'amarillo');
-        return opciones.modo === 'detalle' && item.Estado ? SGTL.estado(item.Estado) : '';
+        return opciones.modo === 'detalle' && item.Estado ? SGTL.estadoViaje(item.Estado) : '';
     }
 
     function nota(item, opciones) {

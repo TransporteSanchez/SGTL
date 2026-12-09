@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using WebApi_TransporteSanchez.Controllers;
 namespace WebApi_TransporteSanchez.Services.WhatsApp
 {
     public sealed class ViajeWhatsAppDispatcher
@@ -89,7 +90,8 @@ namespace WebApi_TransporteSanchez.Services.WhatsApp
             ).FirstOrDefault();
             string dirOrigen = origen == null ? "" : EnlacesMapa.Direccion(origen.Calle, origen.AlturaCalle, origen.Localidad, origen.Provincia);
             string dirDestino = destino == null ? "" : EnlacesMapa.Direccion(destino.Calle, destino.AlturaCalle, destino.Localidad, destino.Provincia);
-            string mapa = EnlacesMapa.Recorrido(dirOrigen, dirDestino);
+            string galpon = EnlacesMapa.DireccionGalpon(db);
+            string mapa = EnlacesMapa.Recorrido(dirOrigen, dirDestino, galpon, ViajesController.EstadoActual(db, viaje.Viaje_ID));
             string fechaHora = viaje.Fecha_Inicio.ToString("dd/MM/yyyy HH:mm", CultureInfo.GetCultureInfo("es-AR"));
             string[] partesFecha = fechaHora.Split(new[] { ' ' }, 2);
             string nombre = ((chofer.Nombre ?? "").Trim() + " " + (chofer.Apellido ?? "").Trim()).Trim();

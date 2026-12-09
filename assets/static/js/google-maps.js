@@ -48,7 +48,7 @@
     }
 
     function textoDuracion(segundos) {
-        var minutos = Math.round(segundos / 60);
+        var minutos = Math.ceil(segundos / 60);
         var horas = Math.floor(minutos / 60);
         var resto = minutos % 60;
         if (!horas) return resto + ' min';

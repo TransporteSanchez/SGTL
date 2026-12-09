@@ -232,6 +232,18 @@
         el('avisoRutaPresupuesto').classList.toggle('d-none', !texto);
     }
 
+    function mostrarRecorridoCompleto(completo) {
+        el('rutaCompletaPresupuesto').classList.toggle('d-none', !completo);
+        if (!completo) return;
+
+        const duracion = completo.segundos
+            ? ' · ' + SGTLGoogleMaps.textoDuracion(completo.segundos)
+            : '';
+
+        el('rutaCompletaKmPresupuesto').textContent = 'Con ida y vuelta al galpón: ' +
+            SGTL.km(completo.km) + ' km' + duracion + '.';
+    }
+
     function leerKm(valor) {
         const texto = String(valor).trim();
 
@@ -284,6 +296,7 @@
 
         el('distanciaPresupuesto').value = '';
         avisoRuta('');
+        mostrarRecorridoCompleto(null);
         usarDistanciaManual(false);
 
         mostrarMensajeMapa(
@@ -366,6 +379,7 @@
         minutosRuta = ruta.segundos ? Math.ceil(ruta.segundos / 60) : null;
         usarDistanciaManual(false);
         avisoRuta(ruta.aviso);
+        mostrarRecorridoCompleto(ruta.completo);
 
         if (!conservar && ruta.km > 0) {
             distanciaRuta = ruta.km;
@@ -403,6 +417,7 @@
         mapa.limpiar();
         calculandoRuta = false;
         avisoRuta('');
+        mostrarRecorridoCompleto(null);
         mostrarMensajeMapa('');
         usarDistanciaManual(true, motivo);
         actualizarBotonGuardar();
@@ -477,7 +492,9 @@
             fin: el('finPresupuesto').value,
             camionId: el('camionPresupuesto').value || 0,
             choferId: el('choferPresupuesto').value || 0,
-            presupuestoId: el('presupuestoId').value || 0
+            presupuestoId: el('presupuestoId').value || 0,
+            origenId: el('origenPresupuesto').value || 0,
+            destinoId: el('destinoPresupuesto').value || 0
         };
         let errores = [];
 
@@ -2129,6 +2146,7 @@
                 el('distanciaPresupuesto').value = '';
                 invalidarImporte();
                 calcularRuta(false);
+                revisarOcupado();
             });
         });
 

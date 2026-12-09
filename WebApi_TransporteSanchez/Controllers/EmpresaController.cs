@@ -124,10 +124,13 @@ VALUES
                 return Content(HttpStatusCode.InternalServerError, new { mensaje = "No se pudieron guardar los datos de la empresa. Probá de nuevo." });
             }
         }
-        private const string SqlGalpon = @"
-SELECT TOP (1) Galpon_ID, ProvID, LocID, Calle, AlturaCalle, Fecha_Modi, Usu_Modi
-FROM dbo.GALPON
-ORDER BY Galpon_ID;";
+        internal const string SqlGalpon = @"
+SELECT TOP (1) g.Galpon_ID, g.ProvID, g.LocID, g.Calle, g.AlturaCalle, g.Fecha_Modi, g.Usu_Modi,
+       pr.Nombre_Provincia AS NombreProvincia, l.Nombre_Localidad AS NombreLocalidad
+FROM dbo.GALPON g
+LEFT JOIN dbo.PROVINCIAS pr ON pr.Prov_ID = g.ProvID
+LEFT JOIN dbo.LOCALIDADES l ON l.Loc_ID = g.LocID
+ORDER BY g.Galpon_ID;";
         private const string SqlGuardarGalpon = @"
 IF @id IS NULL
     INSERT INTO dbo.GALPON (ProvID, LocID, Calle, AlturaCalle, Fecha_Modi, Usu_Modi)
@@ -193,6 +196,52 @@ ELSE
             {
                 return Content(HttpStatusCode.InternalServerError, new { mensaje = "No se pudo guardar el galpón. Probá de nuevo." });
             }
+        }
+        private const string SqlGuardarTramo = @"
+DECLARE @galpon int = (SELECT TOP (1) Galpon_ID FROM dbo.GALPON ORDER BY Galpon_ID);
+IF @galpon IS NOT NULL AND (
+    (@tipo = 'Origen' AND EXISTS (SELECT 1 FROM dbo.ORIGEN WHERE Origen_ID = @lugar)) OR
+    (@tipo = 'Destino' AND EXISTS (SELECT 1 FROM dbo.DESTINO WHERE Destino_ID = @lugar)))
+BEGIN
+    UPDATE dbo.GALPON_KM SET Km = @km, Minutos = @minutos
+    WHERE Galpon_ID = @galpon AND Tipo = @tipo AND Lugar_ID = @lugar;
+    IF @@ROWCOUNT = 0
+        INSERT INTO dbo.GALPON_KM (Galpon_ID, Tipo, Lugar_ID, Km, Minutos)
+        VALUES (@galpon, @tipo, @lugar, @km, @minutos);
+END";
+        [HttpPut, Route("galpon/tramos")]
+        public async Task<IHttpActionResult> PutTramosGalpon([FromBody] TramosGalponEntrada datos, CancellationToken ct)
+        {
+            var usuario = await new AccesoEmail().AutenticarAsync(Request.Headers.Authorization, ct);
+            if (usuario == null) return Unauthorized();
+            if (datos == null || !TramoValido(datos.OrigenID, datos.KmIda, datos.MinutosIda) ||
+                !TramoValido(datos.DestinoID, datos.KmVuelta, datos.MinutosVuelta))
+                return BadRequest("Los km o los minutos al galpón no son válidos.");
+            try
+            {
+                using (var db = new SGTLAuditContext(conexion))
+                {
+                    await GuardarTramo(db, "Origen", datos.OrigenID, datos.KmIda.Value, datos.MinutosIda.Value, ct);
+                    await GuardarTramo(db, "Destino", datos.DestinoID, datos.KmVuelta.Value, datos.MinutosVuelta.Value, ct);
+                    return Ok();
+                }
+            }
+            catch (Exception)
+            {
+                return Content(HttpStatusCode.InternalServerError, new { mensaje = "No se pudieron guardar los km al galpón." });
+            }
+        }
+        private static bool TramoValido(int lugar, decimal? km, int? minutos)
+        {
+            return lugar > 0 && km >= 0 && km <= 10000 && minutos >= 0 && minutos <= 10000;
+        }
+        private static Task<int> GuardarTramo(DbContext db, string tipo, int lugar, decimal km, int minutos, CancellationToken ct)
+        {
+            return db.Database.ExecuteSqlCommandAsync(SqlGuardarTramo, ct,
+                new SqlParameter("@tipo", tipo),
+                new SqlParameter("@lugar", lugar),
+                new SqlParameter("@km", decimal.Round(km, 1)),
+                new SqlParameter("@minutos", minutos));
         }
         private static SqlParameter[] Parametros(EmpresaEntrada datos, string usuario)
         {
@@ -362,6 +411,8 @@ ELSE
         public string AlturaCalle { get; set; }
         public DateTime Fecha_Modi { get; set; }
         public string Usu_Modi { get; set; }
+        public string NombreProvincia { get; set; }
+        public string NombreLocalidad { get; set; }
     }
     public sealed class GalponEntrada
     {
@@ -369,5 +420,14 @@ ELSE
         public int? LocID { get; set; }
         public string Calle { get; set; }
         public string AlturaCalle { get; set; }
+    }
+    public sealed class TramosGalponEntrada
+    {
+        public int OrigenID { get; set; }
+        public decimal? KmIda { get; set; }
+        public int? MinutosIda { get; set; }
+        public int DestinoID { get; set; }
+        public decimal? KmVuelta { get; set; }
+        public int? MinutosVuelta { get; set; }
     }
 }

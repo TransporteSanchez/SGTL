@@ -10,6 +10,7 @@
     };
     var vistaInicial = { center: { lat: -34.6, lng: -58.4 }, zoom: 5 };
     var tiposExactos = ['street_address', 'premise', 'subpremise', 'route', 'intersection', 'establishment', 'point_of_interest'];
+    var galpon = null;
 
     function errorRuta(mensaje) {
         var error = new Error(mensaje);
@@ -48,23 +49,61 @@
         return tipos.some(function (tipo) { return tiposExactos.includes(tipo); }) && !punto.partial_match ? 'exacta' : 'aproximada';
     }
 
-    function revisar(respuesta, estado) {
+    function km(metros) {
+        return Number((metros / 1000).toFixed(1));
+    }
+
+    function minutos(tramo) {
+        return Math.ceil((tramo.duration ? tramo.duration.value : 0) / 60);
+    }
+
+    function revisar(respuesta, estado, conGalpon, galponSinUbicar) {
         if (estado !== 'OK') return { motivo: motivos[estado] || 'No se pudo calcular la ruta con Google Maps.' };
+        var puntos = respuesta.geocoded_waypoints || [];
+        var primero = conGalpon ? 1 : 0;
         var lugares = ['el origen', 'el destino'];
-        var precisiones = lugares.map(function (lugar, i) { return precision((respuesta.geocoded_waypoints || [])[i]); });
+        var precisiones = lugares.map(function (lugar, i) { return precision(puntos[primero + i]); });
         var imprecisa = precisiones.indexOf('imprecisa');
         if (imprecisa >= 0) return { motivo: 'Google no pudo ubicar ' + lugares[imprecisa] + ' con la dirección cargada.' };
         var aproximadas = lugares.filter(function (lugar, i) { return precisiones[i] === 'aproximada'; });
-        var tramo = respuesta.routes[0].legs[0];
+        var tramos = respuesta.routes[0].legs;
+        var tramo = tramos[primero];
+        var galponUbicado = conGalpon && precision(puntos[0]) !== 'imprecisa';
+        var avisos = [];
+        if (aproximadas.length) avisos.push('Ubicación aproximada para ' + aproximadas.join(' y ') + ': revisá la calle y la altura en Gestionar orígenes y destinos.');
+        if (galponSinUbicar || (conGalpon && !galponUbicado)) avisos.push('Google no pudo ubicar el galpón: revisalo en Gestionar empresa.');
         return {
             respuesta: respuesta,
-            km: Number((tramo.distance.value / 1000).toFixed(1)),
-            segundos: SGTLGoogleMaps.segundosDeRuta(respuesta.routes[0]),
+            km: km(tramo.distance.value),
+            segundos: tramo.duration ? tramo.duration.value : null,
             recorrido: direccionCorta(tramo.start_address) + ' → ' + direccionCorta(tramo.end_address),
-            aviso: aproximadas.length
-                ? 'Ubicación aproximada para ' + aproximadas.join(' y ') + ': revisá la calle y la altura en Gestionar orígenes y destinos.'
-                : ''
+            completo: galponUbicado ? {
+                km: km(tramos.reduce(function (total, parte) { return total + parte.distance.value; }, 0)),
+                segundos: SGTLGoogleMaps.segundosDeRuta(respuesta.routes[0])
+            } : null,
+            aviso: avisos.join(' ')
         };
+    }
+
+    function leerGalpon() {
+        if (!galpon) {
+            galpon = fetch(SGTL.api + '/empresa/galpon', { headers: SGTL.encabezados(), cache: 'no-store' })
+                .then(function (respuesta) { return respuesta.ok ? respuesta.json() : null; })
+                .catch(function () { return null; });
+        }
+        return galpon;
+    }
+
+    function guardarTramos(origen, destino, respuesta) {
+        var tramos = respuesta.routes[0].legs;
+        fetch(SGTL.api + '/empresa/galpon/tramos', {
+            method: 'PUT',
+            headers: SGTL.encabezados({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+                OrigenID: origen.Origen_ID, KmIda: km(tramos[0].distance.value), MinutosIda: minutos(tramos[0]),
+                DestinoID: destino.Destino_ID, KmVuelta: km(tramos[2].distance.value), MinutosVuelta: minutos(tramos[2])
+            })
+        }).catch(function () { });
     }
 
     function crear(idMapa) {
@@ -101,18 +140,33 @@
             if (mapa) mapa.setOptions(vistaInicial);
         }
 
+        function pedirRuta(pedido) {
+            return conPlazo(new Promise(function (resolver) {
+                servicio.route(pedido, function (respuesta, estado) { resolver({ respuesta: respuesta, estado: estado }); });
+            }));
+        }
+
         function calcular(origen, destino) {
             var numero = ++revision;
-            var pedido = { origin: direccion(origen), destination: direccion(destino), travelMode: 'DRIVING', region: 'ar' };
+            var directo = { origin: direccion(origen), destination: direccion(destino), travelMode: 'DRIVING', region: 'ar' };
             return cargar().catch(function () {
                 throw errorRuta('No se pudo cargar Google Maps.');
-            }).then(function () {
-                return conPlazo(new Promise(function (resolver) {
-                    servicio.route(pedido, function (respuesta, estado) { resolver(revisar(respuesta, estado)); });
-                }));
+            }).then(leerGalpon).then(function (datosGalpon) {
+                if (!datosGalpon) return pedirRuta(directo).then(function (r) { return revisar(r.respuesta, r.estado, false); });
+                var dirGalpon = direccion(datosGalpon);
+                var completo = Object.assign({}, directo, {
+                    origin: dirGalpon,
+                    destination: dirGalpon,
+                    waypoints: [{ location: directo.origin, stopover: true }, { location: directo.destination, stopover: true }]
+                });
+                return pedirRuta(completo).then(function (r) {
+                    if (r.estado !== 'NOT_FOUND' && r.estado !== 'ZERO_RESULTS') return revisar(r.respuesta, r.estado, true);
+                    return pedirRuta(directo).then(function (sin) { return revisar(sin.respuesta, sin.estado, false, true); });
+                });
             }).catch(function (error) {
                 return { motivo: error.mensajeUsuario || 'No se pudo calcular la ruta con Google Maps.' };
             }).then(function (ruta) {
+                if (ruta.completo) guardarTramos(origen, destino, ruta.respuesta);
                 if (numero !== revision) return null;
                 if (ruta.respuesta) dibujo.setDirections(ruta.respuesta);
                 return ruta;
