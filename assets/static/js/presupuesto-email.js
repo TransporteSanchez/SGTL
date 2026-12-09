@@ -100,7 +100,10 @@
                     ? 'No tenés permiso para enviar presupuestos.'
                     : error.mensajeUsuario || 'No se pudo preparar el PDF adjunto. Cerrá esta ventana y probá de nuevo.');
         } finally {
-            if (version === secuencia) preparando = false;
+            if (version === secuencia) {
+                preparando = false;
+                if (!preparado) el('formEnviarPresupuesto').querySelector('.form-text').textContent = '';
+            }
         }
     }
 

@@ -73,9 +73,8 @@ namespace WebApi_TransporteSanchez.Tarifas
             var filas = db.Database.SqlQuery<Fila>(SELECT_PENDIENTES + filtro
                 + "ORDER BY c.Fecha DESC, r.Revisar_ID", P("@id", id)).ToList();
             foreach (var f in filas) f.Que_Hacer = QueHacer(f);
-            if (id > 0)
-                foreach (var f in filas.Where(x => x.Tipo_Cambio == "Orden del día" && x.Vuelta_Nueva == 1))
-                    f.Unico = OrdenDelDia.EsUnico(db, f.Viaje_ID, f.Presupuesto_ID);
+            foreach (var f in filas.Where(x => x.Tipo_Cambio == "Orden del día" && x.Vuelta_Nueva == 1))
+                f.Unico = OrdenDelDia.EsUnico(db, f.Viaje_ID, f.Presupuesto_ID);
             return filas;
         }
 
@@ -84,7 +83,7 @@ namespace WebApi_TransporteSanchez.Tarifas
             if (f.Tipo == "Viaje")
                 return "Decidir si se actualiza el precio.";
             if (f.Tipo == "Presupuesto")
-                return f.Vuelta_Nueva.HasValue ? "Decidir si se vuelve a Pendiente y se reenvía." : "Reenviárselo al cliente desde Ver PDF.";
+                return f.Vuelta_Nueva.HasValue ? "Decidir si se vuelve a Pendiente y se reenvía." : "Reenviárselo al cliente con Enviar por e-mail.";
             if (f.Tipo == "Proforma")
                 return "Anular la proforma " + (f.Documento ?? "") + " y generarla de nuevo.";
             decimal diferencia = (f.Importe_Nuevo ?? 0) - (f.Importe_Anterior ?? 0);

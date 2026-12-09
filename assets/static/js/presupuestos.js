@@ -606,7 +606,9 @@
                 SGTL.botonFila('estado', {
                     id: p.id,
                     deshabilitado: conViaje && !soloRechazar(p),
-                    motivo: 'El presupuesto ya tiene un viaje generado.'
+                    motivo: p.estado === 'Rechazado'
+                        ? 'Con el viaje cancelado, solo se puede rechazar, y ya está rechazado.'
+                        : 'El presupuesto ya tiene un viaje generado.'
                 }),
                 SGTL.botonFila('siguiente', {
                     id: p.id,
@@ -618,7 +620,9 @@
                         : 'Se necesita un presupuesto aceptado sin un viaje vigente.'
                 }),
                 SGTL.botonFila('enviar', {
-                    id: p.id
+                    id: p.id,
+                    deshabilitado: p.estado === 'Rechazado',
+                    motivo: 'No se puede enviar un presupuesto rechazado.'
                 }),
                 SGTL.botonFila('eliminar', {
                     id: p.id,
@@ -984,7 +988,7 @@
                 datoDetalle('Importe', SGTL.monto(p.importe), true),
                 datoDetalle('Tipo de tarifa', tiposTarifa[p.tipoTarifa] || p.tipoTarifa),
                 datoDetalle('Vuelta', VUELTAS[p.vuelta]),
-                datoDetalle('Detalle de la tarifa', p.tarifaDetalle, true)
+                datoDetalle('Detalle de la tarifa', p.tarifaDetalle && p.tarifaDetalle + '.', true)
             ]) +
             bloqueDetalle('Condiciones comerciales', [
                 datoDetalle('Validez', p.validez),
@@ -1263,8 +1267,8 @@
                     : '')
             );
 
-            boton.textContent = 'Revisar cambio';
             boton.disabled = requiereReabrir || ocupado;
+            if (!boton.disabled) boton.textContent = 'Revisar cambio';
         } finally {
             if (presupuesto.revision === revision) {
                 presupuesto.consultando = false;
@@ -2240,6 +2244,10 @@
                 }
             }
         ]);
+
+        el('choferGenerarViaje').addEventListener('change', () => {
+            SGTL.avisoFormulario('#avisoGenerarViaje', '');
+        });
 
         el('formGenerarViaje').addEventListener(
             'submit',

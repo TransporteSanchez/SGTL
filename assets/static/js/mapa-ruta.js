@@ -8,6 +8,7 @@
         OVER_DAILY_LIMIT: 'Se alcanzó el límite diario de consultas a Google Maps.',
         REQUEST_DENIED: 'Google Maps rechazó la consulta.'
     };
+    var vistaInicial = { center: { lat: -34.6, lng: -58.4 }, zoom: 5 };
     var tiposExactos = ['street_address', 'premise', 'subpremise', 'route', 'intersection', 'establishment', 'point_of_interest'];
 
     function errorRuta(mensaje) {
@@ -68,6 +69,7 @@
 
     function crear(idMapa) {
         var carga = null;
+        var mapa = null;
         var servicio = null;
         var dibujo = null;
         var revision = 0;
@@ -77,9 +79,9 @@
                 carga = conPlazo(SGTLGoogleMaps.cargar()).then(function (maps) {
                     return Promise.all([maps.importLibrary('maps'), maps.importLibrary('routes')]);
                 }).then(function (librerias) {
-                    var mapa = new librerias[0].Map(document.getElementById(idMapa), {
-                        center: { lat: -34.6, lng: -58.4 },
-                        zoom: 5,
+                    mapa = new librerias[0].Map(document.getElementById(idMapa), {
+                        center: vistaInicial.center,
+                        zoom: vistaInicial.zoom,
                         mapTypeControl: false,
                         streetViewControl: false
                     });
@@ -96,6 +98,7 @@
         function limpiar() {
             revision++;
             if (dibujo) dibujo.set('directions', null);
+            if (mapa) mapa.setOptions(vistaInicial);
         }
 
         function calcular(origen, destino) {

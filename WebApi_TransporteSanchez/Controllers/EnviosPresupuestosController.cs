@@ -87,6 +87,8 @@ namespace WebApi_TransporteSanchez.Controllers
                 var pdf = LeerAdjunto(entrada.PdfBase64);
                 var fila = await Leer(db, id, ct);
                 if (fila == null) return NotFound();
+                if (fila.Estado == "Rechazado")
+                    return Content(HttpStatusCode.Conflict, new { Message = "No se puede enviar un presupuesto rechazado." });
 
                 if (!MismaVersion(fila.Datos, entrada.Version))
                     return Content(HttpStatusCode.Conflict, new
@@ -108,7 +110,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                 await perfiles.EnviarConAdjuntosAsync(perfil.EmailServidorID, destinatario, asunto, cuerpo, adjuntos, ct);
                 SGTLAuditContext.RegistrarEvento(ConnectionStringHelper.GetConnectionString("SGTLEntities"), usuario,
-                    "EMAIL_SEND", "PRESUPUESTOS", "Presupuesto_ID=" + id, "Enviado a " + destinatario + " con el PDF adjunto.", "Presupuestos");
+                    "EMAIL_SEND", "PRESUPUESTOS", "Presupuesto_ID=" + id, "Enviado a " + destinatario + " con el PDF adjunto.");
                 return Ok(new { Message = "Presupuesto enviado a " + destinatario + "." });
             }, ct);
         }

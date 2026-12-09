@@ -309,7 +309,7 @@ namespace WebApi_TransporteSanchez
             return sb.ToString();
         }
 
-        private static string OrigenHttp()
+        internal static string OrigenHttp()
         {
             try { return HttpContext.Current?.Request?.UserHostAddress; }
             catch { return null; }

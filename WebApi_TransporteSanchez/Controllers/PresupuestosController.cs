@@ -280,12 +280,13 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             db.Database.ExecuteSqlCommand(
                 @"INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
-                VALUES (GETDATE(), @usuario, @accion, N'PRESUPUESTOS', @clave, @antes, @despues, N'Presupuestos')",
+                VALUES (GETDATE(), @usuario, @accion, N'PRESUPUESTOS', @clave, @antes, @despues, @origen)",
                 new SqlParameter("@usuario", db.UsuarioAuditoria),
                 new SqlParameter("@accion", accion),
                 new SqlParameter("@clave", "Presupuesto_ID=" + id.ToString(CultureInfo.InvariantCulture)),
                 new SqlParameter("@antes", SqlDbType.NVarChar, -1) { Value = (object)antes ?? DBNull.Value },
-                new SqlParameter("@despues", SqlDbType.NVarChar, -1) { Value = (object)despues ?? DBNull.Value });
+                new SqlParameter("@despues", SqlDbType.NVarChar, -1) { Value = (object)despues ?? DBNull.Value },
+                new SqlParameter("@origen", (object)SGTLAuditContext.OrigenHttp() ?? DBNull.Value));
         }
 
         private const string Consulta = @"
@@ -1513,7 +1514,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     if (!string.IsNullOrWhiteSpace(entrada.MotivoKmManual))
                     {
                         Auditar(db, "KM_MANUAL", id, null,
-                            "Km cargados a mano: " + entrada.Distancia.Value.ToString(CultureInfo.InvariantCulture) +
+                            "Km cargados a mano: " + entrada.Distancia.Value.ToString("0.#", CultureInfo.GetCultureInfo("es-AR")) +
                             ". Motivo: " + entrada.MotivoKmManual.Trim() +
                             ". Google: " + (string.IsNullOrWhiteSpace(entrada.ErrorGoogle) ? "-" : entrada.ErrorGoogle.Trim()));
                     }
