@@ -1,12 +1,12 @@
 (function () {
     'use strict';
 
-    if (document.body.dataset.choferes !== 'listado') return;
-
+    var gestion = document.body.dataset.choferes === 'gestion';
     var COLUMNAS = 7;
     var pagina = 1;
     var tamanio = 15;
     var aplicados = {};
+    var visibles = [];
     var pedido = 0;
     var detalle = 0;
 
@@ -16,6 +16,19 @@
 
     function texto(valor) {
         return String(valor == null ? '' : valor).trim();
+    }
+
+    function pedir(ruta, metodo, datos, mensaje) {
+        var opciones = {
+            url: SGTL.api + '/Choferes' + ruta,
+            type: metodo,
+            cache: false
+        };
+        if (datos !== undefined) {
+            opciones.contentType = 'application/json';
+            opciones.data = JSON.stringify(datos);
+        }
+        return SGTL.ajax(opciones, mensaje);
     }
 
     // Las fechas de auditoría se guardan en UTC y pueden llegar sin zona.
@@ -35,16 +48,20 @@
         el(id).textContent = texto(valor) || '—';
     }
 
+    function nombreDe(chofer) {
+        return [texto(chofer.Nombre), texto(chofer.Apellido)].filter(Boolean).join(' ') || 'este chofer';
+    }
+
     function leerFiltros() {
         var datos = {};
-        var nombre = el('fNombre').value.trim();
-        var apellido = el('fApellido').value.trim();
+        var nombre = el('fNombre');
+        var apellido = el('fApellido');
         var dni = el('fDni').value.trim();
         var estado = el('fEstado').value;
         var rango = SGTL.valorRango('#fFecha');
 
-        if (nombre) datos.nombre = nombre;
-        if (apellido) datos.apellido = apellido;
+        if (nombre && nombre.value.trim()) datos.nombre = nombre.value.trim();
+        if (apellido && apellido.value.trim()) datos.apellido = apellido.value.trim();
         if (dni) datos.dni = dni;
         if (estado) datos.estadoChofer = estado;
         if (rango) {
@@ -72,6 +89,21 @@
         });
     }
 
+    function acciones(chofer) {
+        var botones = [SGTL.botonFila('ver', { id: chofer.Chofer_ID })];
+        if (!gestion) return SGTL.accionesFila(botones);
+
+        botones.push(SGTL.botonFila(texto(chofer.EstadoChofer) === 'Activo' ? 'inactivar' : 'activar', {
+            id: chofer.Chofer_ID
+        }));
+        botones.push(SGTL.botonFila('eliminar', {
+            id: chofer.Chofer_ID,
+            deshabilitado: texto(chofer.EstadoChofer) !== 'Inactivo',
+            motivo: 'Para eliminar el chofer, primero tenés que inactivarlo.'
+        }));
+        return SGTL.accionesFila(botones);
+    }
+
     function fila(chofer) {
         return '<tr>' +
             '<td class="text-center">' + SGTL.escapar(chofer.Chofer_ID) + '</td>' +
@@ -80,14 +112,13 @@
             '<td>' + SGTL.escapar(texto(chofer.Apellido) || '—') + '</td>' +
             '<td>' + SGTL.escapar(texto(chofer.DNI) || '—') + '</td>' +
             '<td class="text-center">' + SGTL.estado(chofer.EstadoChofer) + '</td>' +
-            '<td class="text-center text-nowrap">' + SGTL.accionesFila([
-                SGTL.botonFila('ver', { id: chofer.Chofer_ID })
-            ]) + '</td></tr>';
+            '<td class="text-center text-nowrap">' + acciones(chofer) + '</td></tr>';
     }
 
     function dibujar(datos) {
         var filas = datos.Results || [];
         var total = datos.TotalRecords || 0;
+        visibles = filas;
         el('btnExportar').disabled = !total;
 
         if (filas.length) SGTL.tabla.llenar('#filasChoferes', filas.map(fila).join(''));
@@ -120,6 +151,7 @@
             dibujar(datos);
         }, function (error) {
             if (turno !== pedido) return;
+            visibles = [];
             el('btnExportar').disabled = true;
             SGTL.tabla.vacia('#filasChoferes', COLUMNAS, 'No se pudieron cargar los choferes.');
             SGTL.toastError(error.mensajeUsuario || 'No se pudieron cargar los choferes. Probá de nuevo.');
@@ -167,6 +199,60 @@
         }, function (error) {
             listo();
             SGTL.toastError(error.mensajeUsuario || 'No se pudo exportar. Probá de nuevo.');
+        });
+    }
+
+    function cambiarEstado(chofer, boton) {
+        var activar = texto(chofer.EstadoChofer) !== 'Activo';
+        var listo = SGTL.procesando(boton);
+        var previo = activar
+            ? Promise.resolve(null)
+            : pedir('/' + chofer.Chofer_ID, 'GET', undefined, 'No se pudo revisar el usuario del chofer.');
+
+        previo.then(function (completo) {
+            listo();
+            listo = function () { };
+            return SGTL.confirmar({
+                titulo: (activar ? '¿Activar a ' : '¿Inactivar a ') + nombreDe(chofer) + '?',
+                mensaje: !activar && completo && completo.Usuario_Nombre
+                    ? 'Mientras esté inactivo, no va a poder entrar a su hoja de ruta.'
+                    : '',
+                verbo: activar ? 'Activar' : 'Inactivar',
+                accion: function () {
+                    return pedir('/EstadoChofer/' + chofer.Chofer_ID, 'PUT', {
+                        EstadoChofer: activar ? 'Activo' : 'Inactivo'
+                    }, 'No se pudo cambiar el estado. Probá de nuevo.');
+                }
+            });
+        }).then(function (hecho) {
+            if (!hecho) return;
+            SGTL.toastExito(activar ? 'Chofer activado.' : 'Chofer inactivado.');
+            return cargar();
+        }).catch(function (error) {
+            listo();
+            SGTL.toastError(error.mensajeUsuario || 'No se pudo cambiar el estado.');
+        });
+    }
+
+    function eliminar(chofer) {
+        SGTL.confirmar({
+            titulo: '¿Eliminar a ' + nombreDe(chofer) + '?',
+            verbo: 'Eliminar',
+            peligro: true,
+            accion: function () {
+                return pedir('/' + chofer.Chofer_ID, 'GET', undefined, 'No se pudo revisar el estado del chofer.').then(function (vigente) {
+                    if (texto(vigente.EstadoChofer) !== 'Inactivo') {
+                        var error = new Error('Estado');
+                        error.mensajeUsuario = 'El chofer tiene que estar inactivo. Volvé a buscar para revisar su estado.';
+                        throw error;
+                    }
+                    return pedir('/Eliminar/' + chofer.Chofer_ID, 'PUT', undefined, 'No se pudo eliminar el chofer. Probá de nuevo.');
+                });
+            }
+        }).then(function (hecho) {
+            if (!hecho) return;
+            SGTL.toastExito('Chofer eliminado.');
+            return cargar();
         });
     }
 
@@ -250,15 +336,17 @@
             }
         });
 
-        var filtros = SGTL.filtros(['#fNombre', '#fApellido', '#fDni', '#fFecha', '#fEstado'], buscar);
+        var camposFiltro = ['#fDni', '#fFecha', '#fEstado'];
+        if (!gestion) camposFiltro.unshift('#fNombre', '#fApellido');
+        var filtros = SGTL.filtros(camposFiltro, buscar);
 
         function letras(evento) {
             evento.target.value = evento.target.value.replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñüÜ\s']/g, '');
             filtros.actualizar();
         }
 
-        el('fNombre').addEventListener('input', letras);
-        el('fApellido').addEventListener('input', letras);
+        if (el('fNombre')) el('fNombre').addEventListener('input', letras);
+        if (el('fApellido')) el('fApellido').addEventListener('input', letras);
         el('fDni').addEventListener('input', function (evento) {
             evento.target.value = evento.target.value.replace(/\D/g, '').slice(0, 8);
             filtros.actualizar();
@@ -271,8 +359,15 @@
         el('btnExportar').addEventListener('click', exportar);
         el('filasChoferes').addEventListener('click', function (evento) {
             var boton = evento.target.closest('button[data-accion]');
-            if (!boton || boton.disabled || boton.dataset.accion !== 'ver') return;
-            ver(boton.dataset.id, boton);
+            if (!boton || boton.disabled || !boton.dataset.accion) return;
+            if (boton.dataset.accion === 'ver') return ver(boton.dataset.id, boton);
+            if (!gestion) return;
+            var chofer = visibles.filter(function (item) {
+                return String(item.Chofer_ID) === boton.dataset.id;
+            })[0];
+            if (!chofer) return;
+            if (boton.dataset.accion === 'activar' || boton.dataset.accion === 'inactivar') cambiarEstado(chofer, boton);
+            else if (boton.dataset.accion === 'eliminar' && texto(chofer.EstadoChofer) === 'Inactivo') eliminar(chofer);
         });
         el('detalleChofer').addEventListener('hidden.bs.modal', function () {
             detalle++;
