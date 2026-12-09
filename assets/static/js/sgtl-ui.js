@@ -1025,6 +1025,7 @@
             evento.preventDefault();
             aviso.classList.remove('d-none');
             cuerpo.scrollTop = 0;
+            ventana.scrollTop = 0;
         });
         ventana.addEventListener('hidden.bs.modal', function (evento) {
             if (evento.target === ventana) limpiar();
