@@ -632,6 +632,13 @@
             }
         });
     }
+
+    function totalFacturado(filas) {
+        var centavos = filas.reduce(function (total, fila) {
+            return total + Math.round((Number(fila.Total) || 0) * 100);
+        }, 0);
+        return centavos / 100;
+    }
     function mostrarTopClientes(filasApi) {
         var cont = nodo('top-clientes-list');
         if (!cont) return;
@@ -672,7 +679,7 @@
     function ponerDetalle(id, html) { var destino = nodo(id); if (destino) destino.innerHTML = html; }
     function variacion(actual, anterior, subirEsBueno) {
         if (!anterior) return '<span class="text-muted">' + (actual ? 'Sin datos en el período anterior' : 'Sin datos en los dos períodos') + '</span>';
-        var cambio = Math.round((actual - anterior) / anterior * 100);
+        var cambio = Math.round((actual - anterior) / Math.abs(anterior) * 100);
         if (cambio === 0) return '<span class="text-muted"><i class="bi bi-dash-lg" aria-hidden="true"></i> Igual que el período anterior</span>';
         var sube = cambio > 0;
         var clase = sube === subirEsBueno ? 'text-success' : 'text-danger';
@@ -1311,17 +1318,46 @@
             });
         }
         cargarMapasGeograficos(numero, fechas, columnas);
-        if (visible('calor-facturacion') || visible('top-clientes-list')) {
-            pedir('/tableros/facturacion', fechas).then(function (datos) {
-                if (numero !== pedido) return;
+        var compararFacturacion = visible('kpi-facturado');
+        if (visible('calor-facturacion') || visible('top-clientes-list') || compararFacturacion) {
+            ponerNumero('kpi-facturado', '—');
+            ponerDetalle('kpi-facturado-detalle', 'Cargando…');
+            aviso('top-clientes-list', 'Cargando…');
+
+            var facturacionActual = pedir('/tableros/facturacion', fechas).then(function (datos) {
+                if (numero !== pedido) return null;
                 var filas = Array.isArray(datos) ? datos : [];
                 calorFacturacion(filas, columnas);
                 mostrarTopClientes(filas);
+                ponerNumero('kpi-facturado', SGTL.monto(totalFacturado(filas)));
+                return filas;
             }).catch(function (error) {
-                if (numero !== pedido) return;
+                if (numero !== pedido) return null;
                 if (visible('calor-facturacion')) aviso('calor-facturacion', error.message);
                 aviso('top-clientes-list', error.message);
+                ponerNumero('kpi-facturado', '—');
+                ponerDetalle('kpi-facturado-detalle', SGTL.escapar(error.message));
+                return null;
             });
+
+            if (compararFacturacion) {
+                var facturacionAnterior = pedir('/tableros/facturacion', {
+                    fechaDesde: SGTL.fechaISO(periodo.antDesde),
+                    fechaHasta: SGTL.fechaISO(periodo.antHasta)
+                }).then(function (datos) {
+                    return { filas: Array.isArray(datos) ? datos : [] };
+                }, function () {
+                    return { error: true };
+                });
+
+                Promise.all([facturacionActual, facturacionAnterior]).then(function (respuestas) {
+                    if (numero !== pedido || respuestas[0] === null) return;
+                    var anterior = respuestas[1];
+                    ponerDetalle('kpi-facturado-detalle', anterior.error
+                        ? '<span class="text-muted">No se pudo comparar con el período anterior.</span>'
+                        : variacion(totalFacturado(respuestas[0]), totalFacturado(anterior.filas), true));
+                });
+            }
         }
         if (visible('deuda-clientes') || visible('calor-deuda')) {
             pedir('/tableros/deuda').then(function (datos) {
