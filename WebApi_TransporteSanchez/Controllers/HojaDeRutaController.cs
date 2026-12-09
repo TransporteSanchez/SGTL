@@ -97,6 +97,7 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Distancia_KM { get; set; }
             public decimal? Km_Ida { get; set; }
             public decimal? Km_Vuelta { get; set; }
+            public DateTime? Salida_Real { get; set; }
             public string Num_Remito { get; set; }
             public string Num_de_Carga { get; set; }
             public string Num_Transporte { get; set; }
@@ -113,6 +114,12 @@ namespace WebApi_TransporteSanchez.Controllers
         public class SinCargaChoferDto
         {
             public string Observacion { get; set; }
+        }
+
+        public class UbicacionDto
+        {
+            public decimal? Latitud { get; set; }
+            public decimal? Longitud { get; set; }
         }
 
         public class EvidenciaChoferDto
@@ -229,10 +236,14 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
             return new ViajesController { ControllerContext = ControllerContext };
         }
 
-        private async Task<IHttpActionResult> Ejecutar(IHttpActionResult resultado, string porDefecto)
+        private async Task<IHttpActionResult> Ejecutar(IHttpActionResult resultado, string porDefecto, Action alSalirBien = null)
         {
             var respuesta = await resultado.ExecuteAsync(CancellationToken.None);
-            if (respuesta.IsSuccessStatusCode) return ResponseMessage(respuesta);
+            if (respuesta.IsSuccessStatusCode)
+            {
+                alSalirBien?.Invoke();
+                return ResponseMessage(respuesta);
+            }
             if (respuesta.StatusCode == HttpStatusCode.NotFound) return NoEstaEnTuHojaDeRuta();
             if (respuesta.StatusCode == HttpStatusCode.BadRequest)
             {
@@ -314,7 +325,7 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
                         "ISNULL(d.Descripcion,'') AS Destino, ISNULL(d.Calle,'') AS Destino_Calle, ISNULL(d.AlturaCalle,'') AS Destino_Altura, " +
                         "ISNULL(ld.Nombre_Localidad,'') AS Destino_Localidad, ISNULL(pd.Nombre_Provincia,'') AS Destino_Provincia, " +
                         "ISNULL(cam.Dominio,'') AS Camion, LTRIM(RTRIM(ISNULL(cam.Marca,'') + ' ' + ISNULL(cam.Modelo,''))) AS Camion_Detalle, " +
-                        "RTRIM(ISNULL(v.Distancia_KM,'')) AS Distancia_KM, ki.Km AS Km_Ida, kv.Km AS Km_Vuelta, " +
+                        "RTRIM(ISNULL(v.Distancia_KM,'')) AS Distancia_KM, ki.Km AS Km_Ida, kv.Km AS Km_Vuelta, v.Salida_Real, " +
                         "RTRIM(ISNULL(v.Num_Remito,'')) AS Num_Remito, " +
                         "RTRIM(ISNULL(v.Num_de_Carga,'')) AS Num_de_Carga, RTRIM(ISNULL(v.Num_Transporte,'')) AS Num_Transporte, " +
                         "ISNULL(pf.Numero,'') AS EnProforma_Numero, ISNULL(pf.Estado,'') AS EnProforma_Estado " +
@@ -364,6 +375,7 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
                             f.Distancia_KM,
                             f.Km_Ida,
                             f.Km_Vuelta,
+                            f.Salida_Real,
                             f.Num_Remito,
                             f.Num_de_Carga,
                             f.Num_Transporte,
@@ -420,7 +432,7 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
         }
 
         [HttpPost, Route("Viajes/{id:int}/Iniciar")]
-        public async Task<IHttpActionResult> Iniciar(int id)
+        public async Task<IHttpActionResult> Iniciar(int id, [FromBody] UbicacionDto ubicacion)
         {
             const string porDefecto = "No se pudo iniciar el viaje. Probá de nuevo.";
             try
@@ -449,12 +461,27 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
                     {
                         Estado = ViajesController.EstadoEnViaje,
                         Usuario = sesion.Nombre_Usuario
-                    }), porDefecto);
+                    }), porDefecto, () => GuardarSalida(id, ubicacion));
                 }
             }
             catch (Exception ex)
             {
                 return Error(ex, porDefecto);
+            }
+        }
+
+        private static void GuardarSalida(int id, UbicacionDto ubicacion)
+        {
+            bool conLugar = ubicacion != null && ubicacion.Latitud.HasValue && ubicacion.Longitud.HasValue &&
+                Math.Abs(ubicacion.Latitud.Value) <= 90 && Math.Abs(ubicacion.Longitud.Value) <= 180;
+            using (var db = new SGTLAuditContext(Cn()))
+            {
+                db.Database.ExecuteSqlCommand(
+                    "UPDATE dbo.VIAJES SET Salida_Real = CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Argentina Standard Time' AS datetime), " +
+                    "Salida_Latitud = @latitud, Salida_Longitud = @longitud WHERE Viaje_ID = @id",
+                    P("@latitud", conLugar ? ubicacion.Latitud : null),
+                    P("@longitud", conLugar ? ubicacion.Longitud : null),
+                    P("@id", id));
             }
         }
 

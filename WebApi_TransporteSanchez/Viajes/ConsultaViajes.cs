@@ -78,6 +78,9 @@ namespace WebApi_TransporteSanchez.Viajes
             public bool Facturada { get; set; }
             public DateTime? Salida_Galpon { get; set; }
             public DateTime? Vuelta_Galpon { get; set; }
+            public DateTime? Salida_Real { get; set; }
+            public decimal? Salida_Latitud { get; set; }
+            public decimal? Salida_Longitud { get; set; }
         }
 
         public class Pagina
@@ -121,7 +124,8 @@ SELECT v.Viaje_ID, v.Fecha_Inicio, v.Fecha_Fin, v.Estado,
                        AND LTRIM(RTRIM(de.Codigo)) = CONCAT('V', v.Viaje_ID)))
         ) THEN 1 ELSE 0 END AS bit) AS Facturada,
         DATEADD(MINUTE, -ki.Minutos, v.Fecha_Inicio) AS Salida_Galpon,
-        DATEADD(MINUTE, kv.Minutos, v.Fecha_Fin) AS Vuelta_Galpon
+        DATEADD(MINUTE, kv.Minutos, v.Fecha_Fin) AS Vuelta_Galpon,
+        v.Salida_Real, v.Salida_Latitud, v.Salida_Longitud
 FROM dbo.VIAJES v
 LEFT JOIN dbo.CLIENTES c ON c.Cliente_ID = v.ClienteID
 LEFT JOIN dbo.CHOFERES ch ON ch.Chofer_ID = v.ChoferID

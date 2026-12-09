@@ -125,6 +125,7 @@
 
     function datos(viaje) {
         var html = dato('Camión', SGTL.escapar(viaje.Camion)) + distancia(viaje);
+        if (viaje.Salida_Real) html += dato('Salida real', horaDe(viaje.Salida_Real));
         if (viaje.Num_Remito) html += dato('Número de remito', SGTL.escapar(viaje.Num_Remito));
         if (!esDirecto(viaje) && viaje.Num_Transporte) html += dato('N° transporte SAP', SGTL.escapar(viaje.Num_Transporte));
         if (!esDirecto(viaje) && viaje.Num_de_Carga) html += dato('N° entrega Rukas', SGTL.escapar(viaje.Num_de_Carga));
@@ -371,15 +372,31 @@
         cargar();
     }
 
+    function ubicacionActual() {
+        return new Promise(function (resolver) {
+            if (!navigator.geolocation) return resolver(null);
+            setTimeout(function () { resolver(null); }, 10000);
+            navigator.geolocation.getCurrentPosition(function (posicion) {
+                resolver({ Latitud: posicion.coords.latitude, Longitud: posicion.coords.longitude });
+            }, function () { resolver(null); }, { enableHighAccuracy: true, maximumAge: 60000 });
+        });
+    }
+
     function iniciarViaje(id) {
         var viaje = viajePorId(id);
         SGTL.confirmar({
             titulo: '¿Iniciar el viaje #' + id + '?',
-            mensaje: viaje.Origen + ' → ' + viaje.Destino + '.',
+            mensaje: viaje.Origen + ' → ' + viaje.Destino + '. Se guarda la hora de salida y, si el celular lo permite, dónde estás.',
             verbo: 'Iniciar viaje',
             accion: function () {
-                return SGTL.ajax({ url: SGTL.api + '/HojaDeRuta/Viajes/' + id + '/Iniciar', type: 'POST' },
-                    'No se pudo iniciar el viaje. Probá de nuevo.');
+                return ubicacionActual().then(function (ubicacion) {
+                    return SGTL.ajax({
+                        url: SGTL.api + '/HojaDeRuta/Viajes/' + id + '/Iniciar',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify(ubicacion)
+                    }, 'No se pudo iniciar el viaje. Probá de nuevo.');
+                });
             }
         }).then(function (hecho) {
             if (hecho) terminar('Viaje #' + id + ' en viaje.');

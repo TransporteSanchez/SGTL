@@ -680,6 +680,9 @@ SELECT CAST(CASE WHEN EXISTS (
                     db.Database.ExecuteSqlCommand(
                         "UPDATE VIAJES SET Estado=@e, Resultado_Entrega=@r, Fecha_Entrega=@f, Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Viaje_ID=@id",
                         P("@e", nuevo), P("@r", resultado), P("@f", body.Fecha_Entrega), P("@u", usuario), P("@id", id));
+                    if (nuevo == EstadoRegistrado)
+                        db.Database.ExecuteSqlCommand(
+                            "UPDATE VIAJES SET Salida_Real=NULL, Salida_Latitud=NULL, Salida_Longitud=NULL WHERE Viaje_ID=@id", P("@id", id));
 
                     SGTLAuditContext.RegistrarEvento(Cn(), usuario, "ESTADO", "VIAJES", "Viaje_ID=" + id,
                         "Estado=" + v.Estado + " -> " + nuevo + "; Resultado_Entrega=" + (resultado ?? "") +
