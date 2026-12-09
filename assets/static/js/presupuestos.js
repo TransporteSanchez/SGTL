@@ -16,6 +16,11 @@
         }
     };
 
+    const VUELTAS = {
+        1: 'Primer viaje del día',
+        2: 'Segundo viaje del día'
+    };
+
     const catalogos = {
         clientes: [],
         origenes: [],
@@ -43,8 +48,13 @@
     let eliminandoPresupuesto = false;
     let calculandoRuta = false;
     let minutosRuta = null;
-    let solicitudRuta = 0;
+    let distanciaManual = false;
+    let errorGoogle = '';
+    let distanciaGuardada = null;
     let pedidoImporte = 0;
+    let pedidoOcupado = 0;
+    let ocupado = {};
+    let cambiosTarifa = [];
     let ordenListado;
     let presupuestoCambioEstado = null;
     let guardandoCambioEstado = false;
@@ -53,6 +63,8 @@
     let validadorGenerarViaje;
 
     const el = id => document.getElementById(id);
+    const tipoTarifa = () => el('formPresupuesto').elements.tipoTarifaPresupuesto.value;
+    const mapa = SGTLMapaRuta.crear('mapaPresupuesto');
 
     const normalizar = valor => String(valor || '')
         .normalize('NFD')
@@ -93,6 +105,18 @@
             : resto + ' min';
     }
 
+    function ocupadosDe(error) {
+        const datos = error.xhr && error.xhr.responseJSON;
+
+        return datos && Array.isArray(datos.Ocupados)
+            ? datos.Ocupados
+            : [];
+    }
+
+    function soloRechazar(p) {
+        return p.estado === 'Aceptado' && p.viajeEstado === 'Cancelado';
+    }
+
     function completarSelect(id, filas, clave, nombre, textoVacio) {
         const select = el(id);
         const anterior = select.value;
@@ -129,8 +153,6 @@
         el('btnGuardarPresupuesto').disabled =
             guardandoPresupuesto ||
             calculandoRuta ||
-            !Number.isFinite(distanciaRuta) ||
-            distanciaRuta <= 0 ||
             (editando && !versionPresupuesto);
     }
 
@@ -201,58 +223,68 @@
         });
     }
 
-    function establecerDistancia(km, origenId, destinoId) {
-        const distancia = Number(km);
-
-        if (guardandoPresupuesto ||
-            !el('modalPresupuesto').classList.contains('show') ||
-            String(origenId) !== el('origenPresupuesto').value ||
-            String(destinoId) !== el('destinoPresupuesto').value ||
-            !Number.isFinite(distancia) ||
-            distancia <= 0) {
-            return false;
-        }
-
-        distanciaRuta = distancia;
-
-        el('distanciaPresupuesto').value =
-            SGTL.km(distancia);
-
-        el('mensajeMapaPresupuesto').textContent =
-            'Distancia calculada: ' + SGTL.km(distancia) + ' km.';
-
-        invalidarImporte();
-        validador.validar('distanciaPresupuesto');
-
-        el('distanciaPresupuesto').dispatchEvent(
-            new Event('change', { bubbles: true })
-        );
-
-        return true;
-    }
-
     function mostrarMensajeMapa(texto) {
         el('mensajeMapaPresupuesto').textContent = texto;
+    }
 
-        const parrafo =
-            el('mapaPresupuestoVacio').querySelector('p');
+    function avisoRuta(texto) {
+        el('avisoRutaPresupuesto').textContent = texto;
+        el('avisoRutaPresupuesto').classList.toggle('d-none', !texto);
+    }
 
-        if (parrafo) parrafo.textContent = texto;
+    function leerKm(valor) {
+        const texto = String(valor).trim();
+
+        return Number(texto.includes(',')
+            ? texto.replace(/\./g, '').replace(',', '.')
+            : texto);
+    }
+
+    function usarDistanciaManual(manual, motivo) {
+        distanciaManual = manual;
+        errorGoogle = manual ? motivo : '';
+
+        el('grupoKmManualPresupuesto').classList.toggle('d-none', !manual);
+        el('kmManualPresupuesto').disabled = !manual;
+        el('motivoKmManualPresupuesto').disabled = !manual;
+
+        if (manual) {
+            el('motivoGooglePresupuesto').textContent =
+                motivo + ' Cargá la distancia a mano.';
+            el('kmManualPresupuesto').value =
+                distanciaRuta > 0 ? SGTL.km(distanciaRuta) : '';
+        } else {
+            el('motivoKmManualPresupuesto').value = '';
+            SGTL.limpiarError('#kmManualPresupuesto');
+            SGTL.limpiarError('#motivoKmManualPresupuesto');
+        }
+    }
+
+    function alCambiarKmManual() {
+        const km = leerKm(el('kmManualPresupuesto').value);
+
+        distanciaRuta = km > 0 ? km : null;
+        el('distanciaPresupuesto').value = km > 0 ? SGTL.km(km) : '';
+        if (km > 0) SGTL.limpiarError('#distanciaPresupuesto');
+        invalidarImporte();
+    }
+
+    function kmCargadosAMano() {
+        return distanciaManual &&
+            distanciaRuta > 0 &&
+            distanciaRuta !== distanciaGuardada;
     }
 
     function limpiarRuta() {
-        solicitudRuta++;
+        mapa.limpiar();
         calculandoRuta = false;
         minutosRuta = null;
         distanciaRuta = null;
+        distanciaGuardada = null;
 
         el('distanciaPresupuesto').value = '';
-        el('mapaPresupuesto').classList.add('invisible');
-        el('mapaPresupuestoVacio').classList.remove('d-none');
-
-        if (window.SGTLMapaPresupuestos) {
-            window.SGTLMapaPresupuestos.limpiar();
-        }
+        avisoRuta('');
+        usarDistanciaManual(false);
 
         mostrarMensajeMapa(
             'Seleccioná origen y destino para calcular la distancia.'
@@ -271,22 +303,14 @@
             return 'El fin debe ser igual o posterior al inicio.';
         }
 
-        if (inicio && minutosRuta) {
-            const llegada = new Date(
-                inicio.getTime() + minutosRuta * 60000
-            );
-
-            if (fin < llegada) {
-                return 'El fin debe ser ' +
-                    SGTL.fecha(llegada, { hora: true }) +
-                    ' o posterior, según la ruta estimada.';
-            }
-        }
-
-        return '';
+        return SGTLGoogleMaps.errorFin(
+            el('inicioPresupuesto').value,
+            valor,
+            minutosRuta * 60
+        );
     }
 
-    async function calcularRuta(conservarDistancia) {
+    function calcularRuta(conservarDistancia) {
         if (guardandoPresupuesto ||
             !el('modalPresupuesto').classList.contains('show')) {
             return;
@@ -322,109 +346,66 @@
             return;
         }
 
-        const conservar = conservarDistancia &&
-            Number.isFinite(distanciaRuta) &&
-            distanciaRuta > 0;
-
-        const solicitud = ++solicitudRuta;
-
-        const vigente = () =>
-            solicitud === solicitudRuta &&
-            !guardandoPresupuesto &&
-            el('modalPresupuesto').classList.contains('show') &&
-            clienteId === el('clientePresupuesto').value &&
-            origenId === el('origenPresupuesto').value &&
-            destinoId === el('destinoPresupuesto').value;
+        const conservar = conservarDistancia && distanciaRuta > 0;
 
         calculandoRuta = true;
-
-        el('mapaPresupuesto').classList.add('invisible');
-        el('mapaPresupuestoVacio').classList.remove('d-none');
-
-        if (window.SGTLMapaPresupuestos) {
-            window.SGTLMapaPresupuestos.limpiar();
-        }
-
         mostrarMensajeMapa('Calculando la ruta…');
         actualizarBotonGuardar();
 
-        try {
-            if (!window.SGTLMapaPresupuestos) {
-                throw new Error('Módulo del mapa no disponible.');
-            }
+        mapa.calcular(origen, destino).then(ruta => {
+            if (!ruta) return;
+            if (ruta.motivo) return rutaNoDisponible(ruta.motivo);
 
-            const resultado =
-                await window.SGTLMapaPresupuestos.calcular(
-                    origen,
-                    destino
-                );
+            calculandoRuta = false;
+            mostrarRuta(ruta, conservar);
+            actualizarBotonGuardar();
+        });
+    }
 
-            if (!vigente()) return;
+    function mostrarRuta(ruta, conservar) {
+        minutosRuta = ruta.segundos ? Math.ceil(ruta.segundos / 60) : null;
+        usarDistanciaManual(false);
+        avisoRuta(ruta.aviso);
 
-            el('mapaPresupuesto').classList.remove('invisible');
+        if (!conservar && ruta.km > 0) {
+            distanciaRuta = ruta.km;
+            el('distanciaPresupuesto').value = SGTL.km(ruta.km);
 
-            window.SGTLMapaPresupuestos.dibujar(resultado.ruta);
+            invalidarImporte();
+            validador.validar('distanciaPresupuesto');
 
-            el('mapaPresupuestoVacio').classList.add('d-none');
-
-            minutosRuta = resultado.minutos;
-
-            if (!conservar) {
-                establecerDistancia(
-                    resultado.km,
-                    origenId,
-                    destinoId
-                );
-            }
-
-            const horas = Math.floor(resultado.minutos / 60);
-            const resto = resultado.minutos % 60;
-
-            const tiempo = horas
-                ? horas + ' h' +
-                (resto ? ' ' + resto + ' min' : '')
-                : resto + ' min';
-
-            const distancia = conservar
-                ? 'Ruta actual: ' + SGTL.km(resultado.km) +
-                ' km. Se conservan los ' +
-                SGTL.km(distanciaRuta) +
-                ' km guardados. Para actualizarlos, elegí Recalcular ruta.'
-                : 'Distancia: ' + SGTL.km(resultado.km) + ' km.';
-
-            mostrarMensajeMapa(
-                distancia +
-                ' Tiempo estimado: ' + tiempo + '. ' +
-                resultado.avisos.join(' ')
+            el('distanciaPresupuesto').dispatchEvent(
+                new Event('change', { bubbles: true })
             );
-
-            if (el('finPresupuesto').value) {
-                validador.validar('finPresupuesto');
-            }
-        } catch (error) {
-            if (!vigente()) return;
-
-            el('mapaPresupuesto').classList.add('invisible');
-            el('mapaPresupuestoVacio').classList.remove('d-none');
-
-            if (window.SGTLMapaPresupuestos) {
-                window.SGTLMapaPresupuestos.limpiar();
-            }
-
-            mostrarMensajeMapa(
-                (error.mensajeUsuario ||
-                    'No se pudo calcular la ruta. Probá de nuevo.') +
-                (Number.isFinite(distanciaRuta) && distanciaRuta > 0
-                    ? ' Se conserva la última distancia válida de ' +
-                    SGTL.km(distanciaRuta) + ' km.'
-                    : '')
-            );
-        } finally {
-            if (solicitud === solicitudRuta) {
-                calculandoRuta = false;
-                actualizarBotonGuardar();
-            }
         }
+
+        const distancia = conservar
+            ? 'Ruta actual: ' + SGTL.km(ruta.km) +
+            ' km. Se conservan los ' +
+            SGTL.km(distanciaRuta) +
+            ' km guardados. Para actualizarlos, elegí Recalcular ruta.'
+            : 'Distancia: ' + SGTL.km(ruta.km) + ' km.';
+
+        mostrarMensajeMapa(
+            distancia +
+            (minutosRuta
+                ? ' Tiempo estimado: ' +
+                SGTLGoogleMaps.textoDuracion(minutosRuta * 60) + '.'
+                : '')
+        );
+
+        if (el('finPresupuesto').value) {
+            validador.validar('finPresupuesto');
+        }
+    }
+
+    function rutaNoDisponible(motivo) {
+        mapa.limpiar();
+        calculandoRuta = false;
+        avisoRuta('');
+        mostrarMensajeMapa('');
+        usarDistanciaManual(true, motivo);
+        actualizarBotonGuardar();
     }
 
     function invalidarImporte() {
@@ -445,7 +426,7 @@
     async function calcularImporte() {
         const pedido = ++pedidoImporte;
         const datos = {
-            tarifa: el('tipoTarifaPresupuesto').value,
+            tarifa: tipoTarifa(),
             fechaInicio: el('inicioPresupuesto').value,
             camionId: el('camionPresupuesto').value,
             km: distanciaRuta,
@@ -489,6 +470,43 @@
         }
     }
 
+    async function revisarOcupado() {
+        const pedido = ++pedidoOcupado;
+        const datos = {
+            inicio: el('inicioPresupuesto').value,
+            fin: el('finPresupuesto').value,
+            camionId: el('camionPresupuesto').value || 0,
+            choferId: el('choferPresupuesto').value || 0,
+            presupuestoId: el('presupuestoId').value || 0
+        };
+        let errores = [];
+
+        if (datos.inicio && datos.fin && (datos.camionId || datos.choferId)) {
+            try {
+                errores = await SGTL.ajax({
+                    url: SGTL.api + '/Viajes/Ocupado',
+                    type: 'GET',
+                    data: datos
+                });
+            } catch {
+                return;
+            }
+        }
+
+        if (pedido !== pedidoOcupado) return;
+
+        ocupado = {};
+        errores.forEach(error => {
+            ocupado[error.PropertyName] = error.ErrorMessage;
+        });
+
+        ['camionPresupuesto', 'choferPresupuesto'].forEach(id => {
+            if (el(id).value || el(id).classList.contains('is-invalid')) {
+                validador.validar(id);
+            }
+        });
+    }
+
     function actualizarFechas() {
         el('tiempoPresupuesto').value = duracionEstimada(
             el('inicioPresupuesto').value,
@@ -500,6 +518,7 @@
         }
 
         invalidarImporte();
+        revisarOcupado();
     }
 
     function prepararCalendario(id) {
@@ -569,6 +588,8 @@
             const conViaje = Boolean(p.viajeId);
             const puedeGenerar = p.estado === 'Aceptado' &&
                 (!conViaje || p.viajeEstado === 'Cancelado');
+            const cambiosPrecio = SGTLCambiosTarifa.de(cambiosTarifa, 'Presupuesto_ID', p.id);
+            const precioParaRevisar = cambiosPrecio.some(c => c.Vuelta_Nueva);
 
             const acciones = SGTL.accionesFila([
                 SGTL.botonFila('ver', {
@@ -584,15 +605,17 @@
                 }),
                 SGTL.botonFila('estado', {
                     id: p.id,
-                    deshabilitado: conViaje,
+                    deshabilitado: conViaje && !soloRechazar(p),
                     motivo: 'El presupuesto ya tiene un viaje generado.'
                 }),
                 SGTL.botonFila('siguiente', {
                     id: p.id,
                     texto: 'Generar viaje',
                     icono: 'bi-truck',
-                    deshabilitado: !puedeGenerar,
-                    motivo: 'Se necesita un presupuesto aceptado sin un viaje vigente.'
+                    deshabilitado: !puedeGenerar || precioParaRevisar,
+                    motivo: precioParaRevisar
+                        ? 'El precio está para revisar: volvé el presupuesto a Pendiente desde Cambiar estado.'
+                        : 'Se necesita un presupuesto aceptado sin un viaje vigente.'
                 }),
                 SGTL.botonFila('enviar', {
                     id: p.id
@@ -612,7 +635,9 @@
                 celda(SGTL.km(p.distancia), 'text-end text-nowrap') +
                 celda(SGTL.monto(p.importe), 'text-end text-nowrap') +
                 '<td class="text-center text-nowrap">' +
-                etiquetaEstado(p) +
+                SGTL.conInfo(etiquetaEstado(p), cambiosPrecio.length
+                    ? SGTL.botonInfo('urgente', SGTLCambiosTarifa.globo(cambiosPrecio), 'Ver qué cambió en el presupuesto #' + p.id)
+                    : '') +
                 '</td>' +
                 '<td class="text-center text-nowrap">' +
                 acciones +
@@ -642,6 +667,7 @@
         );
 
         validador.reiniciar();
+        ocupado = {};
         calendarioInicio.clear(false);
         calendarioFin.clear(false);
 
@@ -664,7 +690,6 @@
                 camionPresupuesto: p.camionId,
                 choferPresupuesto: p.choferId,
                 emailPresupuesto: p.email,
-                tipoTarifaPresupuesto: p.tipoTarifa,
                 validezPresupuesto: p.validez,
                 pagoPresupuesto: p.pago,
                 condicionesPresupuesto: p.condiciones
@@ -675,6 +700,9 @@
                     ? ''
                     : String(campos[id]);
             });
+
+            el('formPresupuesto').elements.tipoTarifaPresupuesto.value =
+                p.tipoTarifa;
 
             calendarioInicio.setDate(p.fechaInicio || '', false);
             calendarioFin.setDate(p.fechaFin || '', false);
@@ -688,6 +716,8 @@
             Number(p.distancia) > 0) {
 
             distanciaRuta = Number(p.distancia);
+            distanciaGuardada = distanciaRuta;
+            minutosRuta = p.minutosRuta || null;
 
             el('distanciaPresupuesto').value =
                 SGTL.km(distanciaRuta);
@@ -695,8 +725,15 @@
             el('importePresupuesto').value =
                 SGTL.monto(p.importe);
 
-            el('tarifaDetallePresupuesto').textContent =
-                p.tarifaDetalle || 'Tarifa del presupuesto guardado.';
+            el('tarifaDetallePresupuesto').textContent = p.tarifaDetalle
+                ? p.tarifaDetalle + '.'
+                : 'Tarifa del presupuesto guardado.';
+
+            if (VUELTAS[p.vuelta]) {
+                el('vueltaPresupuestoLinea').textContent =
+                    'Se cobra como ' + VUELTAS[p.vuelta].toLowerCase() + '.';
+                el('vueltaPresupuestoLinea').classList.remove('d-none');
+            }
 
             el('avisoCalculoPresupuesto').textContent =
                 'Importe guardado. Se recalcula al guardar los cambios.';
@@ -800,13 +837,7 @@
             return;
         }
 
-        if (!Number.isFinite(distanciaRuta) || distanciaRuta <= 0) {
-            SGTL.avisoFormulario(
-                '#avisoFormPresupuesto',
-                'Calculá la distancia con el mapa antes de guardar.'
-            );
-            return;
-        }
+        const manual = kmCargadosAMano();
 
         const datos = {
             ClienteId: Number(el('clientePresupuesto').value),
@@ -819,8 +850,13 @@
             FechaInicio: el('inicioPresupuesto').value,
             FechaFin: el('finPresupuesto').value,
             Distancia: distanciaRuta,
-            TipoTarifa: el('tipoTarifaPresupuesto').value,
-            Email: el('emailPresupuesto').value.trim(),
+            MinutosRuta: minutosRuta,
+            MotivoKmManual: manual
+                ? el('motivoKmManualPresupuesto').value.trim()
+                : null,
+            ErrorGoogle: manual ? errorGoogle : null,
+            TipoTarifa: tipoTarifa(),
+            Email: el('emailPresupuesto').value.trim() || null,
             Validez: el('validezPresupuesto').value.trim(),
             Pago: el('pagoPresupuesto').value.trim(),
             Condiciones: el('condicionesPresupuesto').value.trim(),
@@ -847,10 +883,10 @@
 
         SGTL.avisoFormulario('#avisoFormPresupuesto', '');
 
-        let guardado = false;
+        let guardado = null;
 
         try {
-            await SGTL.ajax({
+            guardado = await SGTL.ajax({
                 url: SGTL.api + '/Presupuestos' +
                     (id ? '/' + encodeURIComponent(id) : ''),
                 type: id ? 'PUT' : 'POST',
@@ -858,8 +894,6 @@
                 processData: false,
                 data: JSON.stringify(datos)
             }, 'No se pudo guardar el presupuesto. Revisá los datos y probá de nuevo.');
-
-            guardado = true;
         } catch (error) {
             const mensaje = error.xhr && error.xhr.status === 503
                 ? 'El servicio no está disponible. Probá de nuevo más tarde.'
@@ -888,7 +922,7 @@
             SGTL.toastExito(
                 id
                     ? 'Presupuesto actualizado.'
-                    : 'Presupuesto registrado.'
+                    : 'Presupuesto #' + guardado.id + ' registrado.'
             );
 
             await cargarListado();
@@ -911,7 +945,7 @@
             '<div class="row">' + datos.join('') + '</div></section>';
     }
 
-    function mostrarDetalle(datos) {
+    function mostrarDetalle(datos, cambiosPrecio) {
         const p = datos.Presupuesto;
         const distancia = SGTL.km(p.distancia);
         const tiposTarifa = {
@@ -949,13 +983,13 @@
             bloqueDetalle('Importe y tarifa', [
                 datoDetalle('Importe', SGTL.monto(p.importe), true),
                 datoDetalle('Tipo de tarifa', tiposTarifa[p.tipoTarifa] || p.tipoTarifa),
-                datoDetalle('Vuelta', p.vuelta),
+                datoDetalle('Vuelta', VUELTAS[p.vuelta]),
                 datoDetalle('Detalle de la tarifa', p.tarifaDetalle, true)
             ]) +
             bloqueDetalle('Condiciones comerciales', [
                 datoDetalle('Validez', p.validez),
-                datoDetalle('Forma de pago', p.pago),
-                datoDetalle('Condiciones', p.condiciones, true)
+                datoDetalle('Forma y plazo de pago', p.pago),
+                datoDetalle('Condiciones y observaciones', p.condiciones, true)
             ], true);
 
         el('registroDetallePresupuesto').textContent = SGTL.textoRegistro(
@@ -963,6 +997,7 @@
             null, SGTL.fecha(datos.FechaModificacion, { hora: true })
         );
 
+        SGTLCambiosTarifa.avisoPrecio('#precioRevisarPresupuesto', cambiosPrecio);
         SGTL.modal('#modalDetallePresupuesto', 'show');
     }
 
@@ -974,11 +1009,14 @@
         const listo = SGTL.procesando(boton);
 
         try {
-            const datos = await SGTL.ajax({
-                url: SGTL.api + '/Presupuestos/' + encodeURIComponent(p.id),
-                type: 'GET',
-                cache: false
-            }, 'No se pudo abrir el detalle del presupuesto. Probá de nuevo.');
+            const [datos, cambiosPrecio] = await Promise.all([
+                SGTL.ajax({
+                    url: SGTL.api + '/Presupuestos/' + encodeURIComponent(p.id),
+                    type: 'GET',
+                    cache: false
+                }, 'No se pudo abrir el detalle del presupuesto. Probá de nuevo.'),
+                SGTLCambiosTarifa.cargar({ presupuestoId: p.id })
+            ]);
 
             if (document.querySelector('.modal.show')) return;
 
@@ -987,7 +1025,7 @@
                 throw new Error('Respuesta de detalle incompleta.');
             }
 
-            mostrarDetalle(datos);
+            mostrarDetalle(datos, cambiosPrecio);
         } catch (error) {
             const noExiste = error.xhr && error.xhr.status === 404;
 
@@ -1042,7 +1080,7 @@
                 throw new Error('Respuesta de detalle incompleta.');
             }
 
-            if (actual.viajeId) {
+            if (actual.viajeId && !soloRechazar(actual)) {
                 SGTL.toastError(
                     'El presupuesto ya tiene un viaje generado y no permite cambiar el estado.'
                 );
@@ -1076,7 +1114,10 @@
                             estado,
                             ESTADOS[estado].color
                         ),
-                        texto: ESTADOS[estado].texto
+                        texto: ESTADOS[estado].texto,
+                        deshabilitado: soloRechazar(actual) &&
+                            estado !== 'Rechazado',
+                        motivo: 'Con el viaje cancelado, solo se puede rechazar.'
                     }))
             );
 
@@ -1200,9 +1241,10 @@
             if (!vigente()) return;
 
             const estadoHttp = error.xhr && error.xhr.status;
+            const ocupado = ocupadosDe(error).length > 0;
 
             const requiereReabrir =
-                [401, 403, 404, 409].includes(estadoHttp);
+                [401, 403, 404, 409].includes(estadoHttp) && !ocupado;
 
             if (requiereReabrir) {
                 presupuestoCambioEstado = null;
@@ -1222,7 +1264,7 @@
             );
 
             boton.textContent = 'Revisar cambio';
-            boton.disabled = requiereReabrir;
+            boton.disabled = requiereReabrir || ocupado;
         } finally {
             if (presupuesto.revision === revision) {
                 presupuesto.consultando = false;
@@ -1256,7 +1298,7 @@
             );
 
             const primeraOpcion = el('opcionesEstadoPresupuesto')
-                .querySelector('input[type="radio"]');
+                .querySelector('input[type="radio"]:not(:disabled)');
 
             if (primeraOpcion) primeraOpcion.focus();
 
@@ -1278,7 +1320,7 @@
 
         const opciones = Array.from(
             el('opcionesEstadoPresupuesto')
-                .querySelectorAll('input[type="radio"]')
+                .querySelectorAll('input[type="radio"]:not(:disabled)')
         );
 
         guardandoCambioEstado = true;
@@ -1319,7 +1361,8 @@
             const estadoHttp = error.xhr && error.xhr.status;
 
             const requiereReabrir =
-                [401, 403, 404, 409].includes(estadoHttp);
+                [401, 403, 404, 409].includes(estadoHttp) &&
+                !ocupadosDe(error).length;
 
             if (requiereReabrir) {
                 presupuestoCambioEstado = null;
@@ -1548,13 +1591,23 @@
             recargarListado = true;
         } catch (error) {
             const estadoHttp = error.xhr && error.xhr.status;
+            const ocupados = ocupadosDe(error);
 
             const requiereReabrir =
-                estadoHttp === 404 || estadoHttp === 409;
+                (estadoHttp === 404 || estadoHttp === 409) &&
+                !ocupados.length;
 
             if (requiereReabrir) {
                 presupuestoParaViaje = null;
                 recargarListado = true;
+            }
+
+            const choferOcupado = ocupados.find(
+                ocupado => ocupado.PropertyName === 'ChoferID'
+            );
+
+            if (choferOcupado) {
+                SGTL.marcarError(campoChofer, choferOcupado.ErrorMessage);
             }
 
             const mensaje = estadoHttp === 404
@@ -1806,25 +1859,29 @@
         });
 
         try {
-            const datos = await SGTL.ajax({
-                url: SGTL.api + '/Presupuestos/Buscar',
-                type: 'GET',
-                data: {
-                    ...ordenListado.parametros(),
-                    numero: filtros.numero || '',
-                    clienteId: filtros.cliente || '',
-                    estado: filtros.estado || '',
-                    desde: rango ? rango.desde : '',
-                    hasta: rango ? rango.hasta : '',
-                    recorrido: filtros.recorrido || '',
-                    page: pagina,
-                    pageSize: tamanio
-                }
-            }, 'No se pudieron cargar los presupuestos. Probá de nuevo.');
+            const [datos, cambiosNuevos] = await Promise.all([
+                SGTL.ajax({
+                    url: SGTL.api + '/Presupuestos/Buscar',
+                    type: 'GET',
+                    data: {
+                        ...ordenListado.parametros(),
+                        numero: filtros.numero || '',
+                        clienteId: filtros.cliente || '',
+                        estado: filtros.estado || '',
+                        desde: rango ? rango.desde : '',
+                        hasta: rango ? rango.hasta : '',
+                        recorrido: filtros.recorrido || '',
+                        page: pagina,
+                        pageSize: tamanio
+                    }
+                }, 'No se pudieron cargar los presupuestos. Probá de nuevo.'),
+                SGTLCambiosTarifa.cargar()
+            ]);
 
             if (pedido !== pedidoListado) return;
 
             registros = datos.Presupuestos;
+            cambiosTarifa = cambiosNuevos;
             totalRegistros = datos.Total;
             pagina = datos.Pagina;
 
@@ -1961,9 +2018,13 @@
             {
                 id: 'inicioPresupuesto',
                 requerido: 'Completá la fecha y hora de inicio.',
-                validar: valor => fechaHora(valor)
-                    ? ''
-                    : 'Ingresá una fecha y hora válidas.'
+                validar: valor => {
+                    if (!fechaHora(valor)) return 'Ingresá una fecha y hora válidas.';
+
+                    return valor.substring(0, 10) < SGTL.fechaISO(new Date())
+                        ? 'El inicio no puede ser anterior a hoy.'
+                        : '';
+                }
             },
             {
                 id: 'finPresupuesto',
@@ -1972,15 +2033,18 @@
             },
             {
                 id: 'camionPresupuesto',
-                requerido: 'Seleccioná un camión.'
+                requerido: 'Seleccioná un camión.',
+                validar: () => ocupado.CamionID
             },
             {
-                id: 'tipoTarifaPresupuesto',
-                requerido: 'Seleccioná un tipo de tarifa.'
+                id: 'choferPresupuesto',
+                validar: () => ocupado.ChoferID
             },
             {
                 id: 'distanciaPresupuesto',
-                requerido: 'Calculá la distancia con el mapa.',
+                get requerido() {
+                    return distanciaManual ? '' : 'Calculá la distancia con el mapa.';
+                },
                 validar: () =>
                     Number.isFinite(distanciaRuta) && distanciaRuta > 0
                         ? ''
@@ -1991,6 +2055,19 @@
                 validar: (valor, campo) => campo.validity.typeMismatch
                     ? 'Ingresá un e-mail válido.'
                     : ''
+            },
+            {
+                id: 'kmManualPresupuesto',
+                requerido: 'Escribí los km con números, por ejemplo 146,8.',
+                validar: valor => leerKm(valor) > 0
+                    ? ''
+                    : 'Escribí los km con números, por ejemplo 146,8.'
+            },
+            {
+                id: 'motivoKmManualPresupuesto',
+                get requerido() {
+                    return kmCargadosAMano() ? 'Completá el motivo.' : '';
+                }
             }
         ]);
 
@@ -2043,7 +2120,9 @@
 
         ['origenPresupuesto', 'destinoPresupuesto'].forEach(id => {
             el(id).addEventListener('change', () => {
-                limpiarRuta();
+                distanciaRuta = null;
+                minutosRuta = null;
+                el('distanciaPresupuesto').value = '';
                 invalidarImporte();
                 calcularRuta(false);
             });
@@ -2052,11 +2131,16 @@
         el('modalPresupuesto').addEventListener(
             'shown.bs.modal',
             evento => {
-                if (evento.target === el('modalPresupuesto')) {
-                    calcularRuta(
-                        Number.isFinite(distanciaRuta) &&
-                        distanciaRuta > 0
-                    );
+                if (evento.target !== el('modalPresupuesto')) return;
+
+                if (el('origenPresupuesto').value &&
+                    el('destinoPresupuesto').value) {
+                    calcularRuta(distanciaRuta > 0);
+                } else {
+                    mapa.cargar().catch(() => {
+                        mostrarMensajeMapa('');
+                        usarDistanciaManual(true, 'No se pudo cargar Google Maps.');
+                    });
                 }
             }
         );
@@ -2085,9 +2169,21 @@
             () => calcularRuta(false)
         );
 
-        ['camionPresupuesto', 'tipoTarifaPresupuesto'].forEach(id => {
-            el(id).addEventListener('change', invalidarImporte);
+        el('kmManualPresupuesto').addEventListener(
+            'change',
+            alCambiarKmManual
+        );
+
+        SGTLGoogleMaps.alFallarAutenticacion(() =>
+            rutaNoDisponible('Google Maps rechazó la clave para este sitio.')
+        );
+
+        el('camionPresupuesto').addEventListener('change', () => {
+            invalidarImporte();
+            revisarOcupado();
         });
+        el('choferPresupuesto').addEventListener('change', revisarOcupado);
+        el('tarifaPresupuesto').addEventListener('change', invalidarImporte);
 
         el('modalPresupuesto').addEventListener('show.bs.modal', evento => {
             if (evento.target === el('modalPresupuesto') &&
@@ -2108,6 +2204,8 @@
             'submit',
             guardarPresupuesto
         );
+
+        document.addEventListener('sgtl:presupuesto-enviado', cargarListado);
 
         el('formEstadoPresupuesto').addEventListener(
             'submit',
@@ -2190,7 +2288,8 @@
                 abrirEdicion(p, boton);
             } else if (boton.dataset.accion === 'pdf') {
                 verPdf(p);
-            } else if (boton.dataset.accion === 'estado' && !p.viajeId) {
+            } else if (boton.dataset.accion === 'estado' &&
+                (!p.viajeId || soloRechazar(p))) {
                 abrirEstado(p, boton);
             } else if (boton.dataset.accion === 'siguiente' &&
                 p.estado === 'Aceptado' &&
@@ -2205,8 +2304,11 @@
 
         limpiarRuta();
         invalidarImporte();
-        cargarCatalogos();
-        buscar();
+
+        window.permisoDePagina.then(() => {
+            cargarCatalogos();
+            buscar();
+        });
     }
 
     if (document.readyState === 'loading') {

@@ -96,7 +96,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                 var perfil = await perfiles.ObtenerAsignacionAsync("PRESUPUESTOS", ct);
                 if (perfil == null)
-                    return BadRequest("Asigná un perfil de e-mail a Presupuestos en Configuración → Gestionar e-mail.");
+                    return BadRequest("Asigná un perfil SMTP a Presupuestos en Configuración → Gestionar e-mail.");
 
                 var cliente = (string)JObject.Parse(fila.Datos)["cliente"] ?? "";
                 var destinatario = entrada.Destinatario.Trim();

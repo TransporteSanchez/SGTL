@@ -98,10 +98,11 @@ namespace WebApi_TransporteSanchez.Tarifas
                 P("@id", revisarId)).FirstOrDefault();
         }
 
-        public static int Resolver(DbContext db, string usuario, string como, int revisarId = 0, int presupuestoId = 0, int viajeId = 0)
+        public static int Resolver(DbContext db, string usuario, string como, int revisarId = 0, int presupuestoId = 0, int viajeId = 0,
+            bool soloParaReenviar = false)
         {
             string filtro = revisarId > 0 ? "Revisar_ID = @id" : viajeId > 0 ? "Viaje_ID = @id AND Tipo = N'Viaje'"
-                : "Presupuesto_ID = @id AND Tipo = N'Presupuesto'";
+                : "Presupuesto_ID = @id AND Tipo = N'Presupuesto'" + (soloParaReenviar ? " AND Vuelta_Nueva IS NULL" : "");
             return db.Database.ExecuteSqlCommand(
                 "UPDATE dbo.TARIFARIO_REVISAR SET Resuelto_Fecha = @f, Resuelto_Usuario = @u, Resuelto_Como = @como WHERE " + filtro + " AND Resuelto_Fecha IS NULL",
                 P("@f", AhoraArgentina()), P("@u", Recortar(usuario, 50)), P("@como", Recortar(como, 300)),

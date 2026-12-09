@@ -137,6 +137,8 @@ function normalizaPerm(s) {
 }
 
 var permisosAplicados = false;
+var conPermiso;
+window.permisoDePagina = new Promise(function (resolve) { conPermiso = resolve; });
 function aplicarPermisos() {
   if (permisosAplicados) return;
   var username = null;
@@ -147,12 +149,12 @@ function aplicarPermisos() {
     .then(function (r) { if (r.status === 401) irAlLogin(); if (!r.ok) throw new Error('perm'); return r.json(); })
     .then(function (data) {
       var rol = normalizaPerm(data.Rol);
-      if (rol === 'admin') return;
+      if (rol === 'admin') return conPermiso();
       var permitidas = (data.Menus || []).map(function (m) { return MENU_TO_PAGE[normalizaPerm(m)]; }).filter(Boolean);
       filtrarSidebarPermisos(permitidas);
       guardaAccesoPagina(permitidas);
     })
-    .catch(function () { });
+    .catch(function () { conPermiso(); });
 }
 
 function filtrarSidebarPermisos(permitidas) {
@@ -178,7 +180,7 @@ function filtrarSidebarPermisos(permitidas) {
 function guardaAccesoPagina(permitidas) {
   var actual = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
   if (!actual || actual === 'login.html') return;
-  if (permitidas.indexOf(actual) !== -1) return;
+  if (permitidas.indexOf(actual) !== -1) return conPermiso();
   if (permitidas.length) { window.location.replace(permitidas[0]); }
   else { alert('No tenés pantallas asignadas. Contactá al administrador.'); }
 }

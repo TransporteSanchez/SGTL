@@ -607,7 +607,8 @@ namespace WebApi_TransporteSanchez.Controllers
                 if (alcance == null) return Unauthorized();
                 if (!alcance.Presupuestos) return Content(HttpStatusCode.Forbidden, new { Mensaje = "No tenés permiso para resolverlo." });
                 using (var db = new DbContext(Cn()))
-                    return Ok(new { Resueltos = TarifarioRevisar.Resolver(db, Usuario(alcance.Usuario), "Reenviado por e-mail.", presupuestoId: id) });
+                    return Ok(new { Resueltos = TarifarioRevisar.Resolver(db, Usuario(alcance.Usuario), "Reenviado por e-mail.", presupuestoId: id,
+                        soloParaReenviar: true) });
             }
             catch (Exception ex) { return InternalServerError(ex); }
         }

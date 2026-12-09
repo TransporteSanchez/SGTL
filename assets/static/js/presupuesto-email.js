@@ -137,6 +137,12 @@
             }, 'No se pudo confirmar el envío. Revisá la conexión y el perfil SMTP de Presupuestos antes de volver a intentar.');
             enviado = true;
             preparado = null;
+            SGTL.ajax({
+                url: SGTL.api + '/Tarifario/Revisar/Presupuesto/' + encodeURIComponent(datos.id) + '/Enviado',
+                type: 'POST'
+            }).catch(() => { }).then(() => {
+                document.dispatchEvent(new CustomEvent('sgtl:presupuesto-enviado'));
+            });
         } catch (error) {
             const estado = error.xhr && error.xhr.status;
             if ([401, 403, 404, 409].includes(estado)) preparado = null;
@@ -161,9 +167,9 @@
     function iniciar() {
         validador = SGTL.validador([{
             id: 'destinatarioPresupuesto',
-            requerido: 'Ingresá el correo de destino.',
+            requerido: 'Ingresá el e-mail del destinatario.',
             validar: valor => valor.length <= 254 && el('destinatarioPresupuesto').checkValidity()
-                ? '' : 'Ingresá un correo de destino válido.'
+                ? '' : 'Ingresá un e-mail válido.'
         }]);
         el('formEnviarPresupuesto').addEventListener('submit', enviar);
         el('modalEnviarPresupuesto').addEventListener('shown.bs.modal', evento => {

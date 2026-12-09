@@ -159,158 +159,194 @@
                     <p class="small text-muted">Los campos con <span class="text-danger">*</span> son obligatorios.</p>
                     <div class="row g-4">
                         <div class="col-12 col-lg-7">
-                            <h3 class="h6 mb-3">Cliente y recorrido</h3>
-                            <div class="row g-3">
-                                <div class="col-12 col-md-6">
-                                    <label for="clientePresupuesto" class="form-label">Cliente <span class="text-danger"
-                                            aria-hidden="true">*</span></label>
-                                    <select id="clientePresupuesto" class="form-select" required disabled>
-                                        <option value="">Seleccioná un cliente</option>
-                                    </select>
-                                    <div class="invalid-feedback"></div>
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label for="emailPresupuesto" class="form-label">E-mail del destinatario</label>
-                                    <input id="emailPresupuesto" type="email" class="form-control" maxlength="254"
-                                        autocomplete="email">
-                                    <div class="invalid-feedback"></div>
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label for="origenPresupuesto" class="form-label">Origen <span class="text-danger"
-                                            aria-hidden="true">*</span></label>
-                                    <div class="input-group has-validation">
-                                        <select id="origenPresupuesto" class="form-select" required disabled>
-                                            <option value="">Seleccioná un origen</option>
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Cliente y recorrido</div>
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label for="clientePresupuesto" class="form-label">Cliente <span class="text-danger"
+                                                aria-hidden="true">*</span></label>
+                                        <select id="clientePresupuesto" class="form-select" required disabled>
+                                            <option value="">Seleccioná un cliente</option>
                                         </select>
-                                        <button type="button" id="btnAltaOrigenPresupuesto"
-                                            class="btn btn-outline-primary" title="Registrar origen"
-                                            aria-label="Registrar origen" disabled>
-                                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                                        </button>
                                         <div class="invalid-feedback"></div>
                                     </div>
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label for="destinoPresupuesto" class="form-label">Destino <span class="text-danger"
-                                            aria-hidden="true">*</span></label>
-                                    <div class="input-group has-validation">
-                                        <select id="destinoPresupuesto" class="form-select" required disabled>
-                                            <option value="">Seleccioná un destino</option>
-                                        </select>
-                                        <button type="button" id="btnAltaDestinoPresupuesto"
-                                            class="btn btn-outline-primary" title="Registrar destino"
-                                            aria-label="Registrar destino" disabled>
-                                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                                        </button>
+                                    <div class="col-12 col-md-6">
+                                        <label for="emailPresupuesto" class="form-label">E-mail del destinatario</label>
+                                        <input id="emailPresupuesto" type="email" class="form-control" maxlength="254"
+                                            autocomplete="email">
                                         <div class="invalid-feedback"></div>
                                     </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="origenPresupuesto" class="form-label">Origen <span class="text-danger"
+                                                aria-hidden="true">*</span></label>
+                                        <div class="input-group has-validation">
+                                            <select id="origenPresupuesto" class="form-select" required disabled>
+                                                <option value="">Seleccioná un origen</option>
+                                            </select>
+                                            <button type="button" id="btnAltaOrigenPresupuesto"
+                                                class="btn btn-outline-primary" title="Registrar origen"
+                                                aria-label="Registrar origen" disabled>
+                                                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                            </button>
+                                            <div class="invalid-feedback"></div>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="destinoPresupuesto" class="form-label">Destino <span class="text-danger"
+                                                aria-hidden="true">*</span></label>
+                                        <div class="input-group has-validation">
+                                            <select id="destinoPresupuesto" class="form-select" required disabled>
+                                                <option value="">Seleccioná un destino</option>
+                                            </select>
+                                            <button type="button" id="btnAltaDestinoPresupuesto"
+                                                class="btn btn-outline-primary" title="Registrar destino"
+                                                aria-label="Registrar destino" disabled>
+                                                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                            </button>
+                                            <div class="invalid-feedback"></div>
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
-                            <h3 class="h6 mt-4 mb-3">Datos del servicio</h3>
-                            <div class="row g-3">
-                                <div class="col-12 col-md-6">
-                                    <label for="inicioPresupuesto" class="form-label">Fecha y hora de inicio <span
-                                            class="text-danger" aria-hidden="true">*</span></label>
-                                    <input id="inicioPresupuesto" type="text" class="form-control"
-                                        placeholder="DD/MM/AAAA HH:MM" autocomplete="off" required>
-                                    <div class="invalid-feedback"></div>
+                            </section>
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Datos del servicio</div>
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label for="inicioPresupuesto" class="form-label">Fecha y hora de inicio <span
+                                                class="text-danger" aria-hidden="true">*</span></label>
+                                        <input id="inicioPresupuesto" type="text" class="form-control"
+                                            placeholder="DD/MM/AAAA HH:MM" autocomplete="off" required>
+                                        <div class="invalid-feedback"></div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="finPresupuesto" class="form-label">Fecha y hora de fin <span
+                                                class="text-danger" aria-hidden="true">*</span></label>
+                                        <input id="finPresupuesto" type="text" class="form-control"
+                                            placeholder="DD/MM/AAAA HH:MM" autocomplete="off" required>
+                                        <div class="invalid-feedback"></div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="camionPresupuesto" class="form-label">Camión <span class="text-danger"
+                                                aria-hidden="true">*</span></label>
+                                        <select id="camionPresupuesto" class="form-select" required disabled>
+                                            <option value="">Seleccioná un camión</option>
+                                        </select>
+                                        <div class="invalid-feedback"></div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="choferPresupuesto" class="form-label">Chofer (opcional)</label>
+                                        <select id="choferPresupuesto" class="form-select" disabled>
+                                            <option value="">Sin asignar</option>
+                                        </select>
+                                        <div class="invalid-feedback"></div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="distanciaPresupuesto" class="form-label">Distancia (km)</label>
+                                        <input id="distanciaPresupuesto" type="text" class="form-control" readonly
+                                            aria-describedby="ayudaDistanciaPresupuesto">
+                                        <div id="ayudaDistanciaPresupuesto" class="form-text">Se calcula con el origen y
+                                            el
+                                            destino.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="tiempoPresupuesto" class="form-label">Tiempo estimado del
+                                            servicio</label>
+                                        <input id="tiempoPresupuesto" type="text" class="form-control" readonly
+                                            aria-describedby="ayudaTiempoPresupuesto">
+                                        <div id="ayudaTiempoPresupuesto" class="form-text">Se calcula con la diferencia
+                                            entre el inicio y el fin.</div>
+                                    </div>
                                 </div>
-                                <div class="col-12 col-md-6">
-                                    <label for="finPresupuesto" class="form-label">Fecha y hora de fin <span
-                                            class="text-danger" aria-hidden="true">*</span></label>
-                                    <input id="finPresupuesto" type="text" class="form-control"
-                                        placeholder="DD/MM/AAAA HH:MM" autocomplete="off" required>
-                                    <div class="invalid-feedback"></div>
+                            </section>
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Importe del servicio</div>
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <div class="form-label">Tipo de tarifa <span class="text-danger"
+                                                aria-hidden="true">*</span></div>
+                                        <div id="tarifaPresupuesto" class="d-flex flex-wrap gap-3" role="radiogroup"
+                                            aria-label="Tipo de tarifa">
+                                            <div class="form-check">
+                                                <input id="tarifaFijaPresupuesto" type="radio" class="form-check-input"
+                                                    name="tipoTarifaPresupuesto" value="fija" checked>
+                                                <label for="tarifaFijaPresupuesto" class="form-check-label">Fija</label>
+                                            </div>
+                                            <div class="form-check">
+                                                <input id="tarifaKmPresupuesto" type="radio" class="form-check-input"
+                                                    name="tipoTarifaPresupuesto" value="km">
+                                                <label for="tarifaKmPresupuesto" class="form-check-label">Por km</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="importePresupuesto" class="form-label">Importe</label>
+                                        <input id="importePresupuesto" type="text" class="form-control" readonly
+                                            aria-describedby="avisoCalculoPresupuesto">
+                                        <div id="avisoCalculoPresupuesto" class="form-text" role="status">Completá
+                                            cliente, recorrido, camión, tarifa e inicio para ver el importe.</div>
+                                    </div>
+                                    <div class="col-12">
+                                        <p id="tarifaDetallePresupuesto" class="small text-muted mb-1">La tarifa se
+                                            determina según el cliente, la fecha, el camión y la distancia.</p>
+                                        <p id="vueltaPresupuestoLinea" class="small text-muted mb-0 d-none"></p>
+                                    </div>
                                 </div>
-                                <div class="col-12 col-md-6">
-                                    <label for="camionPresupuesto" class="form-label">Camión <span class="text-danger"
-                                            aria-hidden="true">*</span></label>
-                                    <select id="camionPresupuesto" class="form-select" required disabled>
-                                        <option value="">Seleccioná un camión</option>
-                                    </select>
-                                    <div class="invalid-feedback"></div>
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label for="choferPresupuesto" class="form-label">Chofer (opcional)</label>
-                                    <select id="choferPresupuesto" class="form-select" disabled>
-                                        <option value="">Sin asignar</option>
-                                    </select>
-                                    <div class="invalid-feedback"></div>
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label for="distanciaPresupuesto" class="form-label">Distancia (km)</label>
-                                    <input id="distanciaPresupuesto" type="text" class="form-control" readonly
-                                        aria-describedby="ayudaDistanciaPresupuesto">
-                                    <div id="ayudaDistanciaPresupuesto" class="form-text">Se calcula con el origen y
-                                        el
-                                        destino.</div>
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label for="tiempoPresupuesto" class="form-label">Tiempo estimado del
-                                        servicio</label>
-                                    <input id="tiempoPresupuesto" type="text" class="form-control" readonly
-                                        aria-describedby="ayudaTiempoPresupuesto">
-                                    <div id="ayudaTiempoPresupuesto" class="form-text">Se calcula con la diferencia
-                                        entre el inicio y el fin.</div>
-                                </div>
-                            </div>
-                            <h3 class="h6 mt-4 mb-3">Condiciones del presupuesto</h3>
-                            <div class="row g-3">
-                                <div class="col-12 col-md-6">
-                                    <label for="validezPresupuesto" class="form-label">Validez</label>
-                                    <input id="validezPresupuesto" type="text" class="form-control">
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label for="pagoPresupuesto" class="form-label">Forma y plazo de pago</label>
-                                    <input id="pagoPresupuesto" type="text" class="form-control">
-                                </div>
-                                <div class="col-12">
-                                    <label for="condicionesPresupuesto" class="form-label">Condiciones y
-                                        observaciones</label>
-                                    <textarea id="condicionesPresupuesto" class="form-control" rows="3"></textarea>
-                                </div>
-                            </div>
+                            </section>
                         </div>
                         <div class="col-12 col-lg-5">
-                            <h3 id="tituloMapaPresupuesto" class="h6 mb-3">Ruta y distancia</h3>
-                            <div class="ratio ratio-4x3 border rounded overflow-hidden">
-                                <div id="mapaPresupuesto" class="bg-body-tertiary invisible" role="region"
-                                    aria-labelledby="tituloMapaPresupuesto" aria-describedby="mensajeMapaPresupuesto">
+                            <section class="sgtl-bloque">
+                                <div id="tituloMapaPresupuesto" class="sgtl-bloque-titulo">Ruta y distancia</div>
+                                <div class="ratio ratio-4x3 border rounded overflow-hidden">
+                                    <div id="mapaPresupuesto" class="bg-body-tertiary" role="region"
+                                        aria-labelledby="tituloMapaPresupuesto" aria-describedby="mensajeMapaPresupuesto">
+                                    </div>
                                 </div>
-
-                                <div id="mapaPresupuestoVacio"
-                                    class="bg-body-tertiary h-100 d-flex flex-column align-items-center justify-content-center text-center text-muted p-4">
-                                    <i class="bi bi-map fs-2 mb-2" aria-hidden="true"></i>
-                                    <p class="mb-0">
-                                        Seleccioná origen y destino para calcular la distancia.
-                                    </p>
+                                <p id="mensajeMapaPresupuesto" class="small text-muted mt-2 mb-2" role="status"
+                                    aria-live="polite">
+                                    La distancia y el tiempo de recorrido se completan al calcular la ruta.
+                                </p>
+                                <div class="d-flex justify-content-end"><button type="button" id="btnRecalcularRuta"
+                                        class="btn btn-sm btn-light" disabled>Recalcular ruta</button></div>
+                                <div id="avisoRutaPresupuesto" class="alert alert-warning py-2 small mt-2 mb-0 d-none"
+                                    role="status"></div>
+                                <div id="grupoKmManualPresupuesto" class="alert alert-warning mt-2 mb-0 d-none">
+                                    <div id="motivoGooglePresupuesto" class="small mb-2"></div>
+                                    <div class="row g-2">
+                                        <div class="col-5">
+                                            <label for="kmManualPresupuesto" class="form-label">Distancia (km)</label>
+                                            <input id="kmManualPresupuesto" type="text" class="form-control" inputmode="decimal"
+                                                disabled>
+                                        </div>
+                                        <div class="col-7">
+                                            <label for="motivoKmManualPresupuesto" class="form-label">Motivo <span
+                                                    class="text-danger" aria-hidden="true">*</span></label>
+                                            <input id="motivoKmManualPresupuesto" type="text" class="form-control" maxlength="200"
+                                                disabled>
+                                        </div>
+                                    </div>
+                                    <div class="form-text">Queda en Auditoría con tu usuario.</div>
                                 </div>
-                            </div>
+                            </section>
                         </div>
-                        <p id="mensajeMapaPresupuesto" class="small text-muted mt-2 mb-2" role="status"
-                            aria-live="polite">
-                            La distancia y el tiempo de recorrido se completan al calcular la ruta.
-                        </p>
-                        <div class="d-flex justify-content-end"><button type="button" id="btnRecalcularRuta"
-                                class="btn btn-sm btn-light" disabled>Recalcular ruta</button></div>
-                        <div class="border rounded p-3 mt-4">
-                            <h3 class="h6 mb-3">Importe del servicio</h3>
-                            <label for="tipoTarifaPresupuesto" class="form-label">Tipo de tarifa <span
-                                    class="text-danger" aria-hidden="true">*</span></label>
-                            <select id="tipoTarifaPresupuesto" class="form-select" required>
-                                <option value="">Seleccioná un tipo de tarifa</option>
-                                <option value="fija">Fija</option>
-                                <option value="km">Por km</option>
-                            </select>
-                            <div class="invalid-feedback"></div>
-                            <p id="tarifaDetallePresupuesto" class="small text-muted mt-3 mb-2">La tarifa se
-                                determina según el cliente, la fecha, el camión y la distancia.</p>
-                            <p id="vueltaPresupuestoLinea" class="small text-muted d-none"></p>
-                            <label for="importePresupuesto" class="form-label">Importe</label>
-                            <input id="importePresupuesto" type="text" class="form-control" readonly
-                                aria-describedby="avisoCalculoPresupuesto">
-                            <p id="avisoCalculoPresupuesto" class="small text-muted mt-2 mb-0" role="status">Completá
-                                cliente, recorrido, camión, tarifa e inicio para ver el importe.</p>
+                        <div class="col-12 col-lg-7">
+                            <section class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Condiciones del presupuesto</div>
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label for="validezPresupuesto" class="form-label">Validez</label>
+                                        <input id="validezPresupuesto" type="text" class="form-control">
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="pagoPresupuesto" class="form-label">Forma y plazo de pago</label>
+                                        <input id="pagoPresupuesto" type="text" class="form-control">
+                                    </div>
+                                    <div class="col-12">
+                                        <label for="condicionesPresupuesto" class="form-label">Condiciones y
+                                            observaciones</label>
+                                        <textarea id="condicionesPresupuesto" class="form-control" rows="3"></textarea>
+                                    </div>
+                                </div>
+                            </section>
                         </div>
                     </div>
                 </div>
@@ -395,6 +431,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
+                    <div id="precioRevisarPresupuesto"></div>
                     <div id="bloquesDetallePresupuesto" class="sgtl-detalle-grilla"></div>
                     <div id="registroDetallePresupuesto" class="sgtl-detalle-pie mt-3"></div>
                 </div>
@@ -443,7 +480,8 @@
     <script src="assets/static/js/select-cliente-predictivo.js"></script>
     <script src="assets/static/js/alta-rapida-ubicacion.js"></script>
     <script src="assets/static/js/google-maps.js"></script>
-    <script src="assets/static/js/presupuestos-mapa.js"></script>
+    <script src="assets/static/js/mapa-ruta.js"></script>
+    <script src="assets/static/js/cambios-tarifa.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
     <script src="assets/static/js/empresa-datos.js"></script>
     <script src="assets/static/js/presupuesto-pdf.js"></script>

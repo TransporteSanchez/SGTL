@@ -16,7 +16,6 @@
         const margen = 18;
         const derecha = 192;
         const ancho = derecha - margen;
-        const azul = [52, 89, 230];
         let y = 47;
 
         function escribir(valor, x, altura, tamanio, negrita, opciones) {
@@ -70,10 +69,7 @@
             creator: 'SGTL'
         });
 
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(24);
-        doc.setTextColor(...azul);
-        doc.text('Presupuesto', margen, 25);
+        escribir('Presupuesto', margen, 25, 24, true);
         escribir('#' + p.id + '  |  ' + SGTL.fecha(p.fecha), margen, 35, 10);
 
         let conLogo = false;
@@ -101,7 +97,7 @@
             p.cliente || cliente.Razon_Social,
             cliente.CUIT_Cliente ? 'CUIT ' + SGTLEmpresa.cuitConGuiones(cliente.CUIT_Cliente) : '',
             direccion + (cliente.CodigoPostal ? ' (CP ' + cliente.CodigoPostal + ')' : ''),
-            p.email || cliente.Email,
+            cliente.Email,
             cliente.Telefono ? 'Tel. ' + cliente.Telefono : ''
         ].filter(Boolean);
         const izquierda = datosEmpresa.flatMap(valor => lineas(valor, 82));
@@ -125,12 +121,12 @@
         dato('Camión', p.camion);
         dato('Chofer', p.chofer || 'Sin asignar');
         dato('Tarifa', { fija: 'Fija', km: 'Por km' }[p.tipoTarifa]);
-        dato('Vuelta', p.vuelta);
+        dato('Vuelta', { 1: 'Primer viaje del día', 2: 'Segundo viaje del día' }[p.vuelta]);
         dato('Detalle de la tarifa', p.tarifaDetalle);
 
         espacio(24);
         y += 4;
-        doc.setFillColor(242, 245, 255);
+        doc.setFillColor(247, 248, 250);
         doc.roundedRect(margen, y, ancho, 18, 2, 2, 'F');
         escribir('Importe sin IVA (ARS)', margen + 5, y + 11, 12, true);
         const importe = texto(SGTL.monto(p.importe));
