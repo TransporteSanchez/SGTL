@@ -345,7 +345,9 @@
         }).always(() => { porId('contenidoEstado').classList.add('d-none'); });
     }
 
-    function destinoIngreso() {
+    function destinoIngreso(rol) {
+        if ((rol || '').trim().toLowerCase() === 'chofer') return 'hoja-de-ruta.html';
+
         const paginas = new Set([
             'index.html',
             'tableros.html',
@@ -397,6 +399,7 @@
 
         if (xhr.status === 400) return 'Ingresá el usuario y la contraseña.';
         if (xhr.status === 401) return 'Usuario o contraseña incorrectos.';
+        if (xhr.status === 403) return 'Tu usuario no tiene un chofer activo. Es necesario que te comuniques con el administrador.';
         if (xhr.status === 429) return 'Esperá unos minutos antes de volver a intentar.';
 
         return 'No se pudo iniciar sesión. Probá de nuevo.';
@@ -434,7 +437,7 @@
             };
             try {
                 Object.entries(sesion).forEach(([nombre, valor]) => { localStorage.setItem(nombre, valor); });
-                window.location.href = destinoIngreso();
+                window.location.href = destinoIngreso(datos.Rol);
             } catch {
                 Object.keys(sesion).forEach(nombre => {
                     try { localStorage.removeItem(nombre); } catch { }

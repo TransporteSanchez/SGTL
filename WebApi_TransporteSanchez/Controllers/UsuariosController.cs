@@ -305,6 +305,8 @@ namespace WebApi_TransporteSanchez.Controllers
             var admin = PermisosAdministracion.Iguales(Operador.Rol, "admin");
             if (!admin && (PermisosAdministracion.Iguales(rol, "admin") || (actual != null && PermisosAdministracion.Iguales(actual.Rol, "admin"))))
                 return Error(HttpStatusCode.Conflict, "Solo un administrador puede gestionar cuentas de administrador.");
+            if (PermisosAdministracion.Iguales(rol, "chofer") && (actual == null || !PermisosAdministracion.Iguales(actual.Rol, "chofer")))
+                return Error(HttpStatusCode.Conflict, "El rol Chofer se asigna desde Gestionar choferes.");
             if (actual == null) return null;
             if (actual.Usuario_ID == Operador.Usuario_ID && (eliminar || estado != "Activo" || !PermisosAdministracion.Iguales(actual.Rol, rol)))
                 return Error(HttpStatusCode.Conflict, "No podés eliminar tu cuenta, inactivarla ni cambiar tu propio rol.");
@@ -405,7 +407,8 @@ namespace WebApi_TransporteSanchez.Controllers
                         || actual.EstadoUsuario != entrada.EstadoUsuario;
                     var anteriores = ObtenerValoresAuditoria(db, id);
                     db.Database.ExecuteSqlCommand(@"UPDATE dbo.USUARIOS SET Nombre=@p0, Apellido=@p1, Contraseña=@p2,
-                        Email=@p3, Rol=@p4, EstadoUsuario=@p5, Fecha_Modi=GETDATE(), Usu_Modi=@p6, VersionSesion=VersionSesion+@p7
+                        Email=@p3, Rol=@p4, ChoferID=CASE WHEN @p4='chofer' THEN ChoferID END, EstadoUsuario=@p5,
+                        Fecha_Modi=GETDATE(), Usu_Modi=@p6, VersionSesion=VersionSesion+@p7
                         WHERE Usuario_ID=@p8", entrada.Nombre, entrada.Apellido,
                         cambiaClave ? ClavesSeguras.Crear(entrada.Contraseña) : actual.Clave,
                         (object)email ?? DBNull.Value, entrada.Rol, entrada.EstadoUsuario, UsuarioRegistro, revocar ? 1 : 0, id);

@@ -39,6 +39,11 @@ namespace WebApi_TransporteSanchez.Security
                     .ToList();
             }
 
+            if (Iguales(usuario.Rol, "chofer"))
+            {
+                return new List<string> { "Hoja de ruta" };
+            }
+
             if (!Iguales(usuario.Rol, "user"))
             {
                 return new List<string>();

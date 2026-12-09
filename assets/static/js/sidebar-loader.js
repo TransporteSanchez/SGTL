@@ -90,6 +90,7 @@ function markActiveSidebarItem() {
           <ul class="menu">
               <li class="sidebar-item"><a href="index.html" class="sidebar-link"><i class="bi bi-grid-fill"></i><span>Dashboard</span></a></li>
               <li class="sidebar-item"><a href="tableros.html" class="sidebar-link"><i class="bi bi-bar-chart-line"></i><span>Tableros</span></a></li>
+              <li class="sidebar-item"><a href="hoja-de-ruta.html" class="sidebar-link"><i class="bi bi-signpost-split"></i><span>Hojas de ruta</span></a></li>
               <li class="sidebar-item has-sub"><a href="#" class="sidebar-link"><i class="bi bi-file-earmark-person"></i><span>Choferes</span></a><ul class="submenu"><li class="submenu-item"><a href="listado-choferes.html" class="submenu-link">Listar choferes</a></li><li class="submenu-item"><a href="gestion-choferes.html" class="submenu-link">Gestionar choferes</a></li></ul></li>
               <li class="sidebar-item has-sub"><a href="#" class="sidebar-link"><i class="bi bi-truck"></i><span>Camiones</span></a><ul class="submenu"><li class="submenu-item"><a href="listado-camiones.html" class="submenu-link">Listar camiones</a></li><li class="submenu-item"><a href="gestion-camiones.html" class="submenu-link">Gestionar camiones</a></li></ul></li>
               <li class="sidebar-item has-sub"><a href="#" class="sidebar-link"><i class="bi bi-person-workspace"></i><span>Clientes</span></a><ul class="submenu"><li class="submenu-item"><a href="listado-clientes.html" class="submenu-link">Listar clientes</a></li><li class="submenu-item"><a href="gestion-clientes.html" class="submenu-link">Gestionar clientes</a></li></ul></li>
@@ -111,6 +112,7 @@ var MENU_TO_PAGE = {
   'tableros de flota': 'tableros.html',
   'tableros de choferes': 'tableros.html',
   'tableros de facturacion': 'tableros.html',
+  'hoja de ruta': 'hoja-de-ruta.html',
   'listado de choferes': 'listado-choferes.html',
   'gestion de choferes': 'gestion-choferes.html',
   'listado de camiones': 'listado-camiones.html',
