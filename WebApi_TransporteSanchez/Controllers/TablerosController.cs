@@ -199,6 +199,34 @@ FROM Medidas m
 LEFT JOIN dbo.CLIENTES cl ON cl.Cliente_ID = m.ClienteID
 GROUP BY m.ClienteID, cl.Razon_Social
 ORDER BY Cliente, m.ClienteID;";
+        private const string SqlEmbudoPresupuestos = @"
+SELECT p.Presupuesto_ID AS PresupuestoID,
+       CASE WHEN d.ClienteID > 0 THEN d.ClienteID END AS ClienteID,
+       COALESCE(NULLIF(LTRIM(RTRIM(cl.Razon_Social)), N''),
+                NULLIF(LTRIM(RTRIM(d.Cliente)), N''), N'Sin cliente') AS Cliente,
+       p.FechaAlta, p.Estado,
+       CAST(CASE WHEN v.Viaje_ID IS NOT NULL THEN 1 ELSE 0 END AS bit) AS ConViaje,
+       CAST(CASE WHEN v.Estado <> N'Cancelado' AND EXISTS (
+           SELECT 1 FROM dbo.COMPROBANTES_PROFORMAS cp
+           JOIN dbo.COMPROBANTES c ON c.Comprobante_ID = cp.ComprobanteID
+           WHERE cp.Vigente = 1 AND c.Impacto = 'D' AND c.Estado = 'EMITIDO' AND (
+               EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv
+                       WHERE pv.ProformaID = cp.ProformaID AND pv.ViajeID = v.Viaje_ID)
+               OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE pd
+                          WHERE pd.Proforma_ID = cp.ProformaID
+                            AND UPPER(LTRIM(RTRIM(ISNULL(pd.Codigo, '')))) = 'V' + CONVERT(varchar(11), v.Viaje_ID))
+           )
+       ) THEN 1 ELSE 0 END AS bit) AS Facturado,
+       CASE WHEN p.Estado = N'Pendiente' THEN DATEDIFF(day, p.FechaAlta, @hoy) END AS DiasPendiente
+FROM dbo.PRESUPUESTOS p
+LEFT JOIN dbo.VIAJES v ON v.Viaje_ID = p.ViajeID
+CROSS APPLY (SELECT CASE WHEN ISJSON(p.Datos) = 1 AND LEFT(LTRIM(p.Datos), 1) = '{'
+                         THEN p.Datos ELSE N'{}' END AS Json) j
+CROSS APPLY (SELECT TRY_CONVERT(int, JSON_VALUE(j.Json, '$.clienteId')) AS ClienteID,
+                    JSON_VALUE(j.Json, '$.cliente') AS Cliente) d
+LEFT JOIN dbo.CLIENTES cl ON cl.Cliente_ID = d.ClienteID
+WHERE p.FechaAlta >= @desde AND p.FechaAlta < @hasta
+ORDER BY p.FechaAlta, p.Presupuesto_ID;";
         private const string SqlViajesPeriodo = @"
 SELECT v.Viaje_ID,
        v.Fecha_Inicio,
@@ -408,6 +436,29 @@ ORDER BY v.Fecha_Fin, v.Viaje_ID;";
                 return Ok(filas);
             }
         }
+        [HttpGet, Route("embudo-presupuestos")]
+        public async Task<IHttpActionResult> GetEmbudoPresupuestos(CancellationToken ct, string fechaDesde = null, string fechaHasta = null)
+        {
+            DateTime desde, hasta;
+            string error = LeerPeriodo(fechaDesde, fechaHasta, out desde, out hasta);
+            if (error != null) return BadRequest(error);
+            if (hasta.Date == DateTime.MaxValue.Date) return BadRequest("La fecha hasta está fuera del rango permitido.");
+            var sesion = await new AccesoEmail().AutenticarAsync(Request.Headers.Authorization, ct);
+            if (sesion == null || string.IsNullOrWhiteSpace(sesion.Nombre)) return Unauthorized();
+            using (var db = new SGTLAuditContext(conexion))
+            {
+                var ids = await db.Database.SqlQuery<int>(SqlUsuario,
+                    new SqlParameter("@nombre", SqlDbType.NVarChar, 50) { Value = sesion.Nombre }).ToListAsync(ct);
+                if (ids.Count != 1) return Unauthorized();
+                if (!sesion.EsAdministrador && !(await TemasDe(db, ids[0], false, ct)).Contains("viajes"))
+                    return Content(HttpStatusCode.Forbidden, new { mensaje = "No tenés permiso para ver los tableros de viajes." });
+                var filas = await db.Database.SqlQuery<PresupuestoEmbudoTablero>(SqlEmbudoPresupuestos,
+                    new SqlParameter("@desde", SqlDbType.Date) { Value = desde.Date },
+                    new SqlParameter("@hasta", SqlDbType.Date) { Value = hasta.Date.AddDays(1) },
+                    new SqlParameter("@hoy", SqlDbType.Date) { Value = AhoraArgentina().Date }).ToListAsync(ct);
+                return Ok(filas);
+            }
+        }
         [HttpGet, Route("viajes")]
         public async Task<IHttpActionResult> GetViajes(CancellationToken ct, string fechaDesde = null, string fechaHasta = null)
         {
@@ -575,6 +626,17 @@ ORDER BY v.Fecha_Fin, v.Viaje_ID;";
         public int ConCreditos { get; set; }
         public decimal? DiasFacturar { get; set; }
         public decimal? DiasCobrar { get; set; }
+    }
+    public sealed class PresupuestoEmbudoTablero
+    {
+        public int PresupuestoID { get; set; }
+        public int? ClienteID { get; set; }
+        public string Cliente { get; set; }
+        public DateTime FechaAlta { get; set; }
+        public string Estado { get; set; }
+        public bool ConViaje { get; set; }
+        public bool Facturado { get; set; }
+        public int? DiasPendiente { get; set; }
     }
     public sealed class DeudaTablero
     {

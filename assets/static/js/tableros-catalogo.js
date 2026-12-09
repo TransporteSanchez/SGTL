@@ -49,6 +49,12 @@
         { id: 'balancedestinos', tema: 'viajes', titulo: 'Balance de llegadas y salidas', tipo: 'natural', cuerpo: mapa('mapa-balance') },
         { id: 'comparativadestinos', tema: 'viajes', titulo: 'Viajes contra el período anterior', tipo: 'natural', cuerpo: mapa('mapa-comparacion') },
         { id: 'ultimos', tema: 'viajes', titulo: 'Últimos viajes', tipo: 'lista', cuerpo: tabla('ultimos-viajes', 5, '<th class="text-center">Fecha</th><th>Recorrido y cliente</th><th class="text-end">Km</th><th class="text-center">Estado</th><th class="text-center">Acciones</th>') },
+        {
+            id: 'embudopresupuestos', tema: 'viajes', titulo: 'Embudo de presupuestos', tipo: 'natural', cuerpo: '<div id="grafico-embudo-presupuestos"></div>' + '<p id="embudo-presupuestos-nota" class="small text-muted mt-2 mb-3"></p>' +
+                tabla('embudo-etapas', 3, '<th>Etapa</th><th class="text-end">Presupuestos</th><th class="text-end">Conversión</th>') + '<p class="small text-muted mt-2 mb-0">El primer paso es el 100 %; los demás se comparan con el paso anterior.</p>' + '<h3 class="h6 mt-4">Aceptación por cliente</h3>' +
+                tabla('embudo-clientes', 4, '<th>Cliente</th><th class="text-end">Creados</th><th class="text-end">Aceptados</th><th class="text-end">Aceptación</th>') + '<h3 class="h6 mt-4">Pendientes de más de 7 días</h3>' +
+                tabla('embudo-pendientes', 5, '<th>Número</th><th>Cliente</th><th>Creado</th><th class="text-end">Días</th><th class="text-center">Acciones</th>')
+        },
         { id: 'comparativa', tema: 'viajes', titulo: 'Comparativa por mes', tituloId: 'titulo-comparativa', tipo: 'lista', cuerpo: tabla('comparativa-meses', 8, '<th id="comparativa-columna">Mes</th><th class="text-end">Viajes</th><th class="text-end">Variación</th><th class="text-end">Entregados</th><th class="text-end">Parciales</th><th class="text-end">Con rechazo</th><th class="text-end">Pendientes</th><th class="text-end">Km</th>') },
         { id: 'calendario', tema: 'viajes', titulo: 'Calendario de viajes', tipo: 'natural', cuerpo: '<div id="calendarioViajes"></div>' },
         { id: 'camiones', tema: 'flota', titulo: 'Camiones activos', tipo: 'kpi', cuerpo: kpi('camiones-activos-texto', { id: 'camiones-activos-bar', clase: 'bg-success', etiqueta: 'Camiones activos' }) },

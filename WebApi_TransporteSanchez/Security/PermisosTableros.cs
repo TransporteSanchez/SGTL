@@ -14,7 +14,7 @@ namespace WebApi_TransporteSanchez.Security
         private static readonly Dictionary<string, string[]> TablerosPorTema = new Dictionary<string, string[]>
         {
             { "viajes", new[] { "kpiviajes", "kpientregados", "kpipendientes", "kpirechazo", "revisar", "proximos", "viajesmes", "clientesmes", "recorridos", "rechazos", "estadocliente", "salidashora", "ingresokm",
-              "recorridosingreso", "chofercliente", "provinciames", "provincias", "balancedestinos", "comparativadestinos", "ultimos", "comparativa", "calendario" } },
+              "recorridosingreso", "chofercliente", "provinciames", "provincias", "balancedestinos", "comparativadestinos", "ultimos", "comparativa", "embudopresupuestos", "calendario" } },
             { "flota", new[] { "camiones", "kpikm", "itv", "kmmes", "kmcamion", "kmcamionmes", "ingresoscamionmes", "diascamion" } },
             { "choferes", new[] { "choferes", "kmchofer", "kmchofermes" } },
             { "facturacion", new[] { "kpifacturado", "pendientefacturar", "delviajecobro", "costo", "topclientes", "deudavencida", "facturacionmes", "deudaantiguedad" } }

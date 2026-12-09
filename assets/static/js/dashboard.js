@@ -1360,6 +1360,192 @@
             }
         }));
     }
+    function limpiarEmbudoPresupuestos(mensaje) {
+        vaciarGrafico('grafico-embudo-presupuestos', mensaje);
+        titulo('embudo-presupuestos-nota', '');
+        SGTL.tabla.vacia(nodo('embudo-etapas'), 3, mensaje);
+        SGTL.tabla.vacia(nodo('embudo-clientes'), 4, mensaje);
+        SGTL.tabla.vacia(nodo('embudo-pendientes'), 5, mensaje);
+    }
+
+    function mostrarEmbudoPresupuestos(datos) {
+        var id = 'grafico-embudo-presupuestos';
+        if (!visible(id)) return;
+        limpiarEmbudoPresupuestos('Cargando…');
+
+        var filas = Array.isArray(datos) ? datos : [];
+        if (!filas.length) {
+            limpiarEmbudoPresupuestos('No hay presupuestos creados en el período.');
+            return;
+        }
+
+        var aceptados = filas.filter(function (fila) {
+            return fila.Estado === 'Aceptado';
+        });
+        var conViaje = aceptados.filter(function (fila) {
+            return fila.ConViaje;
+        });
+        var facturados = conViaje.filter(function (fila) {
+            return fila.Facturado;
+        });
+        var rechazados = filas.filter(function (fila) {
+            return fila.Estado === 'Rechazado';
+        }).length;
+
+        var etapas = [
+            { nombre: 'Creados', cantidad: filas.length },
+            { nombre: 'Aceptados', cantidad: aceptados.length },
+            { nombre: 'Con viaje', cantidad: conViaje.length },
+            { nombre: 'Con viaje facturado', cantidad: facturados.length }
+        ];
+
+        function porcentaje(cantidad, base) {
+            return base ? formatoUnDecimal.format(cantidad * 100 / base) + ' %' : '—';
+        }
+
+        function conversion(indice) {
+            return porcentaje(
+                etapas[indice].cantidad,
+                etapas[indice ? indice - 1 : 0].cantidad
+            );
+        }
+
+        titulo('embudo-presupuestos-nota',
+            'Estado actual de los presupuestos creados en el período. Cada etapa requiere la anterior. ' +
+            'Los viajes cancelados cuentan en “Con viaje”, pero no en “Con viaje facturado”. ' +
+            formatoEntero.format(rechazados) +
+            (rechazados === 1 ? ' rechazado.' : ' rechazados.'));
+
+        SGTL.tabla.llenar(nodo('embudo-etapas'), etapas.map(function (etapa, indice) {
+            return '<tr><td>' + SGTL.escapar(etapa.nombre) +
+                '</td><td class="text-end">' + formatoEntero.format(etapa.cantidad) +
+                '</td><td class="text-end">' + conversion(indice) + '</td></tr>';
+        }).join(''));
+
+        var grupos = Object.create(null);
+        filas.forEach(function (fila) {
+            var nombre = texto(fila.Cliente) || 'Sin cliente';
+            var clave = fila.ClienteID > 0 ? 'id:' + fila.ClienteID : 'nombre:' + nombre;
+            var cliente = grupos[clave] || (grupos[clave] = {
+                nombre: nombre,
+                total: 0,
+                aceptados: 0
+            });
+            cliente.total++;
+            if (fila.Estado === 'Aceptado') cliente.aceptados++;
+        });
+
+        var clientes = Object.keys(grupos).map(function (clave) {
+            return grupos[clave];
+        });
+        clientes.sort(function (a, b) {
+            return b.total - a.total || a.nombre.localeCompare(b.nombre, 'es');
+        });
+
+        SGTL.tabla.llenar(nodo('embudo-clientes'), clientes.map(function (cliente) {
+            return '<tr><td>' + SGTL.escapar(cliente.nombre) +
+                '</td><td class="text-end">' + formatoEntero.format(cliente.total) +
+                '</td><td class="text-end">' + formatoEntero.format(cliente.aceptados) +
+                '</td><td class="text-end">' +
+                porcentaje(cliente.aceptados, cliente.total) + '</td></tr>';
+        }).join(''));
+
+        var pendientes = filas.filter(function (fila) {
+            return fila.Estado === 'Pendiente' && fila.DiasPendiente > 7;
+        });
+        pendientes.sort(function (a, b) {
+            return b.DiasPendiente - a.DiasPendiente ||
+                a.PresupuestoID - b.PresupuestoID;
+        });
+
+        var cuerpo = nodo('embudo-pendientes');
+        if (!pendientes.length) {
+            SGTL.tabla.vacia(cuerpo, 5, 'No hay pendientes de más de 7 días en el período.');
+        } else {
+            SGTL.tabla.llenar(cuerpo, pendientes.map(function (fila) {
+                return '<tr><td>' + formatoEntero.format(fila.PresupuestoID) +
+                    '</td><td>' + SGTL.escapar(fila.Cliente) +
+                    '</td><td class="text-nowrap">' +
+                    SGTL.escapar(SGTL.fecha(fila.FechaAlta)) +
+                    '</td><td class="text-end">' +
+                    formatoEntero.format(fila.DiasPendiente) +
+                    '</td><td class="text-center">' +
+                    SGTL.botonFila('ver', {
+                        texto: 'Abrir presupuesto ' + fila.PresupuestoID,
+                        datos: { presupuesto: fila.PresupuestoID }
+                    }) + '</td></tr>';
+            }).join(''));
+        }
+
+        if (cuerpo) cuerpo.onclick = function (evento) {
+            var boton = evento.target.closest('[data-presupuesto]');
+            if (boton) {
+                window.location.href = 'presupuestos.html?abrir=' +
+                    encodeURIComponent(boton.dataset.presupuesto);
+            }
+        };
+
+        if (!window.ApexCharts) {
+            vaciarGrafico(id, 'No se pudo cargar el gráfico. Recargá la página.');
+            return;
+        }
+
+        var opciones = baseGrafico('bar');
+        pintarGrafico(id, Object.assign(opciones, {
+            series: [{
+                name: 'Presupuestos',
+                data: etapas.map(function (etapa) {
+                    return etapa.cantidad;
+                })
+            }],
+            colors: ['#435ebe', '#0dcaf0', '#ffc107', '#198754'],
+            plotOptions: {
+                bar: { horizontal: true, distributed: true, borderRadius: 3 }
+            },
+            dataLabels: {
+                enabled: true,
+                formatter: function (valor, opcionesEtiqueta) {
+                    return conversion(opcionesEtiqueta.dataPointIndex);
+                },
+                style: { colors: ['#fff'] },
+                background: {
+                    enabled: true,
+                    foreColor: '#212529',
+                    borderWidth: 0,
+                    opacity: 1
+                }
+            },
+            xaxis: {
+                categories: etapas.map(function (etapa) {
+                    return etapa.nombre;
+                }),
+                min: 0,
+                tickAmount: 4,
+                labels: {
+                    formatter: function (valor) {
+                        return formatoEntero.format(valor);
+                    }
+                }
+            },
+            yaxis: { labels: { maxWidth: 180 } },
+            tooltip: {
+                custom: function (opcionesGlobo) {
+                    var indice = opcionesGlobo.dataPointIndex;
+                    var etapa = etapas[indice];
+                    if (!etapa) return '';
+
+                    return '<div class="p-2"><strong>' +
+                        SGTL.escapar(etapa.nombre) + '</strong><div>' +
+                        formatoEntero.format(etapa.cantidad) +
+                        ' presupuestos</div><div>' + conversion(indice) +
+                        (indice ? ' del paso anterior' : ' del total creado') +
+                        '</div><div>' + formatoEntero.format(rechazados) +
+                        (rechazados === 1 ? ' rechazado' : ' rechazados') +
+                        ' en el período</div></div>';
+                }
+            }
+        }));
+    }
     function mostrarDispersionRecorridos(viajes) {
         var id = 'grafico-recorridos-ingreso';
         if (!visible(id)) return;
@@ -1845,6 +2031,15 @@
             }).catch(function (error) {
                 if (numero !== pedido) return;
                 limpiarDelViajeCobro(error.message);
+            });
+        }
+        if (visible('grafico-embudo-presupuestos')) {
+            limpiarEmbudoPresupuestos('Cargando…');
+            pedir('/tableros/embudo-presupuestos', fechas).then(function (datos) {
+                if (numero === pedido) mostrarEmbudoPresupuestos(datos);
+            }).catch(function (error) {
+                if (numero !== pedido) return;
+                limpiarEmbudoPresupuestos(error.message);
             });
         }
         if (visible('deuda-clientes') || visible('calor-deuda')) {
