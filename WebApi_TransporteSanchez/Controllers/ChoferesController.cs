@@ -32,13 +32,15 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Calle { get; set; }
             public string AlturaCalle { get; set; }
             public string EstadoChofer { get; set; }
-            public DateTime Fecha_Alta { get; set; } 
+            public DateTime Fecha_Alta { get; set; }
             public string Usu_Alta { get; set; }
-            public DateTime Fecha_Modi { get; set; } 
+            public DateTime Fecha_Modi { get; set; }
             public string Usu_Modi { get; set; }
             public AccesoDto Acceso { get; set; }
             public string Usuario_Nombre { get; set; }
             public string Usuario_Estado { get; set; }
+            public string Nombre_Provincia { get; set; }
+            public string Nombre_Localidad { get; set; }
         }
 
         public class AccesoDto
@@ -59,7 +61,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 return null;
 
             if (string.IsNullOrWhiteSpace(emailChofer))
-                return new { PropertyName = "Email", ErrorMessage = "Completá el e-mail." };
+                return ErrorDeCampo("Email", "Completá el e-mail.");
 
             try
             {
@@ -67,33 +69,33 @@ namespace WebApi_TransporteSanchez.Controllers
             }
             catch (ArgumentException)
             {
-                return new { PropertyName = "Email", ErrorMessage = "Ingresá un e-mail válido." };
+                return ErrorDeCampo("Email", "Ingresá un e-mail válido.");
             }
 
             // CHOFERES.Email es nvarchar(50) y el usuario guarda el mismo valor.
             if (email.Length > 50)
-                return new { PropertyName = "Email", ErrorMessage = "El e-mail puede tener hasta 50 caracteres." };
+                return ErrorDeCampo("Email", "El e-mail puede tener hasta 50 caracteres.");
 
             if (db.Database.SqlQuery<int>(
                     "SELECT COUNT(*) FROM dbo.USUARIOS WHERE Email = @email",
                     new SqlParameter("@email", email)).Single() > 0)
-                return new { PropertyName = "Email", ErrorMessage = "Ese e-mail ya está registrado en otro usuario." };
+                return ErrorDeCampo("Email", "Ese e-mail ya está registrado en otro usuario.");
 
             if (nombre.Length == 0)
-                return new { PropertyName = "Nombre_Usuario", ErrorMessage = "Completá el nombre de usuario." };
+                return ErrorDeCampo("Nombre_Usuario", "Completá el nombre de usuario.");
             if (!NombreUsuarioValido.IsMatch(nombre))
-                return new { PropertyName = "Nombre_Usuario", ErrorMessage = "Usá solo letras, números y guion bajo." };
+                return ErrorDeCampo("Nombre_Usuario", "Usá solo letras, números y guion bajo.");
 
             if (db.Database.SqlQuery<int>(
                     "SELECT COUNT(*) FROM dbo.USUARIOS WHERE NombreUsuarioUnico = LOWER(LTRIM(RTRIM(@nombre)))",
                     new SqlParameter("@nombre", nombre)).Single() > 0)
-                return new { PropertyName = "Nombre_Usuario", ErrorMessage = "Ya existe un usuario con ese nombre de usuario." };
+                return ErrorDeCampo("Nombre_Usuario", "Ya existe un usuario con ese nombre de usuario.");
 
             string errorClave;
             if (contrasena.Length == 0)
-                return new { PropertyName = "Contraseña", ErrorMessage = "Completá la contraseña." };
+                return ErrorDeCampo("Contraseña", "Completá la contraseña.");
             if (!ClavesSeguras.Validar(contrasena, out errorClave))
-                return new { PropertyName = "Contraseña", ErrorMessage = errorClave };
+                return ErrorDeCampo("Contraseña", errorClave);
 
             return null;
         }
@@ -156,6 +158,74 @@ namespace WebApi_TransporteSanchez.Controllers
                 new SqlParameter("@id", choferId)).FirstOrDefault();
         }
 
+        private IHttpActionResult ValidarGestion(SGTLAuditContext db)
+        {
+            var usuario = SesionSegura.Usuario(Request);
+            if (usuario == null)
+                return Unauthorized();
+
+            var menus = PermisosAdministracion.Menus(db, usuario);
+            if (!PermisosAdministracion.Tiene(usuario, menus, "Gestión de choferes"))
+                return Content(HttpStatusCode.Forbidden, new { Message = "No tenés permiso para gestionar choferes." });
+
+            db.UsuarioAuditoria = usuario.Nombre_Usuario;
+            return null;
+        }
+
+        private static string Quien(SGTLAuditContext db)
+        {
+            var nombre = db.UsuarioAuditoria ?? "";
+            return nombre.Length > 20 ? nombre.Substring(0, 20) : nombre;
+        }
+
+        // ErrorMessage lo sigue leyendo la pantalla vieja. Message es el que lee SGTL.ajax.
+        private static object ErrorDeCampo(string campo, string mensaje)
+        {
+            return new { Message = mensaje, ErrorMessage = mensaje, PropertyName = campo };
+        }
+
+        private static string ValidarCUIL(string cuil)
+        {
+            var texto = (cuil ?? "").Trim();
+            if (!Regex.IsMatch(texto, @"\A(?:[0-9]{11}|[0-9]{2}-[0-9]{8}-[0-9])\z"))
+                return "Ingresá un CUIL de 11 dígitos.";
+
+            var digitos = new string(texto.Where(char.IsDigit).ToArray());
+            var pesos = new[] { 5, 4, 3, 2, 7, 6, 5, 4, 3, 2 };
+            var suma = 0;
+            for (var i = 0; i < pesos.Length; i++)
+                suma += (digitos[i] - '0') * pesos[i];
+
+            var esperado = 11 - suma % 11;
+            if (esperado == 11) esperado = 0;
+            if (esperado == 10) esperado = 9;
+            return digitos[10] - '0' == esperado ? null : "El dígito verificador del CUIL es inválido.";
+        }
+
+        private static void CompletarLugares(SGTLAuditContext db, IList<ChoferDto> filas)
+        {
+            var ids = filas.Select(f => f.Chofer_ID).Distinct().ToList();
+            if (ids.Count == 0) return;
+
+            var lugares = (
+                from c in db.Set<CHOFERES>()
+                where ids.Contains(c.Chofer_ID)
+                join loc in db.Set<LOCALIDADES>() on c.LocID equals loc.Loc_ID into locs
+                from loc in locs.DefaultIfEmpty()
+                join prov in db.Set<PROVINCIAS>() on c.ProvID equals prov.Prov_ID into provs
+                from prov in provs.DefaultIfEmpty()
+                select new { c.Chofer_ID, Provincia = prov.Nombre_Provincia, Localidad = loc.Nombre_Localidad }
+            ).ToList();
+
+            foreach (var fila in filas)
+            {
+                var lugar = lugares.FirstOrDefault(l => l.Chofer_ID == fila.Chofer_ID);
+                if (lugar == null) continue;
+                fila.Nombre_Provincia = lugar.Provincia;
+                fila.Nombre_Localidad = lugar.Localidad;
+            }
+        }
+
         // GET: api/Choferes/UsuarioLibre?nombre=rjuarez
         [HttpGet]
         [Route("api/Choferes/UsuarioLibre")]
@@ -192,7 +262,7 @@ namespace WebApi_TransporteSanchez.Controllers
                                       CUIL = c.CUIL,
                                       Nombre = c.Nombre,
                                       Apellido = c.Apellido,
-                                      TelefonoFijo = c.TelefonoFijo,
+                                      TelefonoFijo = c.TelefonoFijo.Trim(),
                                       TelefonoCelular = c.TelefonoCelular,
                                       Email = c.Email,
                                       ProvID = c.ProvID,
@@ -236,7 +306,6 @@ namespace WebApi_TransporteSanchez.Controllers
             }
         }
 
-
         // GET: api/Choferes/{id}
         public IHttpActionResult Get(int id)
         {
@@ -247,7 +316,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 using (var db = new SGTLAuditContext(connectionString))
                 {
                     var chofer = db.Set<CHOFERES>()
-                                   .Where(c => c.Chofer_ID == id && c.EstadoChofer != "Eliminado") 
+                                   .Where(c => c.Chofer_ID == id && c.EstadoChofer != "Eliminado")
                                    .Select(c => new ChoferDto
                                    {
                                        Chofer_ID = c.Chofer_ID,
@@ -255,7 +324,7 @@ namespace WebApi_TransporteSanchez.Controllers
                                        CUIL = c.CUIL,
                                        Nombre = c.Nombre,
                                        Apellido = c.Apellido,
-                                       TelefonoFijo = c.TelefonoFijo,
+                                       TelefonoFijo = c.TelefonoFijo.Trim(),
                                        TelefonoCelular = c.TelefonoCelular,
                                        Email = c.Email,
                                        ProvID = c.ProvID,
@@ -280,6 +349,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         chofer.Usuario_Nombre = usuario.Nombre_Usuario;
                         chofer.Usuario_Estado = usuario.EstadoUsuario;
                     }
+                    CompletarLugares(db, new List<ChoferDto> { chofer });
                     return Ok(chofer);
                 }
             }
@@ -305,7 +375,6 @@ namespace WebApi_TransporteSanchez.Controllers
             }
         }
 
-
         // GET: api/Choferes/Buscar
         [HttpGet]
         [Route("api/Choferes/Buscar")]
@@ -318,7 +387,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 using (var db = new SGTLAuditContext(connectionString))
                 {
                     var query = db.Set<CHOFERES>()
-                                  .Where(c => c.EstadoChofer != "Eliminado") 
+                                  .Where(c => c.EstadoChofer != "Eliminado")
                                   .AsQueryable();
 
                     if (!string.IsNullOrWhiteSpace(busqueda))
@@ -376,7 +445,7 @@ namespace WebApi_TransporteSanchez.Controllers
                             CUIL = c.CUIL,
                             Nombre = c.Nombre,
                             Apellido = c.Apellido,
-                            TelefonoFijo = c.TelefonoFijo,
+                            TelefonoFijo = c.TelefonoFijo.Trim(),
                             TelefonoCelular = c.TelefonoCelular,
                             Email = c.Email,
                             ProvID = c.ProvID,
@@ -390,6 +459,8 @@ namespace WebApi_TransporteSanchez.Controllers
                             Usu_Modi = c.Usu_Modi,
                         })
                         .ToList();
+
+                    CompletarLugares(db, results);
 
                     return Ok(new
                     {
@@ -437,7 +508,7 @@ namespace WebApi_TransporteSanchez.Controllers
                                    join c in db.Set<CAMIONES>() on cc.CamionID equals c.Camion_ID
                                    join ch in db.Set<CHOFERES>() on cc.ChoferID equals ch.Chofer_ID
                                    where cc.ChoferID == choferID
-                                   && ch.EstadoChofer != "Eliminado" 
+                                   && ch.EstadoChofer != "Eliminado"
                                    select new
                                    {
                                        c.Camion_ID,
@@ -470,6 +541,7 @@ namespace WebApi_TransporteSanchez.Controllers
         }
 
         // PUT: api/Choferes/EstadoChofer/{id}
+        [FiltroSesionSegura]
         [HttpPut]
         [Route("api/Choferes/EstadoChofer/{id}")]
         public IHttpActionResult PutEstadoChofer(int id, [FromBody] EstadoChoferUpdateModel model)
@@ -485,6 +557,10 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 using (var db = new SGTLAuditContext(connectionString))
                 {
+                    var acceso = ValidarGestion(db);
+                    if (acceso != null)
+                        return acceso;
+
                     var chofer = db.Set<CHOFERES>().Find(id);
 
                     if (chofer == null)
@@ -492,25 +568,14 @@ namespace WebApi_TransporteSanchez.Controllers
                         return NotFound();
                     }
 
-                    var validationErrors = new List<object>();
-
                     if (chofer.EstadoChofer == "Eliminado")
                     {
-                        validationErrors.Add(new
-                        {
-                            PropertyName = "EstadoChofer",
-                            ErrorMessage = "No se puede cambiar el estado de un chofer eliminado."
-                        });
-                    }
-
-                    if (validationErrors.Any())
-                    {
-                        return Content(HttpStatusCode.BadRequest, validationErrors);
+                        return Content(HttpStatusCode.BadRequest, ErrorDeCampo("EstadoChofer", "No se puede cambiar el estado de un chofer eliminado."));
                     }
 
                     chofer.EstadoChofer = model.EstadoChofer;
-                    chofer.Fecha_Modi = DateTime.Now;
-                    chofer.Usu_Modi = string.IsNullOrWhiteSpace(model.Usu_Modi) ? (chofer.Usu_Modi ?? "sistema") : model.Usu_Modi;
+                    chofer.Fecha_Modi = DateTime.UtcNow;
+                    chofer.Usu_Modi = Quien(db);
 
                     db.Configuration.ValidateOnSaveEnabled = false;
                     db.SaveChanges();
@@ -528,12 +593,10 @@ namespace WebApi_TransporteSanchez.Controllers
             }
             catch (DbEntityValidationException ex)
             {
-                var validationErrors = ex.EntityValidationErrors
-                    .SelectMany(e => e.ValidationErrors)
-                    .Select(e => new { e.PropertyName, e.ErrorMessage })
-                    .ToList();
-
-                return Content(HttpStatusCode.BadRequest, validationErrors);
+                var error = ex.EntityValidationErrors.SelectMany(e => e.ValidationErrors).FirstOrDefault();
+                if (error == null)
+                    return Content(HttpStatusCode.BadRequest, new { Message = "No se pudo guardar el chofer." });
+                return Content(HttpStatusCode.BadRequest, ErrorDeCampo(error.PropertyName, error.ErrorMessage));
             }
             catch (DbUpdateException ex)
             {
@@ -612,10 +675,11 @@ namespace WebApi_TransporteSanchez.Controllers
         }
 
         // POST: api/Choferes
+        [FiltroSesionSegura]
         public IHttpActionResult Post([FromBody] ChoferDto choferDto)
         {
             if (choferDto == null)
-                return Content(HttpStatusCode.BadRequest, new { PropertyName = "Chofer", ErrorMessage = "Completá los datos del chofer." });
+                return Content(HttpStatusCode.BadRequest, ErrorDeCampo("Chofer", "Completá los datos del chofer."));
 
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
@@ -626,6 +690,10 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 using (var db = new SGTLAuditContext(connectionString))
                 {
+                    var acceso = ValidarGestion(db);
+                    if (acceso != null)
+                        return acceso;
+
                     PrepararConexion(db);
 
                     using (var tx = db.Database.BeginTransaction(IsolationLevel.Serializable))
@@ -635,17 +703,16 @@ namespace WebApi_TransporteSanchez.Controllers
                         if (errorAcceso != null)
                             return Content(HttpStatusCode.BadRequest, errorAcceso);
 
+                        var errorCuil = ValidarCUIL(choferDto.CUIL);
+                        if (errorCuil != null)
+                            return Content(HttpStatusCode.BadRequest, ErrorDeCampo("CUIL", errorCuil));
+
                         var choferExistente = db.Set<CHOFERES>().FirstOrDefault(c => c.DNI == choferDto.DNI);
                         if (choferExistente != null)
-                        {
-                            return Content(HttpStatusCode.BadRequest, new
-                            {
-                                code = "chofer_duplicado",
-                                message = "Ya existe un chofer registrado con este DNI."
-                            });
-                        }
+                            return Content(HttpStatusCode.BadRequest, ErrorDeCampo("DNI", "Ya existe un chofer registrado con este DNI."));
 
-                        var quien = (choferDto.Usu_Alta ?? "").Trim();
+                        var quien = Quien(db);
+                        var ahora = DateTime.UtcNow;
                         var chofer = new CHOFERES
                         {
                             DNI = choferDto.DNI,
@@ -660,10 +727,10 @@ namespace WebApi_TransporteSanchez.Controllers
                             Calle = choferDto.Calle,
                             AlturaCalle = choferDto.AlturaCalle?.Trim(),
                             EstadoChofer = choferDto.EstadoChofer,
-                            Fecha_Alta = choferDto.Fecha_Alta,
+                            Fecha_Alta = ahora,
                             Usu_Alta = quien,
-                            Fecha_Modi = choferDto.Fecha_Modi,
-                            Usu_Modi = choferDto.Usu_Modi
+                            Fecha_Modi = ahora,
+                            Usu_Modi = quien
                         };
 
                         db.Set<CHOFERES>().Add(chofer);
@@ -680,15 +747,15 @@ namespace WebApi_TransporteSanchez.Controllers
                             if (sql != null && (sql.Number == 2601 || sql.Number == 2627))
                             {
                                 if ((sql.Message ?? "").IndexOf("Email", StringComparison.OrdinalIgnoreCase) >= 0)
-                                    return Content(HttpStatusCode.BadRequest, new { PropertyName = "Email", ErrorMessage = "Ese e-mail ya está registrado en otro usuario." });
-                                return Content(HttpStatusCode.BadRequest, new { PropertyName = "Nombre_Usuario", ErrorMessage = "Ya existe un usuario con ese nombre de usuario." });
+                                    return Content(HttpStatusCode.BadRequest, ErrorDeCampo("Email", "Ese e-mail ya está registrado en otro usuario."));
+                                return Content(HttpStatusCode.BadRequest, ErrorDeCampo("Nombre_Usuario", "Ya existe un usuario con ese nombre de usuario."));
                             }
                             throw;
                         }
 
                         tx.Commit();
 
-                        SGTLAuditContext.RegistrarEvento(connectionString, quien.Length <= 20 ? quien : quien.Substring(0, 20),
+                        SGTLAuditContext.RegistrarEvento(connectionString, quien,
                             "INSERT", "USUARIOS", "Usuario_ID=" + usuarioId,
                             "ChoferID=" + chofer.Chofer_ID + ", Email=" + email + ", Rol=chofer");
 
@@ -698,11 +765,10 @@ namespace WebApi_TransporteSanchez.Controllers
             }
             catch (DbEntityValidationException ex)
             {
-                var validationErrors = new List<string>();
-                foreach (var validationResult in ex.EntityValidationErrors)
-                    foreach (var error in validationResult.ValidationErrors)
-                        validationErrors.Add("Property: " + error.PropertyName + ", Error: " + error.ErrorMessage);
-                return Content(HttpStatusCode.BadRequest, validationErrors);
+                var error = ex.EntityValidationErrors.SelectMany(e => e.ValidationErrors).FirstOrDefault();
+                if (error == null)
+                    return Content(HttpStatusCode.BadRequest, new { Message = "No se pudo guardar el chofer." });
+                return Content(HttpStatusCode.BadRequest, ErrorDeCampo(error.PropertyName, error.ErrorMessage));
             }
             catch (DbUpdateException ex)
             {
@@ -714,12 +780,12 @@ namespace WebApi_TransporteSanchez.Controllers
             }
         }
 
-
         // PUT: api/Choferes/{id}
+        [FiltroSesionSegura]
         public IHttpActionResult Put(int id, [FromBody] ChoferDto choferDto)
         {
             if (choferDto == null)
-                return Content(HttpStatusCode.BadRequest, new { PropertyName = "Chofer", ErrorMessage = "Completá los datos del chofer." });
+                return Content(HttpStatusCode.BadRequest, ErrorDeCampo("Chofer", "Completá los datos del chofer."));
 
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
@@ -728,18 +794,26 @@ namespace WebApi_TransporteSanchez.Controllers
 
             using (var db = new SGTLAuditContext(connectionString))
             {
+                var acceso = ValidarGestion(db);
+                if (acceso != null)
+                    return acceso;
+
                 var chofer = db.Set<CHOFERES>().Find(id);
 
                 if (chofer == null)
                     return NotFound();
 
-                var validationErrors = new List<object>();
-
                 if (chofer.EstadoChofer == "Eliminado")
-                    validationErrors.Add(new { PropertyName = "EstadoChofer", ErrorMessage = "No se puede editar un chofer eliminado." });
+                    return Content(HttpStatusCode.BadRequest, ErrorDeCampo("EstadoChofer", "No se puede editar un chofer eliminado."));
 
-                if (validationErrors.Any())
-                    return Content(HttpStatusCode.BadRequest, validationErrors);
+                var cuilNuevo = new string((choferDto.CUIL ?? "").Where(char.IsDigit).ToArray());
+                var cuilActual = new string((chofer.CUIL ?? "").Where(char.IsDigit).ToArray());
+                if (cuilNuevo != cuilActual)
+                {
+                    var errorCuil = ValidarCUIL(choferDto.CUIL);
+                    if (errorCuil != null)
+                        return Content(HttpStatusCode.BadRequest, ErrorDeCampo("CUIL", errorCuil));
+                }
 
                 bool crearUsuario = PideAcceso(choferDto.Acceso) && UsuarioDelChofer(db, id) == null;
                 string emailUsuario = null;
@@ -747,7 +821,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 {
                     var errorAcceso = ValidarAcceso(db, choferDto.Acceso, choferDto.Email, true, out emailUsuario);
                     if (errorAcceso != null)
-                        return Content(HttpStatusCode.BadRequest, new List<object> { errorAcceso });
+                        return Content(HttpStatusCode.BadRequest, errorAcceso);
                 }
 
                 chofer.DNI = choferDto.DNI;
@@ -761,11 +835,12 @@ namespace WebApi_TransporteSanchez.Controllers
                 chofer.LocID = choferDto.LocID;
                 chofer.Calle = choferDto.Calle;
                 chofer.AlturaCalle = choferDto.AlturaCalle?.Trim();
-                chofer.Fecha_Modi = choferDto.Fecha_Modi;
-                chofer.Usu_Modi = choferDto.Usu_Modi;
+                chofer.Fecha_Modi = DateTime.UtcNow;
+                chofer.Usu_Modi = Quien(db);
 
                 db.Entry(chofer).State = System.Data.Entity.EntityState.Modified;
 
+                var usuarioId = 0;
                 try
                 {
                     string nombreUsuario = null;
@@ -781,7 +856,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         {
                             try
                             {
-                                CrearUsuario(db, chofer, choferDto.Acceso, emailUsuario, choferDto.Usu_Modi);
+                                usuarioId = CrearUsuario(db, chofer, choferDto.Acceso, emailUsuario, Quien(db));
                                 nombreUsuario = choferDto.Acceso.Nombre_Usuario.Trim();
                             }
                             catch (Exception ex)
@@ -790,8 +865,8 @@ namespace WebApi_TransporteSanchez.Controllers
                                 if (sql != null && (sql.Number == 2601 || sql.Number == 2627))
                                 {
                                     if ((sql.Message ?? "").IndexOf("Email", StringComparison.OrdinalIgnoreCase) >= 0)
-                                        return Content(HttpStatusCode.BadRequest, new List<object> { new { PropertyName = "Email", ErrorMessage = "Ese e-mail ya está registrado en otro usuario." } });
-                                    return Content(HttpStatusCode.BadRequest, new List<object> { new { PropertyName = "Nombre_Usuario", ErrorMessage = "Ya existe un usuario con ese nombre de usuario." } });
+                                        return Content(HttpStatusCode.BadRequest, ErrorDeCampo("Email", "Ese e-mail ya está registrado en otro usuario."));
+                                    return Content(HttpStatusCode.BadRequest, ErrorDeCampo("Nombre_Usuario", "Ya existe un usuario con ese nombre de usuario."));
                                 }
                                 throw;
                             }
@@ -802,21 +877,18 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     if (nombreUsuario != null)
                     {
-                        var quien = (choferDto.Usu_Modi ?? "").Trim();
-                        if (quien.Length > 20)
-                            quien = quien.Substring(0, 20);
-                        SGTLAuditContext.RegistrarEvento(connectionString, quien, "INSERT", "USUARIOS",
-                            "ChoferID=" + chofer.Chofer_ID, "Email=" + emailUsuario + ", Rol=chofer (usuario creado al editar el chofer)");
+                        SGTLAuditContext.RegistrarEvento(connectionString, Quien(db), "INSERT", "USUARIOS",
+                            "Usuario_ID=" + usuarioId, "Email=" + emailUsuario + ", Rol=chofer (usuario creado al editar el chofer)");
                     }
 
                     return Ok(new { chofer.Chofer_ID, Usuario_Nombre = nombreUsuario });
                 }
                 catch (DbEntityValidationException ex)
                 {
-                    foreach (var validationResult in ex.EntityValidationErrors)
-                        foreach (var error in validationResult.ValidationErrors)
-                            validationErrors.Add(new { PropertyName = error.PropertyName, ErrorMessage = error.ErrorMessage });
-                    return Content(HttpStatusCode.BadRequest, validationErrors);
+                    var error = ex.EntityValidationErrors.SelectMany(e => e.ValidationErrors).FirstOrDefault();
+                    if (error == null)
+                        return Content(HttpStatusCode.BadRequest, new { Message = "No se pudo guardar el chofer." });
+                    return Content(HttpStatusCode.BadRequest, ErrorDeCampo(error.PropertyName, error.ErrorMessage));
                 }
                 catch (DbUpdateConcurrencyException)
                 {
@@ -829,23 +901,22 @@ namespace WebApi_TransporteSanchez.Controllers
             }
         }
 
-
         // PUT: api/Choferes/Eliminar/{id}
+        [FiltroSesionSegura]
         [HttpPut]
         [Route("api/Choferes/Eliminar/{id}")]
         public IHttpActionResult EliminarChofer(int id, [FromBody] EliminarChoferModel model)
         {
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(ModelState);
-            }
-
             string connectionString = ConnectionStringHelper.GetConnectionString("SGTLEntities");
 
             try
             {
                 using (var db = new SGTLAuditContext(connectionString))
                 {
+                    var acceso = ValidarGestion(db);
+                    if (acceso != null)
+                        return acceso;
+
                     var chofer = db.Set<CHOFERES>().Find(id);
 
                     if (chofer == null)
@@ -853,40 +924,29 @@ namespace WebApi_TransporteSanchez.Controllers
                         return NotFound();
                     }
 
-                    var validationErrors = new List<object>();
-
                     if (chofer.EstadoChofer == "Eliminado")
-                    {
-                        validationErrors.Add(new { PropertyName = "EstadoChofer", ErrorMessage = "El chofer ya se encuentra eliminado." });
-                    }
+                        return Content(HttpStatusCode.BadRequest, ErrorDeCampo("EstadoChofer", "El chofer ya se encuentra eliminado."));
 
                     if (chofer.EstadoChofer == "Activo")
-                    {
-                        validationErrors.Add(new { PropertyName = "EstadoChofer", ErrorMessage = "No se puede eliminar un chofer activo. Inactívelo primero." });
-                    }
-
-                    if (validationErrors.Any())
-                    {
-                        return Content(HttpStatusCode.BadRequest, validationErrors);
-                    }
+                        return Content(HttpStatusCode.BadRequest, ErrorDeCampo("EstadoChofer", "El chofer tiene que estar inactivo para eliminarlo."));
 
                     PrepararConexion(db);
 
                     using (var tx = db.Database.BeginTransaction(IsolationLevel.Serializable))
                     {
-                        DateTime fechaActual = DateTime.Now;
+                        var quien = Quien(db);
                         chofer.EstadoChofer = "Eliminado";
-                        chofer.Fecha_Modi = fechaActual;
-                        chofer.Usu_Modi = model.Usu_Modi;
+                        chofer.Fecha_Modi = DateTime.UtcNow;
+                        chofer.Usu_Modi = quien;
 
                         db.Configuration.ValidateOnSaveEnabled = false;
                         db.SaveChanges();
 
-                        var quien = (model.Usu_Modi ?? "").Trim();
-                        if (quien.Length > 20)
-                            quien = quien.Substring(0, 20);
+                        var usuarios = db.Database.SqlQuery<int>(
+                            "SELECT Usuario_ID FROM dbo.USUARIOS WHERE ChoferID = @id AND EstadoUsuario <> N'Inactivo'",
+                            new SqlParameter("@id", id)).ToList();
 
-                        var cuentas = db.Database.ExecuteSqlCommand(@"
+                        db.Database.ExecuteSqlCommand(@"
                     UPDATE dbo.USUARIOS
                     SET EstadoUsuario = N'Inactivo', Fecha_Modi = GETDATE(), Usu_Modi = @quien
                     WHERE ChoferID = @id AND EstadoUsuario <> N'Inactivo';",
@@ -895,9 +955,9 @@ namespace WebApi_TransporteSanchez.Controllers
 
                         tx.Commit();
 
-                        if (cuentas > 0)
+                        foreach (var usuarioId in usuarios)
                             SGTLAuditContext.RegistrarEvento(connectionString, quien, "UPDATE", "USUARIOS",
-                                "ChoferID=" + id, "EstadoUsuario: Activo -> Inactivo (se eliminó su chofer)");
+                                "Usuario_ID=" + usuarioId, "EstadoUsuario: Activo -> Inactivo (se eliminó su chofer)");
 
                         return Ok("El chofer fue eliminado correctamente.");
                     }
@@ -913,12 +973,10 @@ namespace WebApi_TransporteSanchez.Controllers
             }
             catch (DbEntityValidationException ex)
             {
-                var validationErrors = ex.EntityValidationErrors
-                    .SelectMany(e => e.ValidationErrors)
-                    .Select(e => new { e.PropertyName, e.ErrorMessage })
-                    .ToList();
-
-                return Content(HttpStatusCode.BadRequest, validationErrors);
+                var error = ex.EntityValidationErrors.SelectMany(e => e.ValidationErrors).FirstOrDefault();
+                if (error == null)
+                    return Content(HttpStatusCode.BadRequest, new { Message = "No se pudo guardar el chofer." });
+                return Content(HttpStatusCode.BadRequest, ErrorDeCampo(error.PropertyName, error.ErrorMessage));
             }
             catch (DbUpdateException ex)
             {
@@ -933,11 +991,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
         public class EliminarChoferModel
         {
-            [Required]
             public string Usu_Modi { get; set; }
         }
-
-
     }
-
 }
