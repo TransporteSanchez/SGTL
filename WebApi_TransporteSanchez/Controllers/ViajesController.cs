@@ -260,7 +260,7 @@ namespace WebApi_TransporteSanchez.Controllers
             return u.Length > 20 ? u.Substring(0, 20) : u;
         }
 
-        private static string EstadoActual(DbContext db, int id)
+        internal static string EstadoActual(DbContext db, int id)
         {
             return db.Database.SqlQuery<string>("SELECT Estado FROM VIAJES WHERE Viaje_ID=@id", P("@id", id)).FirstOrDefault();
         }

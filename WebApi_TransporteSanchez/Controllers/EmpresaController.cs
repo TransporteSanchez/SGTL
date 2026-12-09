@@ -124,7 +124,7 @@ VALUES
                 return Content(HttpStatusCode.InternalServerError, new { mensaje = "No se pudieron guardar los datos de la empresa. Probá de nuevo." });
             }
         }
-        private const string SqlGalpon = @"
+        internal const string SqlGalpon = @"
 SELECT TOP (1) g.Galpon_ID, g.ProvID, g.LocID, g.Calle, g.AlturaCalle, g.Fecha_Modi, g.Usu_Modi,
        pr.Nombre_Provincia AS NombreProvincia, l.Nombre_Localidad AS NombreLocalidad
 FROM dbo.GALPON g

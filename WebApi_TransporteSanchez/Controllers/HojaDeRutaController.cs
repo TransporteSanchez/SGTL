@@ -95,6 +95,8 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Camion { get; set; }
             public string Camion_Detalle { get; set; }
             public string Distancia_KM { get; set; }
+            public decimal? Km_Ida { get; set; }
+            public decimal? Km_Vuelta { get; set; }
             public string Num_Remito { get; set; }
             public string Num_de_Carga { get; set; }
             public string Num_Transporte { get; set; }
@@ -312,7 +314,8 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
                         "ISNULL(d.Descripcion,'') AS Destino, ISNULL(d.Calle,'') AS Destino_Calle, ISNULL(d.AlturaCalle,'') AS Destino_Altura, " +
                         "ISNULL(ld.Nombre_Localidad,'') AS Destino_Localidad, ISNULL(pd.Nombre_Provincia,'') AS Destino_Provincia, " +
                         "ISNULL(cam.Dominio,'') AS Camion, LTRIM(RTRIM(ISNULL(cam.Marca,'') + ' ' + ISNULL(cam.Modelo,''))) AS Camion_Detalle, " +
-                        "RTRIM(ISNULL(v.Distancia_KM,'')) AS Distancia_KM, RTRIM(ISNULL(v.Num_Remito,'')) AS Num_Remito, " +
+                        "RTRIM(ISNULL(v.Distancia_KM,'')) AS Distancia_KM, ki.Km AS Km_Ida, kv.Km AS Km_Vuelta, " +
+                        "RTRIM(ISNULL(v.Num_Remito,'')) AS Num_Remito, " +
                         "RTRIM(ISNULL(v.Num_de_Carga,'')) AS Num_de_Carga, RTRIM(ISNULL(v.Num_Transporte,'')) AS Num_Transporte, " +
                         "ISNULL(pf.Numero,'') AS EnProforma_Numero, ISNULL(pf.Estado,'') AS EnProforma_Estado " +
                         "FROM dbo.VIAJES v " +
@@ -324,23 +327,28 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
                         "LEFT JOIN dbo.LOCALIDADES ld ON ld.Loc_ID = d.LocID " +
                         "LEFT JOIN dbo.PROVINCIAS pd ON pd.Prov_ID = d.ProvID " +
                         "LEFT JOIN dbo.CAMIONES cam ON cam.Camion_ID = v.CamionID " +
+                        "OUTER APPLY (SELECT TOP (1) Galpon_ID FROM dbo.GALPON ORDER BY Galpon_ID) g " +
+                        "LEFT JOIN dbo.GALPON_KM ki ON ki.Galpon_ID = g.Galpon_ID AND ki.Tipo = 'Origen' AND ki.Lugar_ID = v.OrigenID " +
+                        "LEFT JOIN dbo.GALPON_KM kv ON kv.Galpon_ID = g.Galpon_ID AND kv.Tipo = 'Destino' AND kv.Lugar_ID = v.DestinoID " +
                         OUTER_APPLY_PROFORMA +
                         "WHERE v.ChoferID = @chofer" + where,
                         P("@chofer", choferVisto.Value), P("@hoy", hoy), P("@desde", desde)).ToList();
                     var hayMas = filas.Count > tope;
                     if (hayMas) filas = filas.Take(tope).ToList();
 
+                    var galpon = EnlacesMapa.DireccionGalpon(db);
                     var viajes = filas.Select(f =>
                     {
                         var dirOrigen = EnlacesMapa.Direccion(f.Origen_Calle, f.Origen_Altura, f.Origen_Localidad, f.Origen_Provincia);
                         var dirDestino = EnlacesMapa.Direccion(f.Destino_Calle, f.Destino_Altura, f.Destino_Localidad, f.Destino_Provincia);
                         var conDirecciones = SinPais(dirOrigen) != "" && SinPais(dirDestino) != "";
+                        var estadoViaje = string.IsNullOrEmpty(f.Estado) ? ViajesController.EstadoRegistrado : f.Estado;
                         return new
                         {
                             f.Viaje_ID,
                             f.Fecha_Inicio,
                             f.Fecha_Fin,
-                            Estado = string.IsNullOrEmpty(f.Estado) ? ViajesController.EstadoRegistrado : f.Estado,
+                            Estado = estadoViaje,
                             f.Tipo_Cliente,
                             f.Resultado_Entrega,
                             f.Fecha_Entrega,
@@ -350,10 +358,12 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
                             Origen_Direccion = SinPais(dirOrigen),
                             Destino = f.Destino.Trim(),
                             Destino_Direccion = SinPais(dirDestino),
-                            Maps_Url = conDirecciones ? EnlacesMapa.Recorrido(dirOrigen, dirDestino) : "",
+                            Maps_Url = conDirecciones ? EnlacesMapa.Recorrido(dirOrigen, dirDestino, galpon, estadoViaje) : "",
                             Camion = f.Camion.Trim(),
                             Camion_Detalle = f.Camion_Detalle,
                             f.Distancia_KM,
+                            f.Km_Ida,
+                            f.Km_Vuelta,
                             f.Num_Remito,
                             f.Num_de_Carga,
                             f.Num_Transporte,
@@ -382,7 +392,7 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
                     return Ok(new
                     {
                         Vinculado = true, Chofer = nombreChofer, Chofer_ID = choferVisto.Value, Solo_Lectura = soloLectura,
-                        Puede_Ver_Todas = sesion.PuedeVerTodas, Hoy = hoy,
+                        Puede_Ver_Todas = sesion.PuedeVerTodas, Hoy = hoy, Galpon = SinPais(galpon),
                         Cantidad_Proximos = cantidades.Proximos, Cantidad_Anteriores = cantidades.Anteriores,
                         Anio = anioPedido, Anios = anios, Hay_Mas = hayMas, Viajes = viajes
                     });
