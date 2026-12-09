@@ -34,19 +34,30 @@ function alCambiarKmManual() {
     resolverTarifaSegunKm();
 }
 
+function mostrarRecorridoCompleto(completo) {
+    campoViaje('rutaCompleta').classList.toggle('d-none', !completo);
+    campoViaje('rutaCompletaKm').textContent = completo
+        ? 'Con ida y vuelta al galpón: ' + SGTL.km(completo.km) + ' km' +
+            (completo.segundos ? ' · ' + SGTLGoogleMaps.textoDuracion(completo.segundos) : '') + '.'
+        : '';
+}
+
 function limpiarRutaViaje() {
     mapaViaje.limpiar();
     segundosRuta = null;
     conservarKmGuardado = false;
+    campoViaje('btnRecalcularRuta').disabled = true;
     usarDistanciaManual(false);
     mostrarKm('');
     avisoRuta('');
+    mostrarRecorridoCompleto(null);
     mensajeMapa('Elegí origen y destino para ver la ruta y la distancia.');
 }
 
 function calcularRutaViaje() {
     var origen = origenesData[campoViaje('origenSelect').value];
     var destino = destinosData[campoViaje('destinoSelect').value];
+    campoViaje('btnRecalcularRuta').disabled = !origen || !destino;
     if (!origen || !destino) return mensajeMapa('Elegí origen y destino para ver la ruta y la distancia.');
     mensajeMapa('Calculando la ruta…');
     mapaViaje.calcular(origen, destino).then(function (ruta) {
@@ -69,6 +80,7 @@ function mostrarRuta(ruta) {
     conservarKmGuardado = false;
     usarDistanciaManual(false);
     avisoRuta(ruta.aviso);
+    mostrarRecorridoCompleto(ruta.completo);
     if (campoViaje('fechaFin').value) formularioViaje.validar('fechaFin');
     if (conservar) {
         mostrarKm(guardados);
@@ -82,13 +94,14 @@ function mostrarRuta(ruta) {
 }
 
 function rutaViajeNoDisponible(motivo) {
-    var borrarKm = !conservarKmGuardado && !rutaFija();
+    var borrarKm = !conservarKmGuardado && !rutaFija() && !distanciaManual;
     mapaViaje.limpiar();
     if (borrarKm) campoViaje('distanciaKm').value = '';
     segundosRuta = null;
     conservarKmGuardado = false;
     mostrarKm(campoViaje('distanciaKm').value);
     avisoRuta('');
+    mostrarRecorridoCompleto(null);
     usarDistanciaManual(true, motivo);
     mensajeMapa(rutaFija() ? motivo : '', true);
     if (campoViaje('fechaFin').value) formularioViaje.validar('fechaFin');
