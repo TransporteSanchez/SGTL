@@ -2000,7 +2000,20 @@
                 'No se pudo cargar la pantalla. Recargá la página para volver a intentar.';
         }
     }
+    async function abrirPresupuestoDesdeEnlace() {
+        const valor = new URLSearchParams(window.location.search).get('abrir');
+        if (valor === null) return;
 
+        const id = Number(valor);
+        if (!/^[1-9]\d{0,9}$/.test(valor) ||
+            !Number.isSafeInteger(id) ||
+            id > 2147483647) {
+            SGTL.toastError('El enlace del presupuesto no es válido.');
+            return;
+        }
+
+        await abrirDetalle({ id: id });
+    }
     function iniciar() {
         inicializarApariencia();
         ordenListado = SGTL.tabla.habilitarOrden(
@@ -2330,10 +2343,10 @@
 
         limpiarRuta();
         invalidarImporte();
-
         window.permisoDePagina.then(() => {
             cargarCatalogos();
             buscar();
+            abrirPresupuestoDesdeEnlace();
         });
     }
 

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transporte Sánchez - Consultar informe de versión</title>
+    <link rel="shortcut icon" href="assets/static/images/logo/sgtl-icono.png" type="image/png">
+    <link rel="stylesheet" href="assets/compiled/css/app.css">
+    <link rel="stylesheet" href="assets/compiled/css/iconly.css">
+    <link rel="stylesheet" href="assets/static/css/sgtl.css">
+</head>
+
+<body data-documentacion="versiones">
+    <div id="app">
+        <div id="sidebar"></div>
+
+        <div id="main" class="layout-navbar navbar-fixed">
+            <header>
+                <nav class="navbar navbar-expand navbar-light navbar-top">
+                    <div class="container-fluid">
+                        <a href="#" class="burger-btn d-block" aria-label="Abrir menú">
+                            <i class="bi bi-justify fs-3" aria-hidden="true"></i>
+                        </a>
+                        <div id="header-container"></div>
+                    </div>
+                </nav>
+            </header>
+
+            <main class="page-heading">
+                <section class="section mx-3 mx-md-4 mt-4" aria-labelledby="tituloInformes">
+                    <div class="card rounded">
+                        <div class="card-header">
+                            <h1 id="tituloInformes" class="card-title h5 mb-1">
+                                <i class="bi bi-file-earmark-richtext me-2" aria-hidden="true"></i>Consultar informe de
+                                versión
+                            </h1>
+                            <p class="text-muted mb-0">
+                                Consultá los informes publicados de cada versión.
+                            </p>
+                        </div>
+
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-striped table-hover align-middle mb-0"
+                                    aria-labelledby="tituloInformes">
+                                    <thead class="text-nowrap">
+                                        <tr>
+                                            <th scope="col">Versión</th>
+                                            <th scope="col" class="text-center">Fecha</th>
+                                            <th scope="col" class="text-center">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="listaVersiones"></tbody>
+                                </table>
+                            </div>
+
+                            <div class="mt-4">
+                                <h2 id="tituloVista" class="h6 mb-3 d-none"></h2>
+
+                                <div id="mensaje" class="text-muted mb-3" role="status" aria-live="polite"></div>
+
+                                <div id="vistaDocumento" class="d-none">
+                                    <iframe id="pdfVista" class="sgtl-visor-pdf w-100 border"
+                                        title="Vista previa del informe de versión"></iframe>
+
+                                    <div class="d-flex justify-content-end mt-3">
+                                        <a id="descargarPdf" class="btn btn-primary" download="informe-version.pdf">
+                                            <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Descargar PDF
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+
+            <footer>
+                <div id="footer-container"></div>
+            </footer>
+        </div>
+    </div>
+
+    <script src="assets/extensions/perfect-scrollbar/perfect-scrollbar.min.js"></script>
+    <script src="assets/compiled/js/app.js"></script>
+    <script src="assets/static/js/components/sidebar.js"></script>
+    <script src="assets/static/js/sidebar-loader.js"></script>
+    <script src="assets/extensions/jquery/jqueryajax.js"></script>
+    <script src="assets/static/gestionContenido.js"></script>
+    <script src="assets/static/js/sgtl-ui.js"></script>
+    <script src="assets/static/js/header.js"></script>
+    <script src="assets/static/js/footer.js"></script>
+    <script src="assets/static/js/documentacion.js"></script>
+</body>
+
+</html>

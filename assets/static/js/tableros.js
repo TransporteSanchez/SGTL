@@ -121,7 +121,7 @@
                 return tablero && permitidos.indexOf(tablero.tema) !== -1;
             });
             armar(SGTLTableros.TEMAS.filter(function (tema) { return permitidos.indexOf(tema.id) !== -1; }));
-            SGTLDashboard.iniciar();
+            SGTLDashboard.iniciar(datos);
         }).catch(function (error) {
             document.getElementById('tablerosPaneles').innerHTML = '<p class="text-muted text-center py-4">' + SGTL.escapar(error.message) + '</p>';
         });
