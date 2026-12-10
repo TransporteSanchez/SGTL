@@ -26,49 +26,33 @@
     </div>
 </header>
 
-<div id="loading-redirect" style="
-    display: none;
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 1000;
-    text-align: center;
-">
-    <div class="spinner-border" role="status" style="width: 3rem; height: 3rem;">
-        <span class="visually-hidden">Cargando...</span>
-    </div>
-    <p style="margin-top: 10px;">Redirigiendo al login...</p>
-</div>
 <div class="modal fade" id="modalClave" tabindex="-1" aria-labelledby="tituloClave" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+        <form id="formClave" class="modal-content" novalidate>
             <div class="modal-header">
                 <h2 id="tituloClave" class="modal-title h5">Cambiar contraseña</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <form id="formClave" novalidate>
-                <div class="modal-body">
-                    <div id="avisoClave" class="alert alert-light-danger d-none" role="alert"></div>
-                    <div class="mb-3">
-                        <label for="claveActual" class="form-label">Contraseña actual <span class="text-danger">*</span></label>
-                        <input id="claveActual" type="password" class="form-control" autocomplete="current-password">
-                    </div>
-                    <div class="mb-3">
-                        <label for="claveNueva" class="form-label">Contraseña nueva <span class="text-danger">*</span></label>
-                        <input id="claveNueva" type="password" class="form-control" maxlength="20" autocomplete="new-password">
-                        <div class="form-text">De 8 a 20 caracteres, con al menos una letra y un número.</div>
-                    </div>
-                    <div>
-                        <label for="claveRepetir" class="form-label">Repetir contraseña nueva <span class="text-danger">*</span></label>
-                        <input id="claveRepetir" type="password" class="form-control" maxlength="20" autocomplete="new-password">
-                    </div>
+            <div class="modal-body">
+                <div id="avisoClave" class="alert alert-light-danger d-none" role="alert"></div>
+                <div class="mb-3">
+                    <label for="claveActual" class="form-label">Contraseña actual <span class="text-danger" aria-hidden="true">*</span></label>
+                    <input id="claveActual" type="password" class="form-control" autocomplete="current-password">
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" id="guardarClave" class="btn btn-primary">Guardar</button>
+                <div class="mb-3">
+                    <label for="claveNueva" class="form-label">Contraseña nueva <span class="text-danger" aria-hidden="true">*</span></label>
+                    <input id="claveNueva" type="password" class="form-control" maxlength="20" autocomplete="new-password">
+                    <div class="form-text">De 8 a 20 caracteres, con al menos una letra y un número.</div>
                 </div>
-            </form>
-        </div>
+                <div>
+                    <label for="claveRepetir" class="form-label">Repetir contraseña nueva <span class="text-danger" aria-hidden="true">*</span></label>
+                    <input id="claveRepetir" type="password" class="form-control" maxlength="20" autocomplete="new-password">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" id="guardarClave" class="btn btn-primary">Guardar</button>
+            </div>
+        </form>
     </div>
 </div>

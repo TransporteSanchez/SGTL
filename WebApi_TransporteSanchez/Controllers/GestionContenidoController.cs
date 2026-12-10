@@ -63,6 +63,7 @@ namespace WebApi_TransporteSanchez.Controllers
         }
 
         // GET: api/GestionContenido/1
+        [AllowAnonymous]
         public IHttpActionResult Get(int id)
         {
             try

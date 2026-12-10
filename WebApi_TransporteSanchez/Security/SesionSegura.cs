@@ -137,6 +137,7 @@ namespace WebApi_TransporteSanchez.Security
         }
     }
 
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false)]
     public sealed class FiltroSesionSegura : AuthorizationFilterAttribute
     {
         public override async Task OnAuthorizationAsync(HttpActionContext contexto, CancellationToken ct)

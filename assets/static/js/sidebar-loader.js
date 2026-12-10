@@ -147,7 +147,7 @@ function aplicarPermisos() {
   if (!username) return;
   permisosAplicados = true;
   fetch((window.SGTL ? SGTL.api : API_PERM) + '/Usuarios/MenusPermitidos', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } })
-    .then(function (r) { if (r.status === 401) irAlLogin(); if (!r.ok) throw new Error('perm'); return r.json(); })
+    .then(function (r) { if (r.status === 401) SGTL.mensajeError(r); if (!r.ok) throw new Error('perm'); return r.json(); })
     .then(function (data) {
       var rol = normalizaPerm(data.Rol);
       if (rol === 'admin') return conPermiso();

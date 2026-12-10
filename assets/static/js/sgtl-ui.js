@@ -76,6 +76,10 @@
 
     function mostrarAviso(tipo, mensaje) {
         var contenedor = contenedorAvisos();
+        var repetido = Array.prototype.some.call(contenedor.querySelectorAll('.sgtl-toast-texto'), function (texto) {
+            return texto.textContent === mensaje;
+        });
+        if (repetido) return;
         contenedor.insertAdjacentHTML('beforeend',
             '<div class="sgtl-toast sgtl-toast-' + tipo + '" role="' + (tipo === 'error' ? 'alert' : 'status') + '">' +
             '<div class="sgtl-toast-texto">' + escapar(mensaje) + '</div>' +
@@ -91,10 +95,15 @@
         return typeof valor === 'string' && valor.trim() ? valor.trim() : null;
     }
 
-    function cerrarSesion() {
+    var sesionCerrada = false;
+
+    function cerrarSesion(motivo) {
+        if (sesionCerrada) return;
+        sesionCerrada = true;
         CLAVES_SESION.forEach(function (clave) {
             try { localStorage.removeItem(clave); } catch (e) { }
         });
+        mostrarAviso('error', motivo);
         setTimeout(function () { window.location.href = 'Login.html'; }, 2500);
     }
 
@@ -102,8 +111,9 @@
         var estado = xhr && xhr.status;
         var datos = (xhr && xhr.responseJSON) || {};
         if (estado === 401) {
-            cerrarSesion();
-            return textoNoVacio(datos.Motivo) || 'Tu sesión venció. Volvé a iniciar sesión.';
+            var motivo = textoNoVacio(datos.Motivo) || 'Tu sesión venció. Volvé a iniciar sesión.';
+            cerrarSesion(motivo);
+            return motivo;
         }
         if (estado === 400 || estado === 409) {
             return textoNoVacio(datos.mensaje || datos.Mensaje || datos.Message || datos.message) || porDefecto;
@@ -250,6 +260,7 @@
         var aceptar = parte(ventana, 'aceptar');
 
         ventana.querySelector('#sgtlConfirmarTitulo').textContent = opciones.titulo || '';
+        ventana.querySelector('.modal-body').classList.toggle('d-none', !opciones.mensaje && !opciones.detalle && !motivo);
         parte(ventana, 'mensaje').textContent = opciones.mensaje || '';
         detalle.innerHTML = opciones.detalle || '';
         detalle.classList.toggle('d-none', !opciones.detalle);
@@ -305,6 +316,7 @@
                     error.textContent = (falla && falla.mensajeUsuario) ||
                         'No se pudo ' + (opciones.verbo || 'hacer la acción').toLowerCase() + '. Probá de nuevo.';
                     error.classList.remove('d-none');
+                    error.parentElement.classList.remove('d-none');
                 });
             }
 

@@ -24,14 +24,6 @@ function cerrarSesion() {
 }
 
 function setupUserInfo() {
-  const token = localStorage.getItem('token');
-
-  if (!token) {
-    document.getElementById('loading-redirect').style.display = 'flex';
-    window.location.replace('Login.html');
-    return;
-  }
-
   mostrarUsuario();
   colorDelMenu().then(color => {
     if (color) document.getElementById('userInitials').style.backgroundColor = color;
