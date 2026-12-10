@@ -100,6 +100,7 @@ function markActiveSidebarItem() {
               <li class="sidebar-item has-sub${soloAdmin}"><a href="#" class="sidebar-link"><i class="bi bi-gear"></i><span>Configuración</span></a><ul class="submenu"><li class="submenu-item"><a href="configuracion-email.html" class="submenu-link">Gestionar e-mail</a></li><li class="submenu-item"><a href="configuracion-whatsapp.html" class="submenu-link">Gestionar WhatsApp</a></li><li class="submenu-item"><a href="gestion-empresa.html" class="submenu-link">Gestionar empresa</a></li><li class="submenu-item"><a href="gestion-contenido.html" class="submenu-link" id="gestionarContenidoBtn">Gestionar contenido</a></li></ul></li>
               <li class="sidebar-item has-sub"><a href="#" class="sidebar-link"><i class="bi bi-people-fill"></i><span>Usuarios</span></a><ul class="submenu"><li class="submenu-item"><a href="listado-usuarios.html" class="submenu-link">Listar usuarios</a></li><li class="submenu-item"><a href="gestion-usuarios.html" class="submenu-link">Gestionar usuarios</a></li><li class="submenu-item"><a href="gestion-gruposypermisos.html" class="submenu-link">Gestionar grupos y permisos</a></li></ul></li>
               <li class="sidebar-item"><a href="gestion-auditoria.html" class="sidebar-link"><i class="bi bi-clipboard-data"></i><span>Auditoría</span></a></li>
+              <li class="sidebar-item has-sub"><a href="#" class="sidebar-link"><i class="bi bi-file-earmark-richtext"></i><span>Documentación</span></a><ul class="submenu"><li class="submenu-item"><a href="manual-usuario.html" class="submenu-link">Consultar manual de usuario</a></li><li class="submenu-item"><a href="informe-version.html" class="submenu-link">Consultar informe de versión</a></li></ul></li>
           </ul>
       </div>
   </div>`;
@@ -151,6 +152,7 @@ function aplicarPermisos() {
       var rol = normalizaPerm(data.Rol);
       if (rol === 'admin') return conPermiso();
       var permitidas = (data.Menus || []).map(function (m) { return MENU_TO_PAGE[normalizaPerm(m)]; }).filter(Boolean);
+      if (rol !== 'chofer') permitidas.push('manual-usuario.html', 'informe-version.html');
       filtrarSidebarPermisos(permitidas);
       guardaAccesoPagina(permitidas);
     })
@@ -181,8 +183,7 @@ function guardaAccesoPagina(permitidas) {
   var actual = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
   if (!actual || actual === 'login.html') return;
   if (permitidas.indexOf(actual) !== -1) return conPermiso();
-  if (permitidas.length) { window.location.replace(permitidas[0]); }
-  else { alert('No tenés pantallas asignadas. Contactá al administrador.'); }
+  window.location.replace(permitidas[0]);
 }
 
 function applySidebar(sidebarRoot, html) {
