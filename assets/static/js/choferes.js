@@ -242,14 +242,7 @@
             verbo: 'Eliminar',
             peligro: true,
             accion: function () {
-                return pedir('/' + chofer.Chofer_ID, 'GET', undefined, 'No se pudo revisar el estado del chofer.').then(function (vigente) {
-                    if (texto(vigente.EstadoChofer) !== 'Inactivo') {
-                        var error = new Error('Estado');
-                        error.mensajeUsuario = 'El chofer tiene que estar inactivo. Volvé a buscar para revisar su estado.';
-                        throw error;
-                    }
-                    return pedir('/Eliminar/' + chofer.Chofer_ID, 'PUT', undefined, 'No se pudo eliminar el chofer. Probá de nuevo.');
-                });
+                return pedir('/Eliminar/' + chofer.Chofer_ID, 'PUT', undefined, 'No se pudo eliminar el chofer. Probá de nuevo.');
             }
         }).then(function (hecho) {
             if (!hecho) return;
@@ -383,7 +376,7 @@
             var campo = sufijo && el(prefijo + sufijo);
             var form = prefijo === 'alta' ? '#altaForm' : '#editarForm';
             var aviso = prefijo === 'alta' ? '#altaAviso' : '#editarAviso';
-            var mensaje = datos.Message || datos.ErrorMessage || error.mensajeUsuario || 'No se pudo guardar el chofer. Probá de nuevo.';
+            var mensaje = datos.Message || error.mensajeUsuario || 'No se pudo guardar el chofer. Probá de nuevo.';
             if (!campo) return SGTL.avisoFormulario(aviso, mensaje);
             campo.dataset.errorRemoto = mensaje;
             validadorDe(prefijo === 'alta').validar(campo.id);
@@ -451,7 +444,7 @@
                 pedir(ruta, 'GET', undefined, 'No se pudo verificar el DNI.').then(function (respuesta) {
                     if (campo.value.trim() !== dni || respuesta.codigo !== 'DNI_registrado') return;
                     marcarRemoto(campo, alta, respuesta.mensaje);
-                });
+                }).catch(function () {});
             });
             el(prefijo + 'Usuario').addEventListener('blur', function () {
                 var campo = el(prefijo + 'Usuario');
@@ -465,7 +458,7 @@
                 }, 'No se pudo verificar el usuario.').then(function (respuesta) {
                     if (campo.value.trim() !== nombre || respuesta.Libre) return;
                     marcarRemoto(campo, alta, 'Ya existe un usuario con ese nombre de usuario.');
-                });
+                }).catch(function () {});
             });
         }
 

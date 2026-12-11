@@ -178,10 +178,9 @@ namespace WebApi_TransporteSanchez.Controllers
             return nombre.Length > 20 ? nombre.Substring(0, 20) : nombre;
         }
 
-        // ErrorMessage lo sigue leyendo la pantalla vieja. Message es el que lee SGTL.ajax.
         private static object ErrorDeCampo(string campo, string mensaje)
         {
-            return new { Message = mensaje, ErrorMessage = mensaje, PropertyName = campo };
+            return new { Message = mensaje, PropertyName = campo };
         }
 
         private static string ValidarCUIL(string cuil)
@@ -263,7 +262,7 @@ namespace WebApi_TransporteSanchez.Controllers
                                       Nombre = c.Nombre,
                                       Apellido = c.Apellido,
                                       TelefonoFijo = c.TelefonoFijo.Trim(),
-                                      TelefonoCelular = c.TelefonoCelular,
+                                      TelefonoCelular = c.TelefonoCelular.Trim(),
                                       Email = c.Email,
                                       ProvID = c.ProvID,
                                       LocID = c.LocID,
@@ -325,7 +324,7 @@ namespace WebApi_TransporteSanchez.Controllers
                                        Nombre = c.Nombre,
                                        Apellido = c.Apellido,
                                        TelefonoFijo = c.TelefonoFijo.Trim(),
-                                       TelefonoCelular = c.TelefonoCelular,
+                                       TelefonoCelular = c.TelefonoCelular.Trim(),
                                        Email = c.Email,
                                        ProvID = c.ProvID,
                                        LocID = c.LocID,
@@ -485,7 +484,7 @@ namespace WebApi_TransporteSanchez.Controllers
                             Nombre = c.Nombre,
                             Apellido = c.Apellido,
                             TelefonoFijo = c.TelefonoFijo.Trim(),
-                            TelefonoCelular = c.TelefonoCelular,
+                            TelefonoCelular = c.TelefonoCelular.Trim(),
                             Email = c.Email,
                             ProvID = c.ProvID,
                             LocID = c.LocID,
@@ -590,6 +589,9 @@ namespace WebApi_TransporteSanchez.Controllers
                 return BadRequest(ModelState);
             }
 
+            if (model == null || (model.EstadoChofer != "Activo" && model.EstadoChofer != "Inactivo"))
+                return Content(HttpStatusCode.BadRequest, ErrorDeCampo("EstadoChofer", "El estado tiene que ser Activo o Inactivo."));
+
             string connectionString = ConnectionStringHelper.GetConnectionString("SGTLEntities");
 
             try
@@ -652,7 +654,6 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             [Required]
             public string EstadoChofer { get; set; }
-            public string Usu_Modi { get; set; }
         }
 
         // GET: Validación DNI
@@ -660,13 +661,17 @@ namespace WebApi_TransporteSanchez.Controllers
         [Route("api/Choferes/ValidarDNI/{dni}/{id?}")]
         public IHttpActionResult GetDNIExists(string dni, int? id = null)
         {
+            var ingresado = (dni ?? "").Trim();
+            if (ingresado.Length < 7 || ingresado.Length > 8 || ingresado.Any(c => c < '0' || c > '9'))
+                return Content(HttpStatusCode.BadRequest, new { codigo = "DNI_invalido", mensaje = "Ingresá un DNI de 7 u 8 números." });
+
             try
             {
                 string connectionString = ConnectionStringHelper.GetConnectionString("SGTLEntities");
 
                 using (var db = new SGTLAuditContext(connectionString))
                 {
-                    var choferConDni = db.Set<CHOFERES>().FirstOrDefault(c => c.DNI == dni);
+                    var choferConDni = db.Set<CHOFERES>().FirstOrDefault(c => c.DNI.Trim() == ingresado);
 
                     if (choferConDni != null)
                     {
@@ -702,13 +707,12 @@ namespace WebApi_TransporteSanchez.Controllers
                     });
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 return Content(HttpStatusCode.InternalServerError, new
                 {
                     codigo = "error_verificacion",
-                    mensaje = "Error al verificar el DNI.",
-                    detalles = ex.Message
+                    mensaje = "No se pudo verificar el DNI."
                 });
             }
         }
@@ -759,7 +763,7 @@ namespace WebApi_TransporteSanchez.Controllers
                             Nombre = choferDto.Nombre,
                             Apellido = choferDto.Apellido,
                             TelefonoFijo = choferDto.TelefonoFijo?.Trim(),
-                            TelefonoCelular = choferDto.TelefonoCelular,
+                            TelefonoCelular = choferDto.TelefonoCelular?.Trim(),
                             Email = email,
                             ProvID = choferDto.ProvID,
                             LocID = choferDto.LocID,
@@ -868,7 +872,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 chofer.Nombre = choferDto.Nombre;
                 chofer.Apellido = choferDto.Apellido;
                 chofer.TelefonoFijo = choferDto.TelefonoFijo?.Trim();
-                chofer.TelefonoCelular = choferDto.TelefonoCelular;
+                chofer.TelefonoCelular = choferDto.TelefonoCelular?.Trim();
                 chofer.Email = crearUsuario ? emailUsuario : choferDto.Email;
                 chofer.ProvID = choferDto.ProvID;
                 chofer.LocID = choferDto.LocID;
@@ -944,7 +948,7 @@ namespace WebApi_TransporteSanchez.Controllers
         [FiltroSesionSegura]
         [HttpPut]
         [Route("api/Choferes/Eliminar/{id}")]
-        public IHttpActionResult EliminarChofer(int id, [FromBody] EliminarChoferModel model)
+        public IHttpActionResult EliminarChofer(int id)
         {
             string connectionString = ConnectionStringHelper.GetConnectionString("SGTLEntities");
 
@@ -1026,11 +1030,6 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 return InternalServerError(ex);
             }
-        }
-
-        public class EliminarChoferModel
-        {
-            public string Usu_Modi { get; set; }
         }
     }
 }
