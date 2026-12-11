@@ -378,7 +378,7 @@ namespace WebApi_TransporteSanchez.Controllers
         // GET: api/Choferes/Buscar
         [HttpGet]
         [Route("api/Choferes/Buscar")]
-        public IHttpActionResult Buscar(string nombre = null, string apellido = null, string dni = null, string busqueda = null, string estadoChofer = null, DateTime? fechaDesde = null, DateTime? fechaHasta = null, int page = 1, int pageSize = 8)
+        public IHttpActionResult Buscar(string nombre = null, string apellido = null, string dni = null, string busqueda = null, string estadoChofer = null, DateTime? fechaDesde = null, DateTime? fechaHasta = null, int page = 1, int pageSize = 8, string orden = null, string direccion = null)
         {
             string connectionString = ConnectionStringHelper.GetConnectionString("SGTLEntities");
 
@@ -434,8 +434,47 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     var totalRecords = query.Count();
 
-                    var results = query
-                        .OrderByDescending(c => c.Chofer_ID)
+                    var campo = (orden ?? "").Trim();
+                    var descendente = string.Equals(direccion, "desc", StringComparison.OrdinalIgnoreCase);
+                    if (campo.Length == 0)
+                    {
+                        campo = "Fecha_Alta";
+                        if (string.IsNullOrEmpty(direccion)) descendente = true;
+                    }
+
+                    IOrderedQueryable<CHOFERES> ordenada;
+                    switch (campo)
+                    {
+                        case "DNI":
+                            // char(8): el largo real es el de los dígitos, sin los espacios de relleno.
+                            ordenada = descendente
+                                ? query.OrderByDescending(c => c.DNI.Trim().Length).ThenByDescending(c => c.DNI)
+                                : query.OrderBy(c => c.DNI.Trim().Length).ThenBy(c => c.DNI);
+                            break;
+                        case "Nombre":
+                            ordenada = descendente
+                                ? query.OrderByDescending(c => c.Nombre)
+                                : query.OrderBy(c => c.Nombre);
+                            break;
+                        case "Apellido":
+                            ordenada = descendente
+                                ? query.OrderByDescending(c => c.Apellido)
+                                : query.OrderBy(c => c.Apellido);
+                            break;
+                        case "EstadoChofer":
+                            ordenada = descendente
+                                ? query.OrderByDescending(c => c.EstadoChofer)
+                                : query.OrderBy(c => c.EstadoChofer);
+                            break;
+                        default:
+                            ordenada = descendente
+                                ? query.OrderByDescending(c => c.Fecha_Alta)
+                                : query.OrderBy(c => c.Fecha_Alta);
+                            break;
+                    }
+
+                    var results = ordenada
+                        .ThenBy(c => c.Chofer_ID)
                         .Skip((page - 1) * pageSize)
                         .Take(pageSize)
                         .Select(c => new ChoferDto

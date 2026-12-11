@@ -2,14 +2,15 @@
     'use strict';
 
     var gestion = document.body.dataset.choferes === 'gestion';
-    var COLUMNAS = 7;
+    var COLUMNAS = 6;
     var pagina = 1;
     var tamanio = 15;
     var aplicados = {};
     var visibles = [];
     var pedido = 0;
-    var detalle = 0;
+    var detalle = 0;    
     var abrirEditar = function () {};
+    var orden;
 
     function el(id) {
         return document.getElementById(id);
@@ -77,7 +78,7 @@
             url: SGTL.api + '/Choferes/Buscar',
             type: 'GET',
             cache: false,
-            data: Object.assign({ page: numero, pageSize: cantidad }, aplicados)
+            data: Object.assign({ page: numero, pageSize: cantidad }, aplicados, orden.parametros())
         }, mensaje);
     }
 
@@ -108,11 +109,10 @@
 
     function fila(chofer) {
         return '<tr>' +
-            '<td class="text-center">' + SGTL.escapar(chofer.Chofer_ID) + '</td>' +
-            '<td class="text-center text-nowrap">' + SGTL.escapar(fechaRegistro(chofer.Fecha_Alta) || '—') + '</td>' +
+            '<td>' + SGTL.escapar(texto(chofer.DNI) || '—') + '</td>' +
             '<td>' + SGTL.escapar(texto(chofer.Nombre) || '—') + '</td>' +
             '<td>' + SGTL.escapar(texto(chofer.Apellido) || '—') + '</td>' +
-            '<td>' + SGTL.escapar(texto(chofer.DNI) || '—') + '</td>' +
+            '<td class="text-center text-nowrap">' + SGTL.escapar(fechaRegistro(chofer.Fecha_Alta) || '—') + '</td>' +
             '<td class="text-center">' + SGTL.estado(chofer.EstadoChofer) + '</td>' +
             '<td class="text-center text-nowrap">' + acciones(chofer) + '</td></tr>';
     }
@@ -183,13 +183,13 @@
                 return;
             }
             SGTL.descargarCSV('Listado_Choferes.csv', [
-                'ID', 'DNI', 'CUIL', 'Nombre', 'Apellido',
+                'DNI', 'CUIL', 'Nombre', 'Apellido',
                 'Teléfono particular', 'Teléfono celular', 'E-mail',
                 'Provincia', 'Localidad', 'Calle', 'Altura', 'Estado',
                 'Fecha de alta', 'Usuario de alta', 'Fecha de modificación', 'Usuario de modificación'
             ], filas.map(function (chofer) {
                 return [
-                    chofer.Chofer_ID, texto(chofer.DNI), texto(chofer.CUIL),
+                    texto(chofer.DNI), texto(chofer.CUIL),
                     texto(chofer.Nombre), texto(chofer.Apellido),
                     texto(chofer.TelefonoFijo), texto(chofer.TelefonoCelular), texto(chofer.Email),
                     texto(chofer.Nombre_Provincia), texto(chofer.Nombre_Localidad),
@@ -655,6 +655,10 @@
         el('detalleChofer').addEventListener('hidden.bs.modal', function () {
             detalle++;
         });
+        orden = SGTL.tabla.habilitarOrden('#tablaChoferes', function () {
+            pagina = 1;
+            cargar();
+        }, { orden: 'Fecha_Alta', direccion: 'desc' });
         buscar();
     }
 
