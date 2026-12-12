@@ -30,6 +30,24 @@
         }).catch(function (error) { delete recursos[nombre]; throw error; });
         return recursos[nombre];
     }
+    function territorio(geo) {
+        return {
+            type: 'FeatureCollection',
+            features: geo.features.map(function (f) {
+                if (Number(f.properties.prov_id) !== 22 || !f.geometry) return f;
+                var partes = f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates];
+                var utiles = partes.filter(function (poly) {
+                    var sur = 90, este = -180;
+                    poly[0].forEach(function (p) {
+                        if (p[1] < sur) sur = p[1];
+                        if (p[0] > este) este = p[0];
+                    });
+                    return sur > -56 && este < -63;
+                });
+                return { type: 'Feature', properties: f.properties, geometry: { type: 'MultiPolygon', coordinates: utiles } };
+            })
+        };
+    }
     function quitarMapa(e) {
         if (e.mapa) { e.mapa.remove(); e.mapa = null; }
     }
@@ -254,14 +272,14 @@
             if (token !== e.token || !contenedor.isConnected || e.bloqueado) return;
             if (!contenedor.offsetWidth) { e.pendiente = true; return; }
             if (!window.L) throw new Error('Mapa no disponible');
-            var geo = recibidos[0], coordenadas = recibidos[1];
+            var geo = territorio(recibidos[0]), coordenadas = recibidos[1];
             e.coordenadas = coordenadas;
             // El mapa puede destruirse al cambiar de medida antes de terminar una transición.
             e.mapa = L.map(contenedor, { attributionControl: false, scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false });
             e.mapa.setView([-38.4, -63.6], 4);
             var porId = Object.create(null), provincia;
             if (!localidades) e.filas.forEach(function (f) { porId[f.id] = f; });
-            L.geoJSON(geo, {
+            var capaMapa = L.geoJSON(geo, {
                 style: function (f) {
                     var fila = porId[f.properties.prov_id];
                     return { className: clase(e, fila) + (e.tipo === 'destinos' && !localidades && fila ? ' dash-mapa-activa' : '') };
@@ -295,7 +313,8 @@
             }
             nodo(e, 'ubicacion').textContent = sinUbicacion ? entero.format(sinUbicacion) +
                 (e.tipo === 'balance' ? ' extremos de viaje' : ' viajes') + ' sin ubicación en el mapa. Siguen incluidos en la tabla.' : '';
-            var limites = provincia ? provincia.getBounds() : puntos.length ? L.latLngBounds(puntos) : L.latLngBounds([[-55.2, -73.6], [-21.7, -53.5]]);
+            var marco = capaMapa.getBounds();
+            var limites = provincia ? provincia.getBounds() : puntos.length ? L.latLngBounds(puntos) : (marco.isValid() ? marco : L.latLngBounds([[-55.2, -73.6], [-21.7, -53.5]]));
             e.mapa.fitBounds(limites, { padding: [20, 20], maxZoom: 9, animate: false });
         }).catch(function () {
             if (token !== e.token || !contenedor.isConnected || e.bloqueado) return;
