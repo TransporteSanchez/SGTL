@@ -930,7 +930,7 @@ IF @@ROWCOUNT<>1
 UPDATE v SET Estado=CASE WHEN ISNULL(v.Falso_Flete,0)=1 AND v.Resultado_Entrega IS NULL THEN 'Sin_carga'
                          WHEN EXISTS (SELECT 1 FROM dbo.CLIENTES c WHERE c.Cliente_ID=v.ClienteID AND c.Tipo_Cliente='Con_plataforma')
                          THEN 'Listo_para_facturar' ELSE 'Entregado' END,
-             Usu_Modi=LEFT(@nombreUsuario,20),Fecha_Modi=GETDATE()
+             Usu_Modi=LEFT(@nombreUsuario,20),Fecha_Modi=" + HoraArgentina.Sql + @"
 FROM dbo.VIAJES v
 WHERE v.Estado='Facturado' AND (EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv WHERE pv.ProformaID=@proforma AND pv.ViajeID=v.Viaje_ID)
     OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE pd WHERE pd.Proforma_ID=@proforma
@@ -938,12 +938,12 @@ WHERE v.Estado='Facturado' AND (EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv WH
 
 DELETE FROM dbo.PROFORMAS_VIAJES WHERE ProformaID=@proforma;
 
-UPDATE dbo.PROFORMAS SET Estado='Anulada',Usu_Modi=@nombreUsuario,Fecha_Modi=GETDATE() WHERE Proforma_ID=@proforma;
+UPDATE dbo.PROFORMAS SET Estado='Anulada',Usu_Modi=@nombreUsuario,Fecha_Modi=" + HoraArgentina.Sql + @" WHERE Proforma_ID=@proforma;
 
 INSERT dbo.AUDITORIA
  (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen)
 VALUES
- (GETDATE(),@nombreUsuario,'ANULAR','PROFORMAS',@claveProforma,'Estado=Facturada',@detalleProforma,'Cuenta Corriente');",
+ (" + HoraArgentina.Sql + @",@nombreUsuario,'ANULAR','PROFORMAS',@claveProforma,'Estado=Facturada',@detalleProforma,'Cuenta Corriente');",
                                     connection, transaction))
                                 {
                                     string motivo = "Crédito cancelatorio " + Numero(request.Tipo, letra, sucursal, correlativo) + ": " + request.Concepto;
@@ -962,7 +962,7 @@ VALUES
 INSERT dbo.AUDITORIA
  (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen)
 VALUES
- (GETDATE(),@nombreUsuario,'EMITIR','COMPROBANTES',@claveAuditoria,NULL,@detalleAuditoria,'Cuenta Corriente');",
+ (" + HoraArgentina.Sql + @",@nombreUsuario,'EMITIR','COMPROBANTES',@claveAuditoria,NULL,@detalleAuditoria,'Cuenta Corriente');",
                                 connection, transaction))
                             {
                                 command.Parameters.AddRange(new[]
@@ -1137,7 +1137,7 @@ VALUES (@cliente,@credito,'C',@deuda,'D',@importe,@fecha,1,@usuario);", connecti
                                 using (var command = new SqlCommand(@"
 INSERT dbo.AUDITORIA
  (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen)
-VALUES (GETDATE(),@usuario,'IMPUTAR','COMPROBANTES',@clave,@anterior,@nuevo,'Cuenta Corriente');",
+VALUES (" + HoraArgentina.Sql + @",@usuario,'IMPUTAR','COMPROBANTES',@clave,@anterior,@nuevo,'Cuenta Corriente');",
                                     connection, transaction))
                                 {
                                     command.Parameters.AddRange(new[]

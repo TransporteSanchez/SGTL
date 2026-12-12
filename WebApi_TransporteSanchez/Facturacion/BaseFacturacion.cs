@@ -36,7 +36,7 @@ namespace WebApi_TransporteSanchez.Facturacion
 
         internal static DateTime FechaArgentina()
         {
-            return TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Argentina Standard Time").Date;
+            return HoraArgentina.Ahora().Date;
         }
 
         internal static UsuarioAcceso Autorizar(HttpRequestMessage request, SqlConnection conexion, SqlTransaction transaccion,

@@ -330,7 +330,7 @@
         '<td class="text-center text-nowrap">' + fecha(v.Fecha) + '</td>' +
         '<td>' + esc(v.Origen) + ' → ' + esc(v.Destino) + '</td>' +
         '<td class="text-center text-nowrap">' + SGTL.conInfo(SGTL.estado(String(v.Estado || '').replace(/_/g, ' ')), falta(v)) + '</td>' +
-        '<td class="text-center">' + botonViaje(v.ViajeID) + '</td>' +
+        '<td>' + botonViaje(v.ViajeID) + '</td>' +
         '</tr>';
     }).join('');
     caja.innerHTML =
@@ -338,7 +338,7 @@
       '<summary class="small">' + plural(viajes.length, 'viaje', 'viajes') + ' sin proforma para tildar en ' + p +
       (conFaltantes ? ' <span class="badge rounded-pill estado-amarillo ms-1">' + plural(conFaltantes, 'con números faltantes', 'con números faltantes') + '</span>' : '') + '</summary>' +
       '<div class="table-responsive mt-2"><table class="table table-sm table-striped table-hover sgtl-tabla-compacta mb-0"><thead><tr>' +
-      '<th>' + esc(r.Dato.charAt(0).toUpperCase() + r.Dato.slice(1)) + '</th><th class="text-center">Fecha</th><th class="sgtl-col-texto">Ruta</th><th class="text-center">Estado</th><th class="text-center">Acciones</th>' +
+      '<th>' + esc(r.Dato.charAt(0).toUpperCase() + r.Dato.slice(1)) + '</th><th class="text-center">Fecha</th><th class="sgtl-col-texto">Ruta</th><th class="text-center">Estado</th><th>Acciones</th>' +
       '</tr></thead><tbody>' + filas + '</tbody></table></div>' +
       '</details>';
   }
@@ -588,7 +588,7 @@
       '<td class="text-end text-nowrap">' + (l.Diferencia ? pesos(l.Diferencia) : '') + '</td>' +
       '<td class="text-end text-nowrap">' + (l.Adicionales ? pesos(l.Adicionales) : '') + '</td>' +
       '<td class="sgtl-col-resultado">' + resultado + '</td>' +
-      '<td class="text-center">' + accion + '</td>' +
+      '<td>' + accion + '</td>' +
       '</tr>';
   }
 
@@ -617,7 +617,7 @@
     }).join('');
     return '<div class="sgtl-tabla-tarjeta mb-3"><div class="table-responsive"><table class="table table-striped table-hover align-middle sgtl-tabla-control"><thead><tr>' +
       '<th>Transporte</th><th class="text-center">Fecha</th><th class="sgtl-col-ruta">Ruta</th><th class="text-end">Importe ' + p + '</th><th class="text-end">Importe SGTL</th>' +
-      '<th class="text-end">Diferencia</th><th class="text-end">Adicionales</th><th class="sgtl-col-resultado">Resultado</th><th class="text-center">Acciones</th>' +
+      '<th class="text-end">Diferencia</th><th class="text-end">Adicionales</th><th class="sgtl-col-resultado">Resultado</th><th>Acciones</th>' +
       '</tr></thead>' + cuerpo + '</table></div></div>';
   }
 

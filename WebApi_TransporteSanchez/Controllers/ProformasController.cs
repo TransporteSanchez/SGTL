@@ -134,7 +134,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 P("@subtotal", p.Subtotal), P("@descuentos", p.Descuentos), P("@neto", p.SubtotalNeto),
                 P("@iva", p.IVA), P("@otros", p.OtrosImpuestos), P("@total", p.TotalGeneral),
                 P("@cantviajes", (p.Detalle != null ? p.Detalle.Count : 0).ToString()),
-                P("@fdesde", p.FechaDesde ?? DateTime.Today), P("@fhasta", p.FechaHasta ?? p.FechaDesde ?? DateTime.Today)
+                P("@fdesde", p.FechaDesde ?? HoraArgentina.Ahora().Date), P("@fhasta", p.FechaHasta ?? p.FechaDesde ?? HoraArgentina.Ahora().Date)
             };
         }
 
@@ -191,7 +191,7 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 db.Database.ExecuteSqlCommand(
                     "INSERT INTO AUDITORIA (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen) " +
-                    "VALUES (GETDATE(),@u,@a,'PROFORMAS',@k,@ant,@nue,NULL)",
+                    "VALUES (" + HoraArgentina.Sql + ",@u,@a,'PROFORMAS',@k,@ant,@nue,NULL)",
                     P("@u", usuario), P("@a", accion), P("@k", "Proforma_ID=" + id), P("@ant", ant), P("@nue", nue));
             }
             catch { }
@@ -293,7 +293,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     var ps = ParamsNegocio(p);
                     ps.Add(P("@usualta", usuario));
                     string sql = "INSERT INTO PROFORMAS (" + COLS + ",Estado,FechaCreacion,Usu_Alta,Fecha_Alta) " +
-                                 "OUTPUT INSERTED.Proforma_ID VALUES (" + VALS + ",'Borrador',GETDATE(),@usualta,GETDATE())";
+                                 "OUTPUT INSERTED.Proforma_ID VALUES (" + VALS + ",'Borrador'," + HoraArgentina.Sql + ",@usualta," + HoraArgentina.Sql + ")";
                     int nuevoId = db.Database.SqlQuery<int>(sql, ps.ToArray()).First();
                     InsertarDetalle(db, nuevoId, p.Detalle);
                     ReservarViajes(db, nuevoId, usuario, viajes);
@@ -334,7 +334,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     var ps = ParamsNegocio(p);
                     ps.Add(P("@usumodi", usuario));
                     ps.Add(P("@id", id));
-                    db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET " + SETS + ",Usu_Modi=@usumodi,Fecha_Modi=GETDATE() WHERE Proforma_ID=@id", ps.ToArray());
+                    db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET " + SETS + ",Usu_Modi=@usumodi,Fecha_Modi=" + HoraArgentina.Sql + " WHERE Proforma_ID=@id", ps.ToArray());
                     InsertarDetalle(db, id, p.Detalle);
                     ReservarViajes(db, id, usuario, viajes);
                     DatosClienteProforma.ActualizarProforma(db, id);
@@ -442,7 +442,7 @@ FROM dbo.VIAJES WHERE Viaje_ID IN (" + string.Join(",", viajeIds) + ")", P("@pro
                     string numero = "PF-" + n.ToString("D8");
                     string usu = body != null ? body.Usuario : null;
                     db.Database.ExecuteSqlCommand(
-                        "UPDATE PROFORMAS SET Numero=@num, Estado='Generada', FechaEmision=ISNULL(FechaEmision,GETDATE()), Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Proforma_ID=@id",
+                        "UPDATE PROFORMAS SET Numero=@num, Estado='Generada', FechaEmision=ISNULL(FechaEmision," + HoraArgentina.Sql + "), Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Proforma_ID=@id",
                         P("@num", numero), P("@u", usu), P("@id", id));
                     Auditar(db, usu, "GENERAR", id, "Estado=Borrador", "Estado=Generada; Numero=" + numero);
                     return Ok(new { Proforma_ID = id, Numero = numero, Estado = "Generada", Message = "Proforma generada." });
@@ -497,7 +497,7 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
                         return Content(HttpStatusCode.BadRequest, new { error = "Solo se puede marcar como aceptada una proforma generada." });
                     if (FaltaConcepto(db, id))
                         return Content(HttpStatusCode.BadRequest, new { error = "Completá el concepto de cada línea de la proforma antes de aceptarla." });
-                    db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET Estado=@e, Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Proforma_ID=@id",
+                    db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET Estado=@e, Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Proforma_ID=@id",
                         P("@e", body.Estado.Trim()), P("@u", body.Usuario), P("@id", id));
                     Auditar(db, body.Usuario, "ESTADO", id, "Estado=" + est, "Estado=" + body.Estado.Trim());
                     return Ok(new { Proforma_ID = id, Estado = body.Estado.Trim(), Message = "Estado actualizado." });
@@ -551,7 +551,7 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
                     if (est != "Generada" && est != "Aceptada") return Content(HttpStatusCode.BadRequest, new { error = "La proforma ya está " + est.ToLower() + "." });
                     var usuario = body != null ? body.Usuario : null;
                     db.Database.ExecuteSqlCommand("DELETE FROM PROFORMAS_VIAJES WHERE ProformaID=@id", P("@id", id));
-                    db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET Estado='Anulada', Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Proforma_ID=@id",
+                    db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET Estado='Anulada', Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Proforma_ID=@id",
                         P("@u", usuario), P("@id", id));
                     int recalculados = TarifarioRevisar.AlAnularProforma(db, id, usuario).Count;
                     Auditar(db, usuario, "ANULAR", id, "Estado=" + est, "Estado=Anulada");

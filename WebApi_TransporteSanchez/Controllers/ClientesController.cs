@@ -490,7 +490,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     const string sql = @"
                     UPDATE dbo.CLIENTES
-                    SET EstadoCliente = @activo, Fecha_Modi = GETUTCDATE(), Usu_Modi = LEFT(@usuario, 20)
+                    SET EstadoCliente = @activo, Fecha_Modi = " + HoraArgentina.Sql + @", Usu_Modi = LEFT(@usuario, 20)
                     WHERE Cliente_ID = @id AND (EstadoCliente IS NULL OR EstadoCliente <> @activo);
                     SET @filas = @@ROWCOUNT;";
                     var filas = new SqlParameter("@filas", SqlDbType.Int) { Direction = ParameterDirection.Output };

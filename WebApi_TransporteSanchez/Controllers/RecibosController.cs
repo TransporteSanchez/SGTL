@@ -445,7 +445,7 @@ VALUES (@cliente,@recibo,'C',@deuda,'D',@importe,@fecha,1,@usuario);", connectio
 INSERT dbo.AUDITORIA
  (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen)
 VALUES
- (GETDATE(),@nombreUsuario,'EMITIR','COMPROBANTES',@claveAuditoria,NULL,@detalleAuditoria,'Cuenta Corriente');",
+ (" + HoraArgentina.Sql + @",@nombreUsuario,'EMITIR','COMPROBANTES',@claveAuditoria,NULL,@detalleAuditoria,'Cuenta Corriente');",
                                 connection, transaction))
                             {
                                 command.Parameters.AddRange(new[]
@@ -684,7 +684,7 @@ WHERE ComprobanteID=@id;
 UPDATE dbo.CUENTA_CORRIENTE_MOVIMIENTOS SET FechaContable=@fecha
 WHERE ComprobanteID=@id AND Clase='EMISION';
 INSERT dbo.AUDITORIA (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen)
-VALUES (GETDATE(),@nombre,'EDITAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta Corriente');", connection, transaction))
+VALUES (" + HoraArgentina.Sql + @",@nombre,'EDITAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta Corriente');", connection, transaction))
                             {
                                 command.Parameters.AddRange(new[]
                                 {
@@ -767,7 +767,7 @@ VALUES (@id,@cliente,'REC','REVERSO','D',@total,@fecha,@concepto,@movimiento,@us
 UPDATE dbo.COMPROBANTES SET Estado='ANULADO',UsuarioAnulacionID=@usuario,
        FechaAnulacion=SYSUTCDATETIME(),MotivoAnulacion=@motivo WHERE Comprobante_ID=@id;
 INSERT dbo.AUDITORIA (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen)
-VALUES (GETDATE(),@nombre,'ANULAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta Corriente');", connection, transaction))
+VALUES (" + HoraArgentina.Sql + @",@nombre,'ANULAR','COMPROBANTES',@clave,NULL,@detalle,'Cuenta Corriente');", connection, transaction))
                             {
                                 command.Parameters.AddRange(new[]
                                 {

@@ -660,7 +660,7 @@
                     ? SGTL.botonInfo('urgente', SGTLCambiosTarifa.globo(cambiosPrecio), 'Ver qué cambió en el presupuesto #' + p.id)
                     : '') +
                 '</td>' +
-                '<td class="text-center text-nowrap">' +
+                '<td class="text-nowrap">' +
                 acciones +
                 '</td></tr>';
         }).join(''));

@@ -206,7 +206,7 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 db.Database.ExecuteSqlCommand(
                     "INSERT INTO AUDITORIA (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen) " +
-                    "VALUES (GETDATE(),@u,@a,'PROFORMAS',@k,@ant,@nue,NULL)",
+                    "VALUES (" + HoraArgentina.Sql + ",@u,@a,'PROFORMAS',@k,@ant,@nue,NULL)",
                     P("@u", usuario), P("@a", accion), P("@k", "Proforma_ID=" + id), P("@ant", ant), P("@nue", nue));
             }
             catch { }
@@ -435,11 +435,11 @@ WHERE Linea_ID=@linea;",
             db.Database.ExecuteSqlCommand(@"
 UPDATE dbo.PROFORMAS
 SET Subtotal=@sub, Descuentos=0, SubtotalNeto=@sub, IVA=@iva, OtrosImpuestos=0, TotalGeneral=@tot, ImporteTotal=@tot,
-    CantidadViajes=@cant, FechaDesde=@desde, FechaHasta=@hasta, Usu_Modi=@u, Fecha_Modi=GETDATE()
+    CantidadViajes=@cant, FechaDesde=@desde, FechaHasta=@hasta, Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + @"
 WHERE Proforma_ID=@id;",
                 P("@sub", subtotal), P("@iva", iva), P("@tot", subtotal + iva), P("@cant", lineas.Count.ToString()),
-                P("@desde", fechas.Count > 0 ? fechas.Min() : DateTime.Today),
-                P("@hasta", fechas.Count > 0 ? fechas.Max() : DateTime.Today),
+                P("@desde", fechas.Count > 0 ? fechas.Min() : HoraArgentina.Ahora().Date),
+                P("@hasta", fechas.Count > 0 ? fechas.Max() : HoraArgentina.Ahora().Date),
                 P("@u", usuario), P("@id", proformaId));
         }
 
@@ -643,7 +643,7 @@ VALUES
  (@cli,@moneda,@femision,@fvto,@razon,@nombre,@cuit,@condiva,@dir,
   @ciudad,@prov,@cp,@tel,@email,@contacto,@formapago,@plazopago,@validez,@observaciones,
   0,0,0,0,0,0,0,
-  '0',CAST(GETDATE() AS date),CAST(GETDATE() AS date),'Borrador',GETDATE(),@u,GETDATE(),'Plataforma',@pl,@num);",
+  '0',CAST(" + HoraArgentina.Sql + @" AS date),CAST(" + HoraArgentina.Sql + @" AS date),'Borrador'," + HoraArgentina.Sql + @",@u," + HoraArgentina.Sql + @",'Plataforma',@pl,@num);",
                             P("@cli", d.ClienteID), P("@moneda", string.IsNullOrWhiteSpace(d.Moneda) ? "ARS" : d.Moneda),
                             P("@femision", d.FechaEmision), P("@fvto", d.FechaVencimiento),
                             P("@razon", datosCliente.RazonSocial), P("@nombre", datosCliente.NombreComercial), P("@cuit", datosCliente.CUIT),
@@ -787,7 +787,7 @@ VALUES
                     db.Database.ExecuteSqlCommand(@"
 UPDATE dbo.PROFORMAS
 SET FormaPago=@formapago, PlazoPago=@plazopago, Validez=@validez, Observaciones=@observaciones,
-    Usu_Modi=@u, Fecha_Modi=GETDATE()
+    Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + @"
 WHERE Proforma_ID=@id AND Estado='Borrador';",
                         P("@formapago", limpio(d.FormaPago)), P("@plazopago", limpio(d.PlazoPago)), P("@validez", limpio(d.Validez)),
                         P("@observaciones", limpio(d.Observaciones)),
@@ -810,7 +810,7 @@ WHERE Proforma_ID=@id AND Estado='Borrador';",
             if (motivo == "") return Content(HttpStatusCode.BadRequest, new { error = "Completá el motivo del reclamo." });
             if (motivo.Length > 500) return Content(HttpStatusCode.BadRequest, new { error = "El motivo puede tener hasta 500 caracteres." });
             var usuario = string.IsNullOrWhiteSpace(d.Usuario) ? "sistema" : d.Usuario.Trim();
-            var fecha = (d.Fecha ?? DateTime.Today).Date;
+            var fecha = (d.Fecha ?? HoraArgentina.Ahora().Date).Date;
             var ordenes = (d.Lineas ?? new List<int>()).Where(o => o > 0).Distinct().ToList();
             try
             {
@@ -823,7 +823,7 @@ WHERE Proforma_ID=@id AND Estado='Borrador';",
                     using (var tx = db.Database.BeginTransaction())
                     {
                         db.Database.ExecuteSqlCommand(
-                            "UPDATE dbo.PROFORMAS SET Plataforma_Reclamo_Fecha=@f, Plataforma_Reclamo_Motivo=@m, Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Proforma_ID=@id",
+                            "UPDATE dbo.PROFORMAS SET Plataforma_Reclamo_Fecha=@f, Plataforma_Reclamo_Motivo=@m, Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Proforma_ID=@id",
                             P("@f", fecha), P("@m", motivo), P("@u", usuario), P("@id", id));
                         db.Database.ExecuteSqlCommand("UPDATE dbo.PROFORMA_PLATAFORMA_LINEA SET Reclamada=0 WHERE Proforma_ID=@id", P("@id", id));
                         var reclamadas = new List<string>();
@@ -863,7 +863,7 @@ WHERE Proforma_ID=@id AND Estado='Borrador';",
                     if (c == null) return NotFound();
                     if (!c.Plataforma_Reclamo_Fecha.HasValue) return Ok(ArmarControl(db, id));
                     db.Database.ExecuteSqlCommand(
-                        "UPDATE dbo.PROFORMAS SET Plataforma_Reclamo_Fecha=NULL, Plataforma_Reclamo_Motivo=NULL, Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Proforma_ID=@id; " +
+                        "UPDATE dbo.PROFORMAS SET Plataforma_Reclamo_Fecha=NULL, Plataforma_Reclamo_Motivo=NULL, Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Proforma_ID=@id; " +
                         "UPDATE dbo.PROFORMA_PLATAFORMA_LINEA SET Reclamada=0 WHERE Proforma_ID=@id;",
                         P("@u", usuario), P("@id", id));
                     Auditar(db, usuario, "RECLAMO", id, "Reclamo: " + c.Plataforma_Reclamo_Motivo, "Reclamo cerrado");
@@ -930,8 +930,8 @@ VALUES (@id,@orden,'',@concepto,@desc,1,'Adicional',@precio,0,@iva,@precio);",
                         string numero = "PF-" + n.ToString("D8");
                         db.Database.ExecuteSqlCommand(@"
 UPDATE dbo.PROFORMAS
-SET Numero=@num, Estado='Aceptada', FechaEmision=ISNULL(FechaEmision,GETDATE()),
-    Plataforma_Reclamo_Fecha=NULL, Plataforma_Reclamo_Motivo=NULL, Usu_Modi=@u, Fecha_Modi=GETDATE()
+SET Numero=@num, Estado='Aceptada', FechaEmision=ISNULL(FechaEmision," + HoraArgentina.Sql + @"),
+    Plataforma_Reclamo_Fecha=NULL, Plataforma_Reclamo_Motivo=NULL, Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + @"
 WHERE Proforma_ID=@id AND Estado='Borrador';
 UPDATE dbo.PROFORMA_PLATAFORMA_LINEA SET Reclamada=0 WHERE Proforma_ID=@id;", P("@num", numero), P("@u", usuario), P("@id", id));
 
@@ -941,11 +941,11 @@ UPDATE dbo.PROFORMA_PLATAFORMA_LINEA SET Reclamada=0 WHERE Proforma_ID=@id;", P(
                         foreach (var v in pasan)
                         {
                             db.Database.ExecuteSqlCommand(
-                                "UPDATE dbo.VIAJES SET Estado='Listo_para_facturar', Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Viaje_ID=@v AND Estado='Registrado'",
+                                "UPDATE dbo.VIAJES SET Estado='Listo_para_facturar', Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Viaje_ID=@v AND Estado='Registrado'",
                                 P("@u", UsuarioCorto(usuario)), P("@v", v));
                             db.Database.ExecuteSqlCommand(
                                 "INSERT INTO AUDITORIA (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen) " +
-                                "VALUES (GETDATE(),@u,'ESTADO','VIAJES',@k,'Estado=Registrado','Estado=Listo_para_facturar',@o)",
+                                "VALUES (" + HoraArgentina.Sql + ",@u,'ESTADO','VIAJES',@k,'Estado=Registrado','Estado=Listo_para_facturar',@o)",
                                 P("@u", usuario), P("@k", "Viaje_ID=" + v), P("@o", "Proforma de " + c.Plataforma + " " + c.Plataforma_Numero + " generada"));
                         }
 

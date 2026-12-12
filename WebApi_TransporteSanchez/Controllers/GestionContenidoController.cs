@@ -124,7 +124,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         return NotFound();
                     }
 
-                    var fechaModi = (value.Fecha_Modi != default(DateTime)) ? value.Fecha_Modi : DateTime.Now;
+                    var fechaModi = HoraArgentina.Ahora();
 
                     var actual = db.Database.SqlQuery<GestionContenidoDto>(
                         "SELECT GestionContenido_ID, Logo, ColorFondo, ColorBotonesMenu, ContenidoPiePagina, Fecha_Modi, Usu_Modi " +
@@ -160,7 +160,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                         db.Database.ExecuteSqlCommand(
                             "INSERT INTO AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen) " +
-                            "VALUES (GETDATE(), @usu, 'UPDATE', 'GESTION_CONTENIDO', @clave, @ant, @nue, NULL)",
+                            "VALUES (" + HoraArgentina.Sql + ", @usu, 'UPDATE', 'GESTION_CONTENIDO', @clave, @ant, @nue, NULL)",
                             new SqlParameter("@usu", (object)value.Usu_Modi ?? DBNull.Value),
                             new SqlParameter("@clave", "GestionContenido_ID=" + id),
                             new SqlParameter("@ant", (object)ToJson(antes) ?? DBNull.Value),

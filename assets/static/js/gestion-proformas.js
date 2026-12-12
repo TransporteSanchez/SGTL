@@ -313,7 +313,7 @@ function renderGrid(data) {
             '<td class="text-center text-nowrap">' + esc(fdate(x.Fecha)) + '</td>' +
             '<td>' + esc(x.UsuarioCreador || '—') + '</td>' +
             '<td class="text-center">' + SGTL.conInfo(badgeEstado(x.Estado), iconoCambioTarifa(x) || (window.ProformaPlataforma ? ProformaPlataforma.avisosListado(x) : '')) + '</td>' +
-            '<td class="text-center">' + accionesProforma(x) + '</td></tr>';
+            '<td>' + accionesProforma(x) + '</td></tr>';
     }).join(''));
     renderPag();
 }

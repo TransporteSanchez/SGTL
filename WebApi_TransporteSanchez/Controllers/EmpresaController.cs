@@ -66,14 +66,14 @@ OUTPUT INSERTED.Empresa_ID
 VALUES
     (@desde, @razon, @nombre, @cuit, @cond, @prov, @loc, @calle, @altura, @cp,
      @tel, @email, @logo,
-     CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Argentina Standard Time' AS datetime), @usu);";
+     " + HoraArgentina.Sql + @", @usu);";
         private const string SqlLocalidad = @"
 SELECT COUNT(*) FROM dbo.LOCALIDADES WHERE Loc_ID = @loc AND ProvID = @prov;";
         private const string SqlAuditoria = @"
 INSERT INTO dbo.AUDITORIA
     (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
 VALUES
-    (GETDATE(), @usu, 'INSERT', 'EMPRESA', @clave, @ant, @nue, @origen);";
+    (" + HoraArgentina.Sql + @", @usu, 'INSERT', 'EMPRESA', @clave, @ant, @nue, @origen);";
         private const int LargoMaximoLogo = 1500000;
         private static readonly Regex FormatoLogo = new Regex(
             @"^data:image/(png|jpeg|jpg|svg\+xml|webp|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=\r\n]+$",
@@ -136,11 +136,11 @@ IF @id IS NULL
     INSERT INTO dbo.GALPON (ProvID, LocID, Calle, AlturaCalle, Fecha_Modi, Usu_Modi)
     OUTPUT INSERTED.Galpon_ID
     VALUES (@prov, @loc, @calle, @altura,
-            CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Argentina Standard Time' AS datetime), @usu);
+            " + HoraArgentina.Sql + @", @usu);
 ELSE
     UPDATE dbo.GALPON
     SET ProvID = @prov, LocID = @loc, Calle = @calle, AlturaCalle = @altura,
-        Fecha_Modi = CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Argentina Standard Time' AS datetime), Usu_Modi = @usu
+        Fecha_Modi = " + HoraArgentina.Sql + @", Usu_Modi = @usu
     OUTPUT INSERTED.Galpon_ID
     WHERE Galpon_ID = @id;";
         [HttpGet, Route("galpon")]
@@ -247,7 +247,7 @@ END";
         {
             return new[]
             {
-        new SqlParameter("@desde", SqlDbType.Date) { Value = HoyArgentina() },
+        new SqlParameter("@desde", SqlDbType.Date) { Value = HoraArgentina.Ahora().Date },
         new SqlParameter("@razon", datos.Razon_Social),
         new SqlParameter("@nombre", (object)datos.Nombre_Comercial ?? DBNull.Value),
         new SqlParameter("@cuit", datos.CUIT),
@@ -262,18 +262,6 @@ END";
         new SqlParameter("@logo", SqlDbType.NVarChar, -1) { Value = (object)datos.Logo ?? DBNull.Value },
         new SqlParameter("@usu", usuario)
     };
-        }
-        private static DateTime HoyArgentina()
-        {
-            try
-            {
-                var zona = TimeZoneInfo.FindSystemTimeZoneById("Argentina Standard Time");
-                return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zona).Date;
-            }
-            catch (TimeZoneNotFoundException)
-            {
-                return DateTime.UtcNow.AddHours(-3).Date;
-            }
         }
         private static string Validar(EmpresaEntrada d)
         {

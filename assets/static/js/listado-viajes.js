@@ -5,7 +5,7 @@
         return '<tr>' + SGTLBusquedaViajes.primerasCeldas(viaje) +
             SGTLBusquedaViajes.celdaKm(viaje) +
             '<td class="text-center text-nowrap">' + SGTL.estadoViaje(viaje.Estado) + '</td>' +
-            '<td class="text-center">' + SGTL.accionesFila([SGTL.botonFila('ver', { id: viaje.Viaje_ID })]) + '</td></tr>';
+            '<td>' + SGTL.accionesFila([SGTL.botonFila('ver', { id: viaje.Viaje_ID })]) + '</td></tr>';
     }
 
     SGTLBusquedaViajes.iniciar({ columnas: 7, fila: fila });

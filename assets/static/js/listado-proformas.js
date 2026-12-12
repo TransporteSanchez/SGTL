@@ -33,7 +33,7 @@
             '<td class="text-end text-nowrap">' + SGTL.monto(proforma.Total) + '</td>' +
             '<td>' + SGTL.escapar(proforma.UsuarioCreador) + '</td>' +
             '<td class="text-center text-nowrap">' + SGTL.estado(proforma.Estado) + '</td>' +
-            '<td class="text-center">' +
+            '<td>' +
             SGTL.accionesFila([
                 SGTL.botonFila('ver', { id: proforma.Proforma_ID }),
                 SGTL.botonFila('pdf', { id: proforma.Proforma_ID, texto: 'Descargar PDF' }),

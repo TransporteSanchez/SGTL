@@ -355,7 +355,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         return Error(HttpStatusCode.Conflict, "Ese e-mail ya está registrado en otro usuario.", "email_duplicado");
                     var id = db.Database.SqlQuery<int>(@"INSERT INTO dbo.USUARIOS
                         (Nombre, Apellido, Nombre_Usuario, Contraseña, Email, Rol, EstadoUsuario, Fecha_Alta, Fecha_Modi, Usu_Alta, Usu_Modi, VersionSesion)
-                        OUTPUT INSERTED.Usuario_ID VALUES (@p0,@p1,@p2,@p3,@p4,@p5,@p6,GETDATE(),GETDATE(),@p7,@p7,0)",
+                        OUTPUT INSERTED.Usuario_ID VALUES (@p0,@p1,@p2,@p3,@p4,@p5,@p6," + HoraArgentina.Sql + @"," + HoraArgentina.Sql + @",@p7,@p7,0)",
                         entrada.Nombre, entrada.Apellido, entrada.Nombre_Usuario, ClavesSeguras.Crear(entrada.Contraseña),
                         (object)email ?? DBNull.Value, entrada.Rol, entrada.EstadoUsuario, UsuarioRegistro).Single();
                     AsignarGrupos(db, id, grupos);
@@ -408,7 +408,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     var anteriores = ObtenerValoresAuditoria(db, id);
                     db.Database.ExecuteSqlCommand(@"UPDATE dbo.USUARIOS SET Nombre=@p0, Apellido=@p1, Contraseña=@p2,
                         Email=@p3, Rol=@p4, ChoferID=CASE WHEN @p4='chofer' THEN ChoferID END, EstadoUsuario=@p5,
-                        Fecha_Modi=GETDATE(), Usu_Modi=@p6, VersionSesion=VersionSesion+@p7
+                        Fecha_Modi=" + HoraArgentina.Sql + @", Usu_Modi=@p6, VersionSesion=VersionSesion+@p7
                         WHERE Usuario_ID=@p8", entrada.Nombre, entrada.Apellido,
                         cambiaClave ? ClavesSeguras.Crear(entrada.Contraseña) : actual.Clave,
                         (object)email ?? DBNull.Value, entrada.Rol, entrada.EstadoUsuario, UsuarioRegistro, revocar ? 1 : 0, id);
@@ -439,7 +439,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         db.Database.ExecuteSqlCommand(
                             @"UPDATE dbo.USUARIOS
                             SET EstadoUsuario = @p0,
-                            Fecha_Modi = GETDATE(),
+                            Fecha_Modi = " + HoraArgentina.Sql + @",
                             Usu_Modi = @p1,
                             VersionSesion = VersionSesion + 1
                             WHERE Usuario_ID = @p2",
@@ -476,7 +476,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         return Error(HttpStatusCode.BadRequest, "La contraseña actual es incorrecta.");
                     var anteriores = ObtenerValoresAuditoria(db, actual.Usuario_ID);
                     db.Database.ExecuteSqlCommand(@"UPDATE dbo.USUARIOS SET Contraseña=@p0, VersionSesion=VersionSesion+1,
-                        Fecha_Modi=GETDATE(), Usu_Modi=@p1 WHERE Usuario_ID=@p2", ClavesSeguras.Crear(entrada.ContrasenaNueva), UsuarioRegistro, actual.Usuario_ID);
+                        Fecha_Modi=" + HoraArgentina.Sql + @", Usu_Modi=@p1 WHERE Usuario_ID=@p2", ClavesSeguras.Crear(entrada.ContrasenaNueva), UsuarioRegistro, actual.Usuario_ID);
                     var nuevos = ObtenerValoresAuditoria(db, actual.Usuario_ID);
                     tx.Commit();
                     Auditar("USUARIOS", "UPDATE", actual.Usuario_ID, anteriores, nuevos);

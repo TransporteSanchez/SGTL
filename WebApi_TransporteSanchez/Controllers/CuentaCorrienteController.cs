@@ -128,7 +128,7 @@ CROSS APPLY (SELECT CASE WHEN c.Tipo = 'REC' AND c.Estado = 'ANULADO' THEN c.Tot
 
         private static DateTime Hoy()
         {
-            return TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Argentina Standard Time").Date;
+            return HoraArgentina.Ahora().Date;
         }
 
         private static string Numero(string c)

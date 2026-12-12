@@ -62,7 +62,7 @@ namespace WebApi_TransporteSanchez
                     (Fecha, Usuario, Accion, Entidad, Clave,
                      Valores_Anteriores, Valores_Nuevos, Origen)
                   VALUES
-                    (GETDATE(), @usuario, @accion, @entidad, @clave,
+                    (" + HoraArgentina.Sql + @", @usuario, @accion, @entidad, @clave,
                      @anteriores, @detalle, @origen)",
                         P("@usuario", usuario),
                         P("@accion", accion),
@@ -160,7 +160,7 @@ namespace WebApi_TransporteSanchez
                 {
                     this.Database.ExecuteSqlCommand(
                         "INSERT INTO AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen) " +
-                        "VALUES (GETDATE(), @usuario, @accion, @entidad, @clave, @ant, @nue, @origen)",
+                        "VALUES (" + HoraArgentina.Sql + ", @usuario, @accion, @entidad, @clave, @ant, @nue, @origen)",
                         P("@usuario", c.Usuario),
                         P("@accion", c.Accion),
                         P("@entidad", c.Entidad),

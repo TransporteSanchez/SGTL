@@ -132,7 +132,7 @@ namespace WebApi_TransporteSanchez.Controllers
         private static string Cn() { return ConnectionStringHelper.GetConnectionString("SGTLEntities"); }
         private static SqlParameter P(string n, object v) { return new SqlParameter(n, v ?? DBNull.Value); }
 
-        private const string SQL_HOY = "CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Argentina Standard Time' AS date)";
+        private const string SQL_HOY = "CAST(" + HoraArgentina.Sql + " AS date)";
 
         private const string OUTER_APPLY_PROFORMA =
             "OUTER APPLY (SELECT TOP (1) p.Numero, p.Estado, p.Proforma_ID FROM dbo.PROFORMAS p " +
@@ -477,7 +477,7 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
             using (var db = new SGTLAuditContext(Cn()))
             {
                 db.Database.ExecuteSqlCommand(
-                    "UPDATE dbo.VIAJES SET Salida_Real = CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Argentina Standard Time' AS datetime), " +
+                    "UPDATE dbo.VIAJES SET Salida_Real = " + HoraArgentina.Sql + ", " +
                     "Salida_Latitud = @latitud, Salida_Longitud = @longitud WHERE Viaje_ID = @id",
                     P("@latitud", conLugar ? ubicacion.Latitud : null),
                     P("@longitud", conLugar ? ubicacion.Longitud : null),

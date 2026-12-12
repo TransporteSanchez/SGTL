@@ -530,7 +530,7 @@
             encabezadoMovimiento('comprobante', 'Comprobante') + encabezadoMovimiento('concepto', 'Concepto') +
             encabezadoMovimiento('fecha', 'Fecha', 'text-center') + encabezadoMovimiento('total', 'Total', 'text-end') +
             encabezadoMovimiento('cancelado', 'Cancelado', 'text-end') + encabezadoMovimiento('saldo', 'Saldo', 'text-end') +
-            '<th class="text-center">Estado</th><th class="text-center">Acciones</th></tr>';
+            '<th class="text-center">Estado</th><th>Acciones</th></tr>';
         ordenMovimientos = window.SGTL.tabla.habilitarOrden('#ccTabla', function () { cargarCuenta(1); },
             ordenMovimientos ? ordenMovimientos.parametros() : {});
         if (!movimientos.length) {
@@ -548,7 +548,7 @@
                 (mostrarCliente ? '<td>' + escapar(item.Cliente || '—') + '</td>' : '') + '<td class="cc-document">' + escapar(item.Comprobante) + '</td><td>' + escapar(item.Concepto) +
                 '</td><td class="text-center">' + fecha(item.Fecha) + '</td><td class="cc-money">' + dinero(item.Debe) + '</td><td class="cc-money cc-credit">' +
                 dinero(item.Cancelado) + '</td><td class="cc-money cc-debit fw-bold">' + dinero(item.Saldo) +
-                '</td><td class="text-center">' + badgeEstado(item.Estado) + '</td><td class="text-center">' +
+                '</td><td class="text-center">' + badgeEstado(item.Estado) + '</td><td>' +
                 accionesComprobante(item) + '</td></tr>';
             var saldoProgresivo = Number(item.Debe || 0);
             var filasAplicaciones = aplicaciones.map(function (aplicacion, posicion) {
@@ -565,7 +565,7 @@
                     '<td class="text-center cc-dato-aplicado">' + fecha(aplicacion.Fecha) + '</td>' +
                     '<td class="cc-money">—</td><td class="cc-money cc-credit">' + dinero(aplicacion.Importe) +
                     '</td><td class="cc-money fw-bold">' + dinero(saldoProgresivo) + '</td><td class="text-center">' +
-                    badgeEstado(aplicacion.Estado || 'Aplicado') + '</td><td class="text-center">' +
+                    badgeEstado(aplicacion.Estado || 'Aplicado') + '</td><td>' +
                     accionesComprobante(aplicacion) + '</td></tr>';
             }).join('');
             return filaPrincipal + filasAplicaciones;
@@ -588,7 +588,7 @@
         var mostrarCliente = esConsultaGeneral();
         porId('ccTablaCabecera').innerHTML = '<tr>' + (mostrarCliente ? '<th>Cliente</th>' : '') + '<th>Comprobante</th><th class="text-center">Emisión</th><th class="text-center">Vencimiento</th>' +
             '<th class="text-end">Importe original</th><th class="text-end">Aplicado</th><th class="text-end">Saldo pendiente</th>' +
-            '<th>Situación</th><th class="text-center">Estado</th><th class="text-center">Acciones</th></tr>';
+            '<th>Situación</th><th class="text-center">Estado</th><th>Acciones</th></tr>';
         if (!filas.length) {
             window.SGTL.tabla.vacia('#ccTablaCuerpo', mostrarCliente ? 10 : 9, textoTablaVacia());
             return;
@@ -598,7 +598,7 @@
                 '<td class="text-center">' + fecha(item.FechaVencimiento) + '</td><td class="cc-money">' + dinero(item.ImporteOriginal) + '</td>' +
                 '<td class="cc-money cc-credit">' + dinero(item.ImporteAplicado) + '</td><td class="cc-money cc-debit fw-bold">' +
                 dinero(item.SaldoPendiente) + '</td><td>' + escapar(item.Situacion) + '</td><td class="text-center">' + badgeEstado(item.Estado) + '</td>' +
-                '<td class="text-center">' + accionesComprobante(item) + '</td></tr>';
+                '<td>' + accionesComprobante(item) + '</td></tr>';
         }).join(''));
     }
     function totalPaginasActual() {

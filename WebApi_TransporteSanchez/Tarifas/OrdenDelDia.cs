@@ -501,7 +501,7 @@ WHERE p.Proforma_ID = @p AND p.Estado = 'Borrador'", P("@p", proformaId));
         {
             var hecho = new Aplicado { Actualizados = new List<Cambio>(), ParaRevisar = new List<Cambio>() };
             int cambioId = 0;
-            DateTime ahora = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Argentina Standard Time");
+            DateTime ahora = HoraArgentina.Ahora();
             string u20 = Recortar(usuario, 20), u50 = Recortar(usuario, 50);
 
             foreach (var c in plan.Cambios.Where(x => x.ImporteNuevo.HasValue))
@@ -516,7 +516,7 @@ WHERE p.Proforma_ID = @p AND p.Estado = 'Borrador'", P("@p", proformaId));
                     if (auditoriaEnTransaccion)
                         db.Database.ExecuteSqlCommand(
                             "INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen) " +
-                            "VALUES (GETDATE(), @usuario, N'UPDATE', N'VIAJES', @clave, NULL, @detalle, N'Orden del día')",
+                            "VALUES (" + HoraArgentina.Sql + ", @usuario, N'UPDATE', N'VIAJES', @clave, NULL, @detalle, N'Orden del día')",
                             P("@usuario", u20),
                             P("@clave", "Viaje_ID=" + i.Id),
                             P("@detalle", TextoAuditoria(c, plan.Causa)));

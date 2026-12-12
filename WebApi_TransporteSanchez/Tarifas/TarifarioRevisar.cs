@@ -104,7 +104,7 @@ namespace WebApi_TransporteSanchez.Tarifas
                 : "Presupuesto_ID = @id AND Tipo = N'Presupuesto'" + (soloParaReenviar ? " AND Vuelta_Nueva IS NULL" : "");
             return db.Database.ExecuteSqlCommand(
                 "UPDATE dbo.TARIFARIO_REVISAR SET Resuelto_Fecha = @f, Resuelto_Usuario = @u, Resuelto_Como = @como WHERE " + filtro + " AND Resuelto_Fecha IS NULL",
-                P("@f", AhoraArgentina()), P("@u", Recortar(usuario, 50)), P("@como", Recortar(como, 300)),
+                P("@f", HoraArgentina.Ahora()), P("@u", Recortar(usuario, 50)), P("@como", Recortar(como, 300)),
                 P("@id", revisarId > 0 ? revisarId : viajeId > 0 ? viajeId : presupuestoId));
         }
         public static List<Recalculado> AlAnularProforma(DbContext db, int proformaId, string usuario)
@@ -145,7 +145,7 @@ namespace WebApi_TransporteSanchez.Tarifas
                     {
                         db.Database.ExecuteSqlCommand(
                             "INSERT INTO AUDITORIA (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen) " +
-                            "VALUES (GETDATE(),@u,'UPDATE','VIAJES',@k,@ant,@nue,NULL)",
+                            "VALUES (" + HoraArgentina.Sql + ",@u,'UPDATE','VIAJES',@k,@ant,@nue,NULL)",
                             P("@u", Recortar(usuario, 20)), P("@k", "Viaje_ID=" + v.Viaje_ID),
                             P("@ant", "Importe " + TarifarioImpacto.Pesos(v.Importe)),
                             P("@nue", "Importe recalculado al anular la proforma, por un cambio de tarifa: " + TarifarioCalculo.Pesos(r.Importe)));
@@ -157,11 +157,6 @@ namespace WebApi_TransporteSanchez.Tarifas
                 Resolver(db, usuario, como, revisarId: v.Revisar_ID);
             }
             return recalculados;
-        }
-
-        private static DateTime AhoraArgentina()
-        {
-            return TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Argentina Standard Time");
         }
 
         private static string Recortar(string s, int max)

@@ -813,13 +813,13 @@ INSERT dbo.COMPROBANTES_PROFORMAS
 VALUES (@comprobante,@proforma,@cliente,@tipo,1,@usuario);
 
 UPDATE dbo.PROFORMAS
-SET Estado='Facturada',Usu_Modi=@nombreUsuario,Fecha_Modi=GETDATE()
+SET Estado='Facturada',Usu_Modi=@nombreUsuario,Fecha_Modi=" + HoraArgentina.Sql + @"
 WHERE Proforma_ID=@proforma AND Estado='Aceptada';
 IF @@ROWCOUNT<>1
     THROW 51020, 'No se pudo marcar la Proforma como Facturada.', 1;
 
 -- Los viajes de la Proforma pasan a Facturado al emitirse el comprobante (no al generar la Proforma).
-UPDATE v SET Estado='Facturado',Usu_Modi=LEFT(@nombreUsuario,20),Fecha_Modi=GETDATE()
+UPDATE v SET Estado='Facturado',Usu_Modi=LEFT(@nombreUsuario,20),Fecha_Modi=" + HoraArgentina.Sql + @"
 FROM dbo.VIAJES v
 WHERE (EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv WHERE pv.ProformaID=@proforma AND pv.ViajeID=v.Viaje_ID)
     OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE pd WHERE pd.Proforma_ID=@proforma
@@ -832,8 +832,8 @@ VALUES (@comprobante,@cliente,@tipo,'EMISION','D',@total,@fecha,@concepto,@usuar
 INSERT dbo.AUDITORIA
  (Fecha,Usuario,Accion,Entidad,Clave,Valores_Anteriores,Valores_Nuevos,Origen)
 VALUES
- (GETDATE(),@nombreUsuario,'EMITIR','COMPROBANTES',@claveAuditoria,NULL,@detalleAuditoria,'Cuenta Corriente'),
- (GETDATE(),@nombreUsuario,'ESTADO','PROFORMAS',@claveProformaAuditoria,'Estado=Aceptada','Estado=Facturada','Facturacion');", connection, transaction))
+ (" + HoraArgentina.Sql + @",@nombreUsuario,'EMITIR','COMPROBANTES',@claveAuditoria,NULL,@detalleAuditoria,'Cuenta Corriente'),
+ (" + HoraArgentina.Sql + @",@nombreUsuario,'ESTADO','PROFORMAS',@claveProformaAuditoria,'Estado=Aceptada','Estado=Facturada','Facturacion');", connection, transaction))
                             {
                                 command.Parameters.AddRange(new[]
                                 {

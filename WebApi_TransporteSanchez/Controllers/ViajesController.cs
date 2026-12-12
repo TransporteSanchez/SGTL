@@ -678,7 +678,7 @@ SELECT CAST(CASE WHEN EXISTS (
 
                     var usuario = UsuarioCorto(body.Usuario);
                     db.Database.ExecuteSqlCommand(
-                        "UPDATE VIAJES SET Estado=@e, Resultado_Entrega=@r, Fecha_Entrega=@f, Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Viaje_ID=@id",
+                        "UPDATE VIAJES SET Estado=@e, Resultado_Entrega=@r, Fecha_Entrega=@f, Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Viaje_ID=@id",
                         P("@e", nuevo), P("@r", resultado), P("@f", body.Fecha_Entrega), P("@u", usuario), P("@id", id));
                     if (nuevo == EstadoRegistrado)
                         db.Database.ExecuteSqlCommand(
@@ -709,7 +709,7 @@ SELECT CAST(CASE WHEN EXISTS (
         {
             int id = v.Viaje_ID;
             var usuario = UsuarioCorto(body.Usuario);
-            var ahora = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Argentina Standard Time");
+            var ahora = HoraArgentina.Ahora();
 
             if (nuevo == EstadoCancelado)
             {
@@ -726,7 +726,7 @@ SELECT CAST(CASE WHEN EXISTS (
                 db.Database.ExecuteSqlCommand(
                     "UPDATE VIAJES SET Estado=@e, Cancelado_Motivo=@m, Cancelado_Fecha=@f, Cancelado_Usuario=@u, " +
                     "Cancelado_Presupuesto_ID=(SELECT TOP (1) ps.Presupuesto_ID FROM dbo.PRESUPUESTOS ps WHERE ps.ViajeID=@id), " +
-                    "Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Viaje_ID=@id",
+                    "Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Viaje_ID=@id",
                     P("@e", EstadoCancelado), P("@m", motivo), P("@f", ahora), P("@u", usuario), P("@id", id));
                 SGTLAuditContext.RegistrarEvento(Cn(), usuario, "ESTADO", "VIAJES", "Viaje_ID=" + id,
                     "Estado=" + (v.Estado ?? EstadoRegistrado) + " -> " + EstadoCancelado + "; Motivo=" + motivo);
@@ -754,7 +754,7 @@ SELECT CAST(CASE WHEN EXISTS (
 
             db.Database.ExecuteSqlCommand(
                 "UPDATE VIAJES SET Estado=@e, Cancelado_Motivo=NULL, Cancelado_Fecha=NULL, Cancelado_Usuario=NULL, Cancelado_Presupuesto_ID=NULL, " +
-                "Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Viaje_ID=@id",
+                "Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Viaje_ID=@id",
                 P("@e", EstadoRegistrado), P("@u", usuario), P("@id", id));
             object ordenReactivado = null;
             var sujeto = OrdenDelDia.SujetoDeViaje(db, id);
@@ -792,7 +792,7 @@ SELECT CAST(CASE WHEN EXISTS (
                     return ErrorEstado("Estado", "No se puede marcar sin carga: el viaje está " + (v.Estado ?? EstadoRegistrado).Replace('_', ' ').ToLowerInvariant() + ".");
                 if (!body.Fecha_Entrega.HasValue) return ErrorEstado("Fecha_Entrega", "Elegí la fecha.");
                 fecha = body.Fecha_Entrega.Value.Date;
-                var hoy = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Argentina Standard Time").Date;
+                var hoy = HoraArgentina.Ahora().Date;
                 if (fecha < v.Fecha_Inicio.Date) return ErrorEstado("Fecha_Entrega", "La fecha no puede ser anterior al inicio del viaje.");
                 if (fecha > hoy) return ErrorEstado("Fecha_Entrega", "La fecha no puede ser posterior a hoy.");
                 observacion = Recortar(body.Motivo, 300);
@@ -820,7 +820,7 @@ SELECT CAST(CASE WHEN EXISTS (
             if (!calculo.Ok) return Content(HttpStatusCode.BadRequest, ErrorTarifa(calculo));
 
             db.Database.ExecuteSqlCommand(
-                "UPDATE VIAJES SET Estado=@e, Resultado_Entrega=NULL, Fecha_Entrega=@f, Sin_Carga_Observacion=@o, Usu_Modi=@u, Fecha_Modi=GETDATE() WHERE Viaje_ID=@id",
+                "UPDATE VIAJES SET Estado=@e, Resultado_Entrega=NULL, Fecha_Entrega=@f, Sin_Carga_Observacion=@o, Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Viaje_ID=@id",
                 P("@e", nuevo), P("@f", fecha), P("@o", observacion), P("@u", usuario), P("@id", id));
             GuardarImporte(db, id, datos, calculo);
             SGTLAuditContext.RegistrarEvento(Cn(), usuario, "ESTADO", "VIAJES", "Viaje_ID=" + id,
@@ -877,7 +877,7 @@ SELECT CAST(CASE WHEN EXISTS (
                         return Content(HttpStatusCode.BadRequest, new List<object> { new { PropertyName = "Evidencia", ErrorMessage = "El viaje ya está facturado: no se puede cambiar la evidencia." } });
                     if (estado == EstadoCancelado)
                         return Content(HttpStatusCode.BadRequest, new List<object> { new { PropertyName = "Evidencia", ErrorMessage = "No se puede adjuntar la evidencia: el viaje está cancelado." } });
-                    var hoy = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Argentina Standard Time").Date;
+                    var hoy = HoraArgentina.Ahora().Date;
                     if (EsRegistrado(estado) && !EsConPlataforma(v.Tipo_Cliente))
                         return Content(HttpStatusCode.BadRequest, new List<object> { new { PropertyName = "Evidencia", ErrorMessage = "No se puede adjuntar la evidencia: el viaje todavía no salió." } });
                     if (EsRegistrado(estado) && v.Fecha_Inicio.Date > hoy)
@@ -885,9 +885,9 @@ SELECT CAST(CASE WHEN EXISTS (
 
                     db.Database.ExecuteSqlCommand(
                         "IF EXISTS (SELECT 1 FROM VIAJE_EVIDENCIA WHERE Viaje_ID=@id) " +
-                        "  UPDATE VIAJE_EVIDENCIA SET Nombre_Archivo=@n, Content_Type=@t, Archivo=@a, Fecha_Alta=GETDATE(), Usu_Alta=@u WHERE Viaje_ID=@id " +
+                        "  UPDATE VIAJE_EVIDENCIA SET Nombre_Archivo=@n, Content_Type=@t, Archivo=@a, Fecha_Alta=" + HoraArgentina.Sql + ", Usu_Alta=@u WHERE Viaje_ID=@id " +
                         "ELSE " +
-                        "  INSERT INTO VIAJE_EVIDENCIA (Viaje_ID, Nombre_Archivo, Content_Type, Archivo, Fecha_Alta, Usu_Alta) VALUES (@id, @n, @t, @a, GETDATE(), @u)",
+                        "  INSERT INTO VIAJE_EVIDENCIA (Viaje_ID, Nombre_Archivo, Content_Type, Archivo, Fecha_Alta, Usu_Alta) VALUES (@id, @n, @t, @a, " + HoraArgentina.Sql + ", @u)",
                         P("@id", id), P("@n", nombre), P("@t", tipo),
                         new SqlParameter("@a", System.Data.SqlDbType.VarBinary, -1) { Value = archivo }, P("@u", usuario));
 
@@ -985,7 +985,7 @@ SELECT CAST(CASE WHEN EXISTS (
 
             if (fechaEntrega.HasValue && fechaEntrega.Value.Date < v.Fecha_Inicio.Date)
                 errores.Add(new { PropertyName = "Fecha_Entrega", ErrorMessage = "La fecha de entrega no puede ser anterior al inicio del viaje." });
-            var hoy = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Argentina Standard Time").Date;
+            var hoy = HoraArgentina.Ahora().Date;
             if (fechaEntrega.HasValue && fechaEntrega.Value.Date > hoy)
                 errores.Add(new { PropertyName = "Fecha_Entrega", ErrorMessage = "La fecha de entrega no puede ser posterior a hoy." });
             if (EsRegistrado(v.Estado) && v.Fecha_Inicio.Date > hoy && (nuevo == EstadoEnViaje || nuevo == EstadoListoParaFacturar))
@@ -1159,9 +1159,9 @@ SELECT CAST(CASE WHEN EXISTS (
                         ChoferID = viajeDto.ChoferID,
                         CamionID = viajeDto.CamionID,
                         ClienteID = viajeDto.ClienteID,
-                        Fecha_Alta = DateTime.Now,
+                        Fecha_Alta = HoraArgentina.Ahora(),
                         Usu_Alta = viajeDto.Usu_Alta,
-                        Fecha_Modi = DateTime.Now,
+                        Fecha_Modi = HoraArgentina.Ahora(),
                         Usu_Modi = viajeDto.Usu_Alta
                     };
 
@@ -1378,7 +1378,7 @@ SELECT CAST(CASE WHEN EXISTS (
                 if (choferNuevo.HasValue) viaje.ChoferID = choferNuevo.Value;
                 viaje.Num_Remito = viajeDto.Num_Remito;
                 viaje.Num_de_Carga = viajeDto.Num_de_Carga;
-                viaje.Fecha_Modi = DateTime.Now;
+                viaje.Fecha_Modi = HoraArgentina.Ahora();
                 viaje.Usu_Modi = viajeDto.Usu_Modi;
 
                 db.Entry(viaje).State = System.Data.Entity.EntityState.Modified;

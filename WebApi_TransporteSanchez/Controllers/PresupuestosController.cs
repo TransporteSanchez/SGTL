@@ -280,7 +280,7 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             db.Database.ExecuteSqlCommand(
                 @"INSERT INTO dbo.AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen)
-                VALUES (GETDATE(), @usuario, @accion, N'PRESUPUESTOS', @clave, @antes, @despues, @origen)",
+                VALUES (" + HoraArgentina.Sql + @", @usuario, @accion, N'PRESUPUESTOS', @clave, @antes, @despues, @origen)",
                 new SqlParameter("@usuario", db.UsuarioAuditoria),
                 new SqlParameter("@accion", accion),
                 new SqlParameter("@clave", "Presupuesto_ID=" + id.ToString(CultureInfo.InvariantCulture)),
@@ -1024,10 +1024,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     var antes = OrdenDelDia.SujetoDePresupuesto(db, id);
 
-                    var ahora = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(
-                        DateTime.UtcNow,
-                        "Argentina Standard Time"
-                    );
+                    var ahora = HoraArgentina.Ahora();
 
                     var usuarioRegistro = db.UsuarioAuditoria.Substring(0,
                         Math.Min(20, db.UsuarioAuditoria.Length));
@@ -1082,7 +1079,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     int vinculados = db.Database.ExecuteSqlCommand(
                         @"UPDATE dbo.PRESUPUESTOS
-                        SET ViajeID = @viaje,FechaModificacion = GETDATE()
+                        SET ViajeID = @viaje,FechaModificacion = " + HoraArgentina.Sql + @"
                         WHERE Presupuesto_ID = @id
                         AND Estado = 'Aceptado'
                         AND (ViajeID = @anterior OR (ViajeID IS NULL AND @anterior IS NULL))",
@@ -1317,10 +1314,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     );
                 }
 
-                var hoy = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(
-                    DateTime.UtcNow,
-                    "Argentina Standard Time"
-                ).Date;
+                var hoy = HoraArgentina.Ahora().Date;
 
                 if (entrada.FechaInicio.Value.Date < hoy)
                 {
@@ -1438,9 +1432,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     }
 
                     var fechaAlta = anterior == null
-                        ? db.Database.SqlQuery<DateTime>(
-                            "SELECT GETDATE()"
-                        ).Single()
+                        ? HoraArgentina.Ahora()
                         : anterior.FechaAlta;
 
                     var originales = anterior == null
@@ -1474,7 +1466,7 @@ namespace WebApi_TransporteSanchez.Controllers
                             @"INSERT INTO dbo.PRESUPUESTOS (Datos, Estado, ViajeID, FechaAlta, FechaModificacion)
                             OUTPUT INSERTED.Presupuesto_ID
                             VALUES
-                            (@datos, 'Pendiente', NULL, GETDATE(), GETDATE())",
+                            (@datos, 'Pendiente', NULL, " + HoraArgentina.Sql + @", " + HoraArgentina.Sql + @")",
                             new SqlParameter(
                                 "@datos",
                                 SqlDbType.NVarChar,
@@ -1488,7 +1480,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     {
                         int filas = db.Database.ExecuteSqlCommand(
                             @"UPDATE dbo.PRESUPUESTOS
-                            SET Datos = @datos,FechaModificacion = GETDATE()
+                            SET Datos = @datos,FechaModificacion = " + HoraArgentina.Sql + @"
                             WHERE Presupuesto_ID = @id
                             AND Estado = 'Pendiente'
                             AND ViajeID IS NULL",
@@ -2163,7 +2155,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     int actualizados = db.Database.ExecuteSqlCommand(
                         @"UPDATE dbo.PRESUPUESTOS
-                        SET Estado = @estado,FechaModificacion = GETDATE()
+                        SET Estado = @estado,FechaModificacion = " + HoraArgentina.Sql + @"
                         WHERE Presupuesto_ID = @id
                         AND Estado = @anterior
                         AND (ViajeID = @viaje OR (ViajeID IS NULL AND @viaje IS NULL))",

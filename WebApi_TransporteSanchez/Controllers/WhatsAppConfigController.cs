@@ -82,7 +82,7 @@ ELSE
                     new SqlParameter("@td", Valor(datos.TemplateDesasignado, "viaje_desasignado")),
                     new SqlParameter("@tl", Valor(datos.TemplateLanguage, "es_AR")),
                     new SqlParameter("@cc", Valor(datos.DefaultCountryCode, "54")),
-                    new SqlParameter("@fecha", SqlDbType.DateTime) { Value = AhoraArgentina() },
+                    new SqlParameter("@fecha", SqlDbType.DateTime) { Value = HoraArgentina.Ahora() },
                     new SqlParameter("@usu", sesion.Nombre));
                 var fila = await db.Database.SqlQuery<ConfiguracionWhatsApp>(SqlLeer,
                     new SqlParameter("@id", id)).FirstOrDefaultAsync(ct);
@@ -128,18 +128,6 @@ ELSE
         private static int Largo(string texto)
         {
             return string.IsNullOrWhiteSpace(texto) ? 0 : texto.Trim().Length;
-        }
-        private static DateTime AhoraArgentina()
-        {
-            try
-            {
-                var zona = TimeZoneInfo.FindSystemTimeZoneById("Argentina Standard Time");
-                return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zona);
-            }
-            catch (TimeZoneNotFoundException)
-            {
-                return DateTime.UtcNow.AddHours(-3);
-            }
         }
     }
     public sealed class ConfiguracionWhatsApp

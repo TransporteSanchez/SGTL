@@ -130,7 +130,7 @@ namespace WebApi_TransporteSanchez.Controllers
         OUTPUT INSERTED.Usuario_ID
         VALUES
             (@nombre, @apellido, @usuario, @clave, @email, N'chofer', N'Activo',
-            GETDATE(), GETDATE(), @quien, @quien, 0, @chofer);",
+            " + HoraArgentina.Sql + @", " + HoraArgentina.Sql + @", @quien, @quien, 0, @chofer);",
                 new SqlParameter("@nombre", (chofer.Nombre ?? "").Trim()),
                 new SqlParameter("@apellido", (chofer.Apellido ?? "").Trim()),
                 new SqlParameter("@usuario", acceso.Nombre_Usuario.Trim()),
@@ -948,7 +948,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                         db.Database.ExecuteSqlCommand(@"
                     UPDATE dbo.USUARIOS
-                    SET EstadoUsuario = N'Inactivo', Fecha_Modi = GETDATE(), Usu_Modi = @quien
+                    SET EstadoUsuario = N'Inactivo', Fecha_Modi = " + HoraArgentina.Sql + @", Usu_Modi = @quien
                     WHERE ChoferID = @id AND EstadoUsuario <> N'Inactivo';",
                             new SqlParameter("@quien", quien),
                             new SqlParameter("@id", id));

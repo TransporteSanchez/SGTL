@@ -85,7 +85,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 using (var db = new SGTLAuditContext(conexion))
                 {
                     var u = new T();
-                    u.Fecha_Alta = DateTime.Now;
+                    u.Fecha_Alta = HoraArgentina.Ahora();
                     u.Usu_Alta = Usuario(dto.Usu_Alta);
                     Copiar(dto, u, u.Usu_Alta);
 
@@ -178,7 +178,7 @@ namespace WebApi_TransporteSanchez.Controllers
             var altura = (dto.AlturaCalle ?? "").Trim();
             if (u.AlturaCalle?.Trim() != altura) u.AlturaCalle = altura;
             u.ClienteID = dto.ClienteID;
-            u.Fecha_Modi = DateTime.Now;
+            u.Fecha_Modi = HoraArgentina.Ahora();
             u.Usu_Modi = usuario;
         }
 

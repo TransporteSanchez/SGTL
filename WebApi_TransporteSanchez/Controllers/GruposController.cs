@@ -86,12 +86,12 @@ namespace WebApi_TransporteSanchez.Controllers
                     if (id.HasValue)
                     {
                         grupoId = id.Value;
-                        db.Database.ExecuteSqlCommand("UPDATE dbo.GRUPOS SET Grupo_Nombre=@p0, Fecha_Modi=GETDATE(), Usu_Modi=@p1 WHERE Grupo_ID=@p2", nombre, UsuarioRegistro, grupoId);
+                        db.Database.ExecuteSqlCommand("UPDATE dbo.GRUPOS SET Grupo_Nombre=@p0, Fecha_Modi=" + HoraArgentina.Sql + ", Usu_Modi=@p1 WHERE Grupo_ID=@p2", nombre, UsuarioRegistro, grupoId);
                     }
                     else
                     {
                         grupoId = db.Database.SqlQuery<int>(@"INSERT INTO dbo.GRUPOS (Grupo_Nombre,Fecha_Alta,Usu_Alta,Fecha_Modi,Usu_Modi)
-                            OUTPUT INSERTED.Grupo_ID VALUES (@p0,GETDATE(),@p1,GETDATE(),@p1)", nombre, UsuarioRegistro).Single();
+                            OUTPUT INSERTED.Grupo_ID VALUES (@p0," + HoraArgentina.Sql + @",@p1," + HoraArgentina.Sql + @",@p1)", nombre, UsuarioRegistro).Single();
                     }
                     var nuevos = ObtenerValoresAuditoria(db, grupoId);
                     tx.Commit();

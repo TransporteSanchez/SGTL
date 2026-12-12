@@ -75,7 +75,7 @@
         SGTL.tabla.llenar('#sucursalesBody', sucursales.map(function (sucursal) {
             return '<tr><td>' + SGTL.escapar(sucursal.Codigo) + '</td><td>' + SGTL.escapar(sucursal.Nombre) + '</td>'
                 + '<td class="text-center">' + estado(sucursal.Activa) + '</td>'
-                + '<td class="text-center">' + acciones(sucursal.SucursalID, sucursal.Activa, sucursal.PuedeEliminar) + '</td></tr>';
+                + '<td>' + acciones(sucursal.SucursalID, sucursal.Activa, sucursal.PuedeEliminar) + '</td></tr>';
         }).join(''));
     }
 
@@ -87,7 +87,7 @@
         SGTL.tabla.llenar('#numeradoresBody', numeradores.map(function (numerador) {
             return '<tr><td>' + SGTL.escapar(numerador.Nombre) + '</td><td>' + String(numerador.UltimoNumero).padStart(8, '0') + '</td>'
                 + '<td class="text-center">' + estado(numerador.Activo) + '</td>'
-                + '<td class="text-center">' + acciones(numerador.NumeradorID, numerador.Activo, numerador.PuedeEliminar) + '</td></tr>';
+                + '<td>' + acciones(numerador.NumeradorID, numerador.Activo, numerador.PuedeEliminar) + '</td></tr>';
         }).join(''));
     }
 
@@ -114,7 +114,7 @@
                 + '<td>' + SGTL.escapar(tipo.Sucursal) + '</td><td>' + SGTL.escapar(tipo.Numerador) + '</td>'
                 + '<td>' + (tipo.EsElectronico ? 'Sí' : 'No') + '</td>'
                 + '<td class="text-center">' + estado(tipo.Activo) + '</td>'
-                + '<td class="text-center">' + accionesTipo(tipo) + '</td></tr>';
+                + '<td>' + accionesTipo(tipo) + '</td></tr>';
         }).join(''));
     }
 

@@ -74,7 +74,7 @@
             '<td>' + (SGTL.escapar(viaje.Num_Remito) || '—') + '</td>' +
             SGTLBusquedaViajes.celdaKm(viaje) +
             '<td class="text-center text-nowrap">' + SGTL.conInfo(SGTL.estadoViaje(viaje.Estado), info(viaje, cambios)) + '</td>' +
-            '<td class="text-center">' + acciones(viaje) + '</td></tr>';
+            '<td>' + acciones(viaje) + '</td></tr>';
     }
 
     function alCambiarFecha() {
