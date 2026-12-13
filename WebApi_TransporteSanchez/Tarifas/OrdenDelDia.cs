@@ -228,7 +228,7 @@ OUTER APPLY (SELECT TOP (1) p.Proforma_ID, NULLIF(ISNULL(p.Numero, ''), '') AS N
                     (SELECT TOP (1) d.PrecioUnitario FROM dbo.PROFORMA_DETALLE d WHERE d.Proforma_ID = p.Proforma_ID
                      AND UPPER(LTRIM(RTRIM(ISNULL(d.Codigo, '')))) = 'V' + CONVERT(varchar(11), v.Viaje_ID)) AS Precio_Linea
              FROM dbo.PROFORMAS p
-             WHERE p.Estado <> 'Anulada' AND (
+             WHERE p.Estado NOT IN ('Anulada', 'Eliminada') AND (
                    EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv WHERE pv.ProformaID = p.Proforma_ID AND pv.ViajeID = v.Viaje_ID)
                 OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE d WHERE d.Proforma_ID = p.Proforma_ID
                            AND UPPER(LTRIM(RTRIM(ISNULL(d.Codigo, '')))) = 'V' + CONVERT(varchar(11), v.Viaje_ID)))

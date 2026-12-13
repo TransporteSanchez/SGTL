@@ -368,7 +368,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
         private const string OTRA_PROFORMA = @"
 (SELECT TOP (1) p.Proforma_ID FROM dbo.PROFORMAS p
- WHERE p.Proforma_ID <> @proforma AND p.Estado <> 'Anulada'
+ WHERE p.Proforma_ID <> @proforma AND p.Estado NOT IN ('Anulada', 'Eliminada')
    AND (EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv WHERE pv.ProformaID = p.Proforma_ID AND pv.ViajeID = v.Viaje_ID)
      OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE d WHERE d.Proforma_ID = p.Proforma_ID AND LTRIM(RTRIM(d.Codigo)) = CONCAT('V', v.Viaje_ID))))";
 
@@ -521,10 +521,11 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
                     var est = db.Database.SqlQuery<string>("SELECT Estado FROM PROFORMAS WITH (UPDLOCK) WHERE Proforma_ID=@id", P("@id", id)).FirstOrDefault();
                     if (est == null) return NotFound();
                     if (est != "Borrador") return Content(HttpStatusCode.BadRequest, new { error = "Solo se pueden eliminar borradores. Una proforma generada se anula." });
-                    db.Database.ExecuteSqlCommand(
-                        "DELETE FROM PROFORMAS_VIAJES WHERE ProformaID=@id; DELETE FROM PROFORMA_DETALLE WHERE Proforma_ID=@id; DELETE FROM PROFORMAS WHERE Proforma_ID=@id",
-                        P("@id", id));
-                    Auditar(db, SesionSegura.NombreUsuario(Request), "DELETE", id, "Estado=Borrador", "Proforma eliminada y viajes liberados");
+                    var usuario = SesionSegura.NombreUsuario(Request);
+                    db.Database.ExecuteSqlCommand("DELETE FROM PROFORMAS_VIAJES WHERE ProformaID=@id", P("@id", id));
+                    db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET Estado='Eliminada', Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Proforma_ID=@id",
+                        P("@u", usuario), P("@id", id));
+                    Auditar(db, usuario, "DELETE", id, "Estado=Borrador", "Estado=Eliminada; viajes liberados");
                     transaccion.Commit();
                     return Ok(new { Message = "Proforma eliminada." });
                 }

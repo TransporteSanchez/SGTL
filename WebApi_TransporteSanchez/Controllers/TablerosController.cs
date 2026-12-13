@@ -99,7 +99,7 @@ WITH Pendientes AS (
            CASE WHEN v.Importe IS NULL OR v.Importe <= 0 THEN 1 ELSE 0 END AS SinImporte,
            CASE WHEN EXISTS (
                SELECT 1 FROM dbo.PROFORMAS p
-               WHERE p.Estado <> 'Anulada' AND (
+               WHERE p.Estado NOT IN ('Anulada', 'Eliminada') AND (
                    EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv
                            WHERE pv.ProformaID = p.Proforma_ID AND pv.ViajeID = v.Viaje_ID)
                    OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE pd

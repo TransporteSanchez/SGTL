@@ -142,7 +142,7 @@ LEFT JOIN dbo.GALPON_KM kv ON kv.Galpon_ID = g.Galpon_ID AND kv.Tipo = 'Destino'
 OUTER APPLY (
     SELECT TOP (1) p.Proforma_ID, p.Numero, p.Estado
     FROM dbo.PROFORMAS p
-    WHERE p.Estado <> 'Anulada'
+    WHERE p.Estado NOT IN ('Anulada', 'Eliminada')
       AND (EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv WHERE pv.ProformaID = p.Proforma_ID AND pv.ViajeID = v.Viaje_ID)
         OR EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE de WHERE de.Proforma_ID = p.Proforma_ID
                    AND LTRIM(RTRIM(de.Codigo)) = CONCAT('V', v.Viaje_ID)))

@@ -327,12 +327,12 @@ VALUES (@id,'Archivo',@nombre,@tipo,@archivo,@u);",
 SELECT DISTINCT r.ViajeID FROM (
     SELECT pv.ViajeID FROM dbo.PROFORMAS_VIAJES pv
     JOIN dbo.PROFORMAS p ON p.Proforma_ID = pv.ProformaID
-    WHERE p.Proforma_ID <> @id AND p.Estado <> 'Anulada'
+    WHERE p.Proforma_ID <> @id AND p.Estado NOT IN ('Anulada', 'Eliminada')
     UNION
     SELECT TRY_CONVERT(int, SUBSTRING(LTRIM(RTRIM(ISNULL(pd.Codigo,''))), 2, 20))
     FROM dbo.PROFORMA_DETALLE pd
     JOIN dbo.PROFORMAS p ON p.Proforma_ID = pd.Proforma_ID
-    WHERE p.Proforma_ID <> @id AND p.Estado <> 'Anulada' AND UPPER(LEFT(LTRIM(RTRIM(ISNULL(pd.Codigo,''))), 1)) = 'V'
+    WHERE p.Proforma_ID <> @id AND p.Estado NOT IN ('Anulada', 'Eliminada') AND UPPER(LEFT(LTRIM(RTRIM(ISNULL(pd.Codigo,''))), 1)) = 'V'
 ) r WHERE r.ViajeID IS NOT NULL;", P("@id", proformaId)).ToList());
 
             var tarifas = ProformasController.CargarTarifas(db);
@@ -474,9 +474,9 @@ WHERE Proforma_ID=@id;",
                 "WHERE v.ClienteID=@cli AND v.Estado IN ('Registrado','Listo_para_facturar','Sin_carga') " +
                 "  AND RTRIM(ISNULL(v." + columna + ",'')) <> '' " +
                 "  AND NOT EXISTS (SELECT 1 FROM dbo.PROFORMAS_VIAJES pv JOIN dbo.PROFORMAS p ON p.Proforma_ID = pv.ProformaID " +
-                "                  WHERE pv.ViajeID = v.Viaje_ID AND p.Estado <> 'Anulada') " +
+                "                  WHERE pv.ViajeID = v.Viaje_ID AND p.Estado NOT IN ('Anulada', 'Eliminada')) " +
                 "  AND NOT EXISTS (SELECT 1 FROM dbo.PROFORMA_DETALLE pd JOIN dbo.PROFORMAS p ON p.Proforma_ID = pd.Proforma_ID " +
-                "                  WHERE p.Estado <> 'Anulada' AND LTRIM(RTRIM(ISNULL(pd.Codigo,''))) = 'V' + CAST(v.Viaje_ID AS varchar(12))) " +
+                "                  WHERE p.Estado NOT IN ('Anulada', 'Eliminada') AND LTRIM(RTRIM(ISNULL(pd.Codigo,''))) = 'V' + CAST(v.Viaje_ID AS varchar(12))) " +
                 "ORDER BY v.Fecha_Inicio, v.Viaje_ID", P("@cli", clienteId)).ToList();
 
             return filas.Select(v => new ViajeSinProformaDto
@@ -613,7 +613,7 @@ SELECT TOP (1) Proforma_ID, Estado, Numero, Tipo_Proforma, ClienteID, CAST(NULL 
        CAST(NULL AS varchar(20)) AS Codigo, Plataforma_Numero, FechaDesde, FechaHasta, Plataforma_Reclamo_Fecha,
        Plataforma_Reclamo_Motivo, CAST(NULL AS nvarchar(260)) AS Nombre_Archivo, CAST(NULL AS datetime) AS Fecha_Archivo
 FROM dbo.PROFORMAS
-WHERE Tipo_Proforma='Plataforma' AND ClienteID=@cli AND PlataformaID=@pl AND Plataforma_Numero=@num AND Estado<>'Anulada';",
+WHERE Tipo_Proforma='Plataforma' AND ClienteID=@cli AND PlataformaID=@pl AND Plataforma_Numero=@num AND Estado NOT IN ('Anulada', 'Eliminada');",
                         P("@cli", d.ClienteID), P("@pl", cli.Plataforma_ID.Value), P("@num", numero)).FirstOrDefault();
                     if (existente != null)
                         return Content(HttpStatusCode.Conflict, new

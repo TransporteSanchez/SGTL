@@ -99,7 +99,7 @@ OUTER APPLY (
 
         private static string Donde(Filtro filtro, Dictionary<string, object> valores)
         {
-            var donde = new StringBuilder(" WHERE 1 = 1");
+            var donde = new StringBuilder(" WHERE p.Estado <> 'Eliminada'");
 
             void Agregar(string condicion, string parametro, object valor)
             {
