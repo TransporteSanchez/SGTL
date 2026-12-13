@@ -235,6 +235,12 @@ SELECT CAST(CASE WHEN EXISTS (
             return asignacion;
         }
 
+        private static string CuerpoConSaltos(string html)
+        {
+            if (string.IsNullOrEmpty(html)) return html;
+            return html.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", "<br>");
+        }
+
         public async Task<bool> EnviarPruebaAsync(int id, string destino, string usuario, CancellationToken ct)
         {
             var perfil = await LeerPerfilParaEnvioAsync(id, ct);
@@ -256,7 +262,7 @@ SELECT CAST(CASE WHEN EXISTS (
             {
                 Text = string.IsNullOrWhiteSpace(perfil.CuerpoHtml)
                     ? "<p>La configuración SMTP funciona.</p>"
-                    : perfil.CuerpoHtml
+                    : CuerpoConSaltos(perfil.CuerpoHtml)
             };
 
             await EnviarSmtpAsync(perfil.SmtpHost, perfil.SmtpPort.Value, modo, remitente, clave, mensaje, ct);
@@ -276,7 +282,7 @@ SELECT CAST(CASE WHEN EXISTS (
             var destinatario = ValidarCorreo(destino, "Ingresá un correo de destino válido.");
             var clave = AbrirSecreto(perfil.CredentialFromMailPassProtegida);
 
-            var cuerpo = new BodyBuilder { HtmlBody = cuerpoHtml };
+            var cuerpo = new BodyBuilder { HtmlBody = CuerpoConSaltos(cuerpoHtml) };
             foreach (var adjunto in adjuntos)
                 cuerpo.Attachments.Add(adjunto.Nombre, adjunto.Contenido, new ContentType("application", "pdf"));
 
@@ -345,7 +351,7 @@ WHERE Es_id = @id;", P("@id", SqlDbType.Int, id)).SingleOrDefaultAsync(ct);
                 perfil.NombreRemitente ?? "", remitente));
             mensaje.To.Add(new MailboxAddress("", destinatario));
             mensaje.Subject = asunto;
-            mensaje.Body = new TextPart("html") { Text = cuerpoHtml };
+            mensaje.Body = new TextPart("html") { Text = CuerpoConSaltos(cuerpoHtml) };
 
             await EnviarSmtpAsync(
                 perfil.SmtpHost,

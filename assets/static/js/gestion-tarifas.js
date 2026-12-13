@@ -169,6 +169,7 @@
             <td class="text-center">${estadoTarifario(t)}</td>
             <td class="text-end">${viajes}</td>
             <td class="text-center">${SGTL.accionesFila([
+                SGTL.botonFila('ver', { id: t.Tarifario_ID }),
                 SGTL.botonFila('editar', { id: t.Tarifario_ID }),
                 SGTL.botonFila('eliminar', motivoNoEliminar(t)
                     ? { id: t.Tarifario_ID, deshabilitado: true, motivo: motivoNoEliminar(t) }
@@ -530,6 +531,82 @@
         return nombres.length > 1 ? nombres.slice(0, -1).join(', ') + ' y ' + nombres[nombres.length - 1] : (nombres[0] || '');
     }
 
+    function valorTarifa(valores, nuevo, tipo) {
+        return (valores || []).filter(function (v) {
+            return !!v.Modelo_Nuevo === nuevo && v.Tipo_Vehiculo === tipo;
+        })[0];
+    }
+
+    function montoTarifa(valor) {
+        return valor == null ? '—' : SGTL.monto(valor);
+    }
+
+    function grillaDetalle(t) {
+        const tipos = TIPOS_VEHICULO.map(function (tipo) { return '<th scope="col" colspan="2">' + SGTL.escapar(tipo) + '</th>'; }).join('');
+        const vueltas = TIPOS_VEHICULO.map(function () { return '<th scope="col" class="text-end">1ª vuelta</th><th scope="col" class="text-end">2ª vuelta</th>'; }).join('');
+        const celda = function (nuevo, clave, ancho) {
+            return TIPOS_VEHICULO.map(function (tipo) {
+                const v = valorTarifa(t.Valores, nuevo, tipo);
+                return '<td class="text-end"' + (ancho ? ' colspan="2"' : '') + '>' + SGTL.escapar(montoTarifa(v && v[clave])) + '</td>';
+            }).join('');
+        };
+        const fija = function (nuevo) {
+            const titulo = nuevo
+                ? 'Tarifas fijas · modelo ' + t.Anio_Corte + ' en adelante'
+                : 'Tarifas fijas · modelo ' + (t.Anio_Corte - 1) + ' o anterior';
+            return '<div class="sgtl-bloque-titulo">' + titulo + '</div>'
+                + '<div class="table-responsive mb-4"><table class="table table-bordered align-middle mb-0"><thead><tr><th scope="col" rowspan="2">Distancia</th>'
+                + tipos + '</tr><tr>' + vueltas + '</tr></thead><tbody>'
+                + '<tr><th scope="row" class="fw-normal text-nowrap">Hasta ' + t.Km_Banda1 + ' km</th>' + celda(nuevo, 'Valor_Banda1_Vuelta1') + celda(nuevo, 'Valor_Banda1_Vuelta2') + '</tr>'
+                + '<tr><th scope="row" class="fw-normal text-nowrap">Hasta ' + t.Km_Banda2 + ' km</th>' + celda(nuevo, 'Valor_Banda2', true) + '</tr>'
+                + '<tr><th scope="row" class="fw-normal text-nowrap">Hasta ' + t.Km_Banda3 + ' km</th>' + celda(nuevo, 'Valor_Banda3', true) + '</tr>'
+                + '</tbody></table></div>';
+        };
+        const km = '<div class="sgtl-bloque-titulo">Tarifas por km</div>'
+            + '<div class="table-responsive mb-4"><table class="table table-bordered align-middle mb-0"><thead><tr><th scope="col">Modelo</th>'
+            + TIPOS_VEHICULO.map(function (tipo) { return '<th scope="col" class="text-end">' + SGTL.escapar(tipo) + '</th>'; }).join('')
+            + '</tr></thead><tbody>'
+            + [false, true].map(function (nuevo) {
+                const modelo = nuevo ? t.Anio_Corte + ' en adelante' : (t.Anio_Corte - 1) + ' o anterior';
+                return '<tr><th scope="row" class="fw-normal text-nowrap">' + modelo + '</th>' + celda(nuevo, 'Valor_Km') + '</tr>';
+            }).join('')
+            + '</tbody></table></div>';
+        return fija(false) + fija(true) + km;
+    }
+
+    function ponerDetalle(id, valor) {
+        document.getElementById(id).textContent = valor || '—';
+    }
+
+    function verTarifario(id, boton) {
+        const listo = SGTL.procesando(boton);
+        SGTL.ajax({ url: SGTL.api + '/Tarifario/' + id, type: 'GET' },
+            'No se pudo abrir la tabla de tarifas. Probá de nuevo.').then(function (t) {
+            const clientes = t.Para_Todos ? 'Todos los clientes' : (t.Clientes || []).map(function (c) { return c.Razon_Social; }).join(', ');
+            const vigencia = t.Vigente_Hasta
+                ? 'Del ' + SGTL.fecha(t.Vigente_Desde) + ' al ' + SGTL.fecha(t.Vigente_Hasta)
+                : 'Desde el ' + SGTL.fecha(t.Vigente_Desde);
+            document.getElementById('detalleTituloTarifario').textContent = 'Detalle de ' + (t.Nombre || 'la tabla de tarifas');
+            document.getElementById('detalleEstadoTarifario').innerHTML = estadoTarifario(t);
+            ponerDetalle('detalleNombreTarifario', t.Nombre);
+            ponerDetalle('detalleVigenciaTarifario', vigencia);
+            ponerDetalle('detalleClientesTarifario', clientes);
+            ponerDetalle('detalleViajesTarifario', String(t.Viajes || 0));
+            ponerDetalle('detalleBandasTarifario', t.Km_Banda1 + ', ' + t.Km_Banda2 + ' y ' + t.Km_Banda3 + ' km');
+            ponerDetalle('detalleCorteTarifario', String(t.Anio_Corte || ''));
+            ponerDetalle('detalleFalsoTarifario', String(t.Falso_Flete_Porcentaje).replace('.', ',') + ' %');
+            ponerDetalle('detalleEstadiaTarifario', SGTL.monto(t.Estadia_Modulo) + ' cada ' + t.Estadia_Horas_Modulo
+                + ' hs. En corta distancia, después de ' + t.Estadia_Desde_Horas
+                + ' hs. En larga, después de ' + t.Estadia_Desde_Horas_Larga + ' hs.');
+            document.getElementById('detalleGrillasTarifario').innerHTML = grillaDetalle(t);
+            document.getElementById('detalleRegistroTarifario').textContent = SGTL.textoRegistro(
+                '', '', t.Usu_Modi, SGTL.fecha(t.Fecha_Modi, { hora: true }));
+            SGTL.modal('#detalleTarifario', 'show');
+        }).catch(function (error) {
+            SGTL.toastError(error.mensajeUsuario || 'No se pudo abrir la tabla de tarifas. Probá de nuevo.');
+        }).then(listo, listo);
+    }
+
     function eliminarTarifario(id) {
         const t = tarifarios.filter(function (x) { return x.Tarifario_ID === id; })[0];
         SGTL.confirmar({
@@ -590,6 +667,7 @@
         $('#btnRegistrarTarifario').on('click', function () { abrirTarifario(null); });
         $('#btnGuardarTarifario').on('click', guardarTarifario);
         $('#tablaTarifario')
+            .on('click', '[data-accion="ver"]', function () { verTarifario($(this).data('id'), this); })
             .on('click', '[data-accion="editar"]', function () { abrirTarifario($(this).data('id')); })
             .on('click', '[data-accion="eliminar"]', function () { eliminarTarifario($(this).data('id')); });
         listarTarifario();

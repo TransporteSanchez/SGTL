@@ -1,461 +1,100 @@
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Transporte Sánchez - Gestionar contenido</title>
-    <style>
-        #app {
-            display: none;
-        }
-    </style>
-
-
-    <link rel="shortcut icon" href="./assets/static/images/logo/sgtl-icono.png" type="image/png">
-    <link rel="stylesheet" href="./assets/compiled/css/app.css">
-    <link rel="stylesheet" href="./assets/compiled/css/iconly.css">
+    <link rel="shortcut icon" href="assets/static/images/logo/sgtl-icono.png" type="image/png">
+    <link rel="stylesheet" href="assets/compiled/css/app.css">
+    <link rel="stylesheet" href="assets/compiled/css/iconly.css">
     <link rel="stylesheet" href="assets/static/css/sgtl.css">
-
 </head>
-
 <body>
-    <div id="loading-message" style="display: none;">
-        <div class="spinner-border" role="status" style="width: 50px; height: 50px;">
-            <span class="visually-hidden">Cargando...</span>
-        </div>
-    </div>
-
     <div id="app">
         <div id="sidebar"></div>
-
-        <div id="main" class='layout-navbar navbar-fixed'>
+        <div id="main" class="layout-navbar navbar-fixed">
             <header>
                 <nav class="navbar navbar-expand navbar-light navbar-top">
                     <div class="container-fluid">
                         <a href="#" class="burger-btn d-block" aria-label="Abrir menú">
                             <i class="bi bi-justify fs-3" aria-hidden="true"></i>
                         </a>
-
                         <div id="header-container"></div>
-                        <script src="./assets/static/js/header.js"></script>
                     </div>
                 </nav>
             </header>
-
-            <div class="page-heading">
-
-                <div class="position-fixed top-0 end-0 p-3" style="z-index: 1050;">
-                    <div class="toast align-items-center text-white bg-success border-0" role="alert" id="alert-success"
-                        aria-live="assertive" aria-atomic="true" style="display: none;">
-                        <div class="d-flex">
-                            <div class="toast-body">
-                                Cambios guardados exitosamente
-                            </div>
-                            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"
-                                aria-label="Close"></button>
-                        </div>
-                    </div>
-                </div>
-
-                <section class="section mx-3 mx-md-4 mt-4">
-                    <div class="card rounded">
+            <main class="page-heading">
+                <section class="section mx-3 mx-md-4 mt-4" aria-labelledby="tituloContenido">
+                    <form id="formContenido" class="card rounded" novalidate>
                         <div class="card-header">
-                            <h1 class="card-title h5 mb-1"><i class="bi bi-gear me-2" aria-hidden="true"></i>Gestionar contenido</h1>
-                            <p class="text-muted mb-0">Logo, colores y pie de página del sistema.</p>
+                            <h1 id="tituloContenido" class="card-title h5 mb-1"><i class="bi bi-gear me-2" aria-hidden="true"></i>Gestionar contenido</h1>
+                            <p class="text-muted mb-0">El logo, los colores y el pie de página del sistema. No cambian los documentos: sus datos y su logo están en Gestionar empresa.</p>
                         </div>
                         <div class="card-body">
-                            <form id="settings" class="form form-horizontal">
-                                <div class="row">
-                                    <div class="col-md-3">
-                                        <label for="logoInput">Logo</label>
-                                    </div>
-                                    <div class="col-md-9 form-group">
-                                        <div class="d-flex align-items-center gap-3 mb-2">
-                                            <img id="logoPreview" src="./assets/static/images/logo/sgtl-logo.png"
-                                                alt="Vista previa del logo"
-                                                style="height:48px; max-width:200px; object-fit:contain; background:#fff; border:1px solid #e5e7eb; border-radius:6px; padding:4px;">
-                                            <div class="d-flex align-items-center">
-                                                <button type="button" class="btn btn-light-secondary btn-sm" id="btnExaminarLogo">
-                                                    <i class="bi bi-upload me-1"></i>Examinar…
-                                                </button>
-                                                <button type="button" class="btn btn-sm btn-link text-danger d-none" id="btnQuitarLogo">Quitar archivo</button>
-                                                <input type="file" id="logoFile" class="d-none"
-                                                    accept=".png,.svg,.jpg,.jpeg,.webp,.ico,image/*">
-                                            </div>
+                            <div id="avisoContenido" class="alert alert-danger d-none" role="alert"></div>
+                            <div class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Logo del sistema</div>
+                                <div class="border rounded p-3 d-flex flex-wrap align-items-center gap-3">
+                                    <img id="logoPreview" class="mw-100 object-fit-contain bg-white border rounded p-1" height="48" alt="Logo del sistema" src="assets/static/images/logo/sgtl-logo.png">
+                                    <div>
+                                        <div class="fw-semibold" id="logoNombre">Logo de SGTL</div>
+                                        <div class="small text-muted" id="logoDetalle">El de fábrica · se usa en el menú y el login</div>
+                                        <div class="d-flex flex-wrap gap-2 mt-2">
+                                            <button type="button" class="btn btn-outline-primary" id="btnElegirLogo">Elegir logo</button>
+                                            <button type="button" class="btn btn-outline-danger d-none" id="btnQuitarArchivo">Quitar archivo</button>
                                         </div>
-                                        <input type="text" id="logoInput" class="form-control" name="logoInput"
-                                            placeholder="Pegá una URL o ruta de imagen (o usá Examinar)">
-                                        <small class="text-muted d-block mt-1" id="logoHelp">
-                                            Pegá una URL/ruta (ej. <code>./assets/static/images/logo/sgtl-logo.png</code>) o subí un archivo
-                                            (.png, .svg, .jpg, .webp, .ico). Máximo 1&nbsp;MB.
-                                        </small>
                                     </div>
-                                    <div class="col-md-3">
-                                        <label for="backgroundColorInput">Color de fondo</label>
+                                    <input type="file" id="logoArchivo" class="d-none" accept=".png,.svg,.jpg,.jpeg,.webp,.ico,image/png,image/jpeg,image/svg+xml,image/webp,image/x-icon" aria-label="Logo nuevo">
+                                </div>
+                                <label for="logoRuta" class="form-label mt-3">URL o ruta</label>
+                                <input type="text" id="logoRuta" class="form-control" placeholder="URL o ruta" autocomplete="off">
+                                <div class="form-text">También podés elegir un PNG, JPG, SVG, WEBP o ICO de hasta 1 MB.</div>
+                            </div>
+                            <div class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Colores</div>
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label for="colorFondo" class="form-label">Color de fondo</label>
+                                        <input type="color" id="colorFondo" class="form-control form-control-color w-100" value="#e4eef8">
+                                        <div class="form-text">Fondo de las pantallas.</div>
                                     </div>
-                                    <div class="col-md-9 form-group">
-                                        <input type="color" id="backgroundColorInput" class="form-control"
-                                            name="backgroundColorInput">
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label for="menuColorInput">Color del menú</label>
-                                    </div>
-                                    <div class="col-md-9 form-group">
-                                        <input type="color" id="menuColorInput" class="form-control"
-                                            name="menuColorInput">
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label for="footerContentInput">Contenido del pie de página</label>
-                                    </div>
-                                    <div class="col-md-9 form-group">
-                                        <textarea id="footerContentInput" class="form-control" name="footerContentInput"
-                                            rows="3"></textarea>
-                                    </div>
-                                    <div class="col-sm-12 d-flex justify-content-end">
-                                        <button type="button" class="btn btn-light-secondary me-1 mb-1"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#confirmarRestablecerModal"><i class="bi bi-arrow-counterclockwise me-1"></i>Restablecer valores por defecto</button>
-                                        <button type="submit" class="btn btn-primary mb-1"
-                                            id="saveSettingsBtn">Confirmar</button>
-
+                                    <div class="col-12 col-md-6">
+                                        <label for="colorMenu" class="form-label">Color del menú</label>
+                                        <input type="color" id="colorMenu" class="form-control form-control-color w-100" value="#435ebe">
+                                        <div class="form-text">Opción elegida del menú, ícono del menú y círculo de las iniciales.</div>
                                     </div>
                                 </div>
-                            </form>
+                            </div>
+                            <div class="sgtl-bloque">
+                                <div class="sgtl-bloque-titulo">Pie de página</div>
+                                <label for="pieContenido" class="form-label">Texto del pie</label>
+                                <textarea id="pieContenido" class="form-control" rows="3"></textarea>
+                            </div>
                         </div>
-                    </div>
+                        <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <small class="text-muted" id="registroContenido"></small>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-light-secondary" id="btnRestablecer">
+                                    <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Restablecer valores
+                                </button>
+                                <button type="submit" class="btn btn-primary" id="btnGuardar">Guardar</button>
+                            </div>
+                        </div>
+                    </form>
                 </section>
-            </div>
-
-            <div class="modal fade text-left" id="confirmarRestablecerModal" tabindex="-1" role="dialog"
-                aria-labelledby="confirmarRestablecerLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="confirmarRestablecerLabel">Confirmar actualización de contenido
-                            </h5>
-                            <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
-                                <i data-feather="x"></i>
-                            </button>
-                        </div>
-                        <div class="modal-body">
-                            ¿Estás seguro que querés restablecer esta página a su diseño por defecto?
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">
-                                <span class="d-none d-sm-block">Cancelar</span>
-                            </button>
-                            <button type="button" class="btn btn-primary ms-1" onclick="resetForm()">
-                                <span class="d-none d-sm-block">Confirmar</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <footer>
-                <div id="footer-container"></div>
-                <script src="./assets/static/js/footer.js"></script>
-            </footer>
-
+            </main>
+            <footer><div id="footer-container"></div></footer>
         </div>
-
     </div>
-
     <script src="assets/extensions/perfect-scrollbar/perfect-scrollbar.min.js"></script>
-    <script src="assets/extensions/jquery/jqueryajax.js"></script>
     <script src="assets/compiled/js/app.js"></script>
     <script src="assets/static/js/components/sidebar.js"></script>
     <script src="assets/static/js/sidebar-loader.js"></script>
-    <script src="./assets/static/gestionContenido.js"></script>
+    <script src="assets/static/js/header.js"></script>
+    <script src="assets/static/js/footer.js"></script>
+    <script src="assets/static/gestionContenido.js"></script>
+    <script src="assets/extensions/jquery/jqueryajax.js"></script>
     <script src="assets/static/js/sgtl-ui.js"></script>
-
-    <script>
-        window.onload = async function () {
-            const loadingMessage = document.getElementById('loading-message');
-            loadingMessage.style.display = 'block';
-            document.getElementById('app').style.display = 'none';
-
-            window.loadHeader();
-            window.loadFooter();
-
-            try {
-                if (typeof window.loadSidebar === 'function') {
-                    await window.loadSidebar();
-                }
-                await loadSettings();
-                adjustVisibilityBasedOnRole();
-                loadingMessage.style.display = 'none';
-                document.getElementById('app').style.display = 'block';
-            } catch (error) {
-                console.error('Error al cargar el header, footer o los datos:', error);
-                loadingMessage.innerText = 'Error al cargar el header, footer o los datos.';
-            }
-        };
-
-        function adjustVisibilityBasedOnRole() {
-            const userRole = localStorage.getItem('userRole');
-            const gestionarContenidoBtn = document.getElementById('gestionarContenidoBtn');
-            if (!gestionarContenidoBtn) return;
-            gestionarContenidoBtn.style.display =
-                (userRole && userRole.toLowerCase() === 'admin') ? 'block' : 'none';
-        }
-
-        async function loadSettings() {
-            const xhr = new XMLHttpRequest();
-            xhr.open('GET', 'http://localhost:50222/api/GestionContenido/1', true);
-
-            return new Promise((resolve, reject) => {
-                xhr.onload = function () {
-                    if (xhr.status >= 200 && xhr.status < 300) {
-                        const data = JSON.parse(xhr.responseText);
-
-                        if (data) {
-                            const logoUrl = data.Logo;
-                            const colorFondo = data.ColorFondo;
-                            const colorBotonesMenu = data.ColorBotonesMenu;
-                            const contenidoPiePagina = data.ContenidoPiePagina;
-                            const marca = window.SGTL_CONTENIDO_DEFAULT;
-
-                            if (esDataUri(logoUrl)) {
-                                uploadedLogoDataUrl = logoUrl;
-                                marcarArchivoCargado(true);
-                            } else {
-                                document.getElementById('logoInput').value = logoUrl || marca.logo;
-                            }
-                            setLogoPreview(logoUrl || marca.logo);
-                            document.getElementById('backgroundColorInput').value = colorFondo || marca.fondo;
-                            document.getElementById('menuColorInput').value = colorBotonesMenu || marca.menu;
-                            document.getElementById('footerContentInput').value = contenidoPiePagina || marca.pie;
-
-                            applyStyles(logoUrl, colorFondo, colorBotonesMenu, contenidoPiePagina);
-                            resolve();
-                        } else {
-                            console.error('La respuesta de la API no contiene los datos esperados.');
-                            loadDefaultValues();
-                            reject(new Error('Datos vacíos o inexistentes en la respuesta de la API'));
-                        }
-                    } else {
-                        console.error('Error en la petición:', xhr.statusText);
-                        reject(new Error('Error en la carga de la API'));
-                    }
-                };
-
-                xhr.onerror = function () {
-                    console.error('Error al cargar la configuración de la API.');
-                    loadDefaultValues();
-                    reject(new Error('Error de red'));
-                };
-
-                xhr.send();
-            });
-        }
-
-        document.getElementById('saveSettingsBtn').addEventListener('click', function (event) {
-            event.preventDefault();
-
-            const loadingMessage = document.getElementById('loading-message');
-            loadingMessage.style.display = 'block';
-            document.getElementById('app').style.display = 'none';
-
-            const logo = valorLogoEfectivo();
-            const backgroundColor = document.getElementById('backgroundColorInput').value;
-            const menuColor = document.getElementById('menuColorInput').value;
-            const footerContent = document.getElementById('footerContentInput').value;
-
-            const usuarioModificador = localStorage.getItem('username') || 'UsuarioDesconocido';
-
-            const settingsData = {
-                Logo: logo,
-                ColorFondo: backgroundColor,
-                ColorBotonesMenu: menuColor,
-                ContenidoPiePagina: footerContent,
-                Fecha_Modi: new Date().toISOString(),
-                Usu_Modi: usuarioModificador
-            };
-
-            const xhr = new XMLHttpRequest();
-            xhr.open('PUT', 'http://localhost:50222/api/GestionContenido/1', true);
-            xhr.setRequestHeader('Content-Type', 'application/json');
-            xhr.setRequestHeader('Authorization', 'Bearer ' + localStorage.getItem('token'));
-
-            xhr.onload = function () {
-                if (xhr.status >= 200 && xhr.status < 300) {
-                    try { applyStyles(logo, backgroundColor, menuColor, footerContent); } catch (e) { }
-                    mostrarToastExito();
-                } else {
-                    notifyError('No se pudo guardar el contenido.');
-                }
-                loadingMessage.style.display = 'none';
-                document.getElementById('app').style.display = 'block';
-            };
-
-            xhr.onerror = function () {
-                notifyError("Ocurrió un error al actualizar el contenido de la página.");
-                loadingMessage.style.display = 'none';
-                document.getElementById('app').style.display = 'block';
-            };
-
-            xhr.send(JSON.stringify(settingsData));
-        });
-
-        function loadDefaultValues() {
-            const marca = window.SGTL_CONTENIDO_DEFAULT;
-            document.getElementById('logoInput').value = marca.logo;
-            document.getElementById('backgroundColorInput').value = marca.fondo;
-            document.getElementById('menuColorInput').value = marca.menu;
-            document.getElementById('footerContentInput').value = marca.pie;
-
-            applyStyles(marca.logo, marca.fondo, marca.menu, marca.pie);
-        }
-
-        const usuarioModificador = localStorage.getItem('username') || 'UsuarioDesconocido';
-
-        function resetForm() {
-            const loadingMessage = document.getElementById('loading-message');
-            loadingMessage.style.display = 'block';
-            document.getElementById('app').style.display = 'none';
-
-            const marca = window.SGTL_CONTENIDO_DEFAULT;
-
-            uploadedLogoDataUrl = null;
-            marcarArchivoCargado(false);
-            document.getElementById('logoInput').value = marca.logo;
-            setLogoPreview(marca.logo);
-            document.getElementById('backgroundColorInput').value = marca.fondo;
-            document.getElementById('menuColorInput').value = marca.menu;
-            document.getElementById('footerContentInput').value = marca.pie;
-
-            const settingsData = {
-                Logo: marca.logo,
-                ColorFondo: marca.fondo,
-                ColorBotonesMenu: marca.menu,
-                ContenidoPiePagina: marca.pie,
-                Fecha_Modi: new Date().toISOString(),
-                Usu_Modi: usuarioModificador
-            };
-
-            const xhr = new XMLHttpRequest();
-            xhr.open('PUT', 'http://localhost:50222/api/GestionContenido/1', true);
-            xhr.setRequestHeader('Content-Type', 'application/json');
-            xhr.setRequestHeader('Authorization', 'Bearer ' + localStorage.getItem('token'));
-
-            xhr.onload = function () {
-                if (xhr.status >= 200 && xhr.status < 300) {
-                    mostrarToastExito();
-                    try {
-                        var modalElement = document.getElementById('confirmarRestablecerModal');
-                        if (window.jQuery && jQuery.fn.modal) { jQuery(modalElement).modal('hide'); }
-                        else if (window.bootstrap && bootstrap.Modal) {
-                            (bootstrap.Modal.getInstance(modalElement) || new bootstrap.Modal(modalElement)).hide();
-                        }
-                    } catch (e) { }
-                } else {
-                    notifyError('Ocurrió un error al restablecer el contenido.');
-                }
-                loadingMessage.style.display = 'none';
-                document.getElementById('app').style.display = 'block';
-            };
-
-            xhr.onerror = function () {
-                notifyError('Ocurrió un error al restablecer el contenido.');
-                loadingMessage.style.display = 'none';
-                document.getElementById('app').style.display = 'block';
-            };
-
-            xhr.send(JSON.stringify(settingsData));
-
-            applyStyles(marca.logo, marca.fondo, marca.menu, marca.pie);
-        }
-
-        var MAX_LOGO_BYTES = 1024 * 1024;
-        var uploadedLogoDataUrl = null;
-
-        function esDataUri(v) { return typeof v === 'string' && v.indexOf('data:') === 0; }
-
-        function notifyError(msg) {
-            alert(msg);
-        }
-
-        function mostrarToastExito() {
-            try {
-                var el = document.getElementById('alert-success');
-                if (!el) return;
-                el.style.display = 'block';
-                if (window.bootstrap && bootstrap.Toast) { new bootstrap.Toast(el).show(); }
-                else if (window.jQuery && jQuery.fn.toast) { jQuery(el).toast('show'); }
-                setTimeout(function () { el.style.display = 'none'; }, 5000);
-            } catch (e) { }
-        }
-
-        function setLogoPreview(src) {
-            var img = document.getElementById('logoPreview');
-            if (img) img.src = src || window.SGTL_CONTENIDO_DEFAULT.logo;
-        }
-
-        function marcarArchivoCargado(cargado) {
-            var quitar = document.getElementById('btnQuitarLogo');
-            var input = document.getElementById('logoInput');
-            if (quitar) quitar.classList.toggle('d-none', !cargado);
-            if (!input) return;
-            if (cargado) {
-                input.value = '';
-                input.setAttribute('disabled', 'disabled');
-                input.setAttribute('placeholder', 'Archivo cargado \u2714  (usá "Quitar archivo" para volver a URL)');
-            } else {
-                input.removeAttribute('disabled');
-                input.setAttribute('placeholder', 'Pegá una URL o ruta de imagen (o usá Examinar)');
-            }
-        }
-
-        function valorLogoEfectivo() {
-            return uploadedLogoDataUrl || document.getElementById('logoInput').value;
-        }
-
-        (function initLogoControls() {
-            var btnExaminar = document.getElementById('btnExaminarLogo');
-            var btnQuitar = document.getElementById('btnQuitarLogo');
-            var fileInput = document.getElementById('logoFile');
-            var urlInput = document.getElementById('logoInput');
-            if (!btnExaminar || !fileInput || !urlInput) return;
-
-            btnExaminar.addEventListener('click', function () { fileInput.click(); });
-
-            btnQuitar.addEventListener('click', function () {
-                uploadedLogoDataUrl = null;
-                fileInput.value = '';
-                marcarArchivoCargado(false);
-                setLogoPreview(urlInput.value);
-            });
-
-            fileInput.addEventListener('change', function (e) {
-                var file = e.target.files && e.target.files[0];
-                if (!file) return;
-                var extOk = /\.(png|svg|jpe?g|webp|ico)$/i.test(file.name);
-                var tiposOk = ['image/png', 'image/svg+xml', 'image/jpeg', 'image/webp', 'image/x-icon', 'image/vnd.microsoft.icon'];
-                if (!extOk && tiposOk.indexOf(file.type) === -1) {
-                    notifyError('Formato no permitido. Usá .png, .svg, .jpg, .webp o .ico.');
-                    fileInput.value = ''; return;
-                }
-                if (file.size > MAX_LOGO_BYTES) {
-                    notifyError('El archivo supera 1 MB. Elegí una imagen más liviana.');
-                    fileInput.value = ''; return;
-                }
-                var reader = new FileReader();
-                reader.onload = function (ev) {
-                    uploadedLogoDataUrl = ev.target.result;
-                    setLogoPreview(uploadedLogoDataUrl);
-                    marcarArchivoCargado(true);
-                };
-                reader.onerror = function () { notifyError('No se pudo leer el archivo.'); };
-                reader.readAsDataURL(file);
-            });
-
-            urlInput.addEventListener('input', function () {
-                if (!uploadedLogoDataUrl) setLogoPreview(this.value);
-            });
-        })();
-    </script>
+    <script src="assets/static/js/gestion-contenido.js"></script>
 </body>
-
 </html>
