@@ -120,6 +120,12 @@ namespace WebApi_TransporteSanchez.Security
             return request.Properties.TryGetValue(ClaveRequest, out usuario) ? usuario as UsuarioAcceso : null;
         }
 
+        public static string NombreUsuario(HttpRequestMessage request)
+        {
+            var usuario = Usuario(request);
+            return usuario == null ? "sistema" : usuario.Nombre_Usuario;
+        }
+
         internal static void Establecer(HttpActionContext contexto, UsuarioAcceso usuario)
         {
             contexto.Request.Properties[ClaveRequest] = usuario;

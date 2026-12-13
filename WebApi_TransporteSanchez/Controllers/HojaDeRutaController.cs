@@ -459,8 +459,7 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
                 {
                     return await Ejecutar(viajes.CambiarEstado(id, new ViajesController.CambioEstadoViajeDto
                     {
-                        Estado = ViajesController.EstadoEnViaje,
-                        Usuario = sesion.Nombre_Usuario
+                        Estado = ViajesController.EstadoEnViaje
                     }), porDefecto, () => GuardarSalida(id, ubicacion));
                 }
             }
@@ -522,8 +521,7 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
                     {
                         Estado = ViajesController.EstadoEntregado,
                         Resultado_Entrega = resultado,
-                        Fecha_Entrega = body.Fecha_Entrega.Value.Date,
-                        Usuario = sesion.Nombre_Usuario
+                        Fecha_Entrega = body.Fecha_Entrega.Value.Date
                     }), porDefecto);
                 }
             }
@@ -562,8 +560,7 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
                     {
                         Estado = ViajesController.EstadoSinCarga,
                         Fecha_Entrega = hoy.Date,
-                        Motivo = body == null ? null : body.Observacion,
-                        Usuario = sesion.Nombre_Usuario
+                        Motivo = body == null ? null : body.Observacion
                     }), porDefecto);
                 }
             }
@@ -604,8 +601,7 @@ WHERE u.Usuario_ID = @id AND u.EstadoUsuario = 'Activo';", P("@id", usuario.Usua
                     {
                         Nombre_Archivo = body.Nombre_Archivo,
                         Content_Type = body.Content_Type,
-                        ContenidoBase64 = body.ContenidoBase64,
-                        Usuario = sesion.Nombre_Usuario
+                        ContenidoBase64 = body.ContenidoBase64
                     }), porDefecto);
                 }
             }

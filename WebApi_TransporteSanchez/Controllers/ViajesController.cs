@@ -11,6 +11,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Web.Http;
+using WebApi_TransporteSanchez.Security;
 using WebApi_TransporteSanchez.Services.WhatsApp;
 using WebApi_TransporteSanchez.Tarifas;
 using WebApi_TransporteSanchez.Viajes;
@@ -88,7 +89,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Nombre_Archivo { get; set; }
             public string Content_Type { get; set; }
             public string ContenidoBase64 { get; set; }
-            public string Usuario { get; set; }
         }
 
         private class EvidenciaRow
@@ -103,7 +103,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Estado { get; set; }
             public string Resultado_Entrega { get; set; }
             public DateTime? Fecha_Entrega { get; set; }
-            public string Usuario { get; set; }
             public string Motivo { get; set; }
         }
 
@@ -516,21 +515,16 @@ namespace WebApi_TransporteSanchez.Controllers
             catch (Exception ex) { return InternalServerError(ex); }
         }
 
-        public class PrecioDto
-        {
-            public string Usuario { get; set; }
-        }
-
         [HttpPost]
         [Route("api/Viajes/{id:int}/Precio")]
-        public IHttpActionResult ActualizarPrecio(int id, [FromBody] PrecioDto dto)
+        public IHttpActionResult ActualizarPrecio(int id)
         {
             try
             {
                 using (var db = new DbContext(Cn()))
                 {
                     string error;
-                    var mensaje = OrdenDelDia.ActualizarPrecio(db, id, dto == null ? null : dto.Usuario, Cn(), out error);
+                    var mensaje = OrdenDelDia.ActualizarPrecio(db, id, SesionSegura.NombreUsuario(Request), Cn(), out error);
                     if (error != null) return Content(HttpStatusCode.Conflict, new { error });
                     return Ok(new { Message = mensaje });
                 }
@@ -676,7 +670,7 @@ SELECT CAST(CASE WHEN EXISTS (
                     var errores = ValidarCambioEstado(v, FlujoEstados(v.Tipo_Cliente), nuevo, resultado, body.Fecha_Entrega);
                     if (errores.Any()) return Content(HttpStatusCode.BadRequest, errores);
 
-                    var usuario = UsuarioCorto(body.Usuario);
+                    var usuario = UsuarioCorto(SesionSegura.NombreUsuario(Request));
                     db.Database.ExecuteSqlCommand(
                         "UPDATE VIAJES SET Estado=@e, Resultado_Entrega=@r, Fecha_Entrega=@f, Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Viaje_ID=@id",
                         P("@e", nuevo), P("@r", resultado), P("@f", body.Fecha_Entrega), P("@u", usuario), P("@id", id));
@@ -708,7 +702,7 @@ SELECT CAST(CASE WHEN EXISTS (
             ProformaDelViaje proforma)
         {
             int id = v.Viaje_ID;
-            var usuario = UsuarioCorto(body.Usuario);
+            var usuario = UsuarioCorto(SesionSegura.NombreUsuario(Request));
             var ahora = HoraArgentina.Ahora();
 
             if (nuevo == EstadoCancelado)
@@ -778,7 +772,7 @@ SELECT CAST(CASE WHEN EXISTS (
             ProformaDelViaje proforma)
         {
             int id = v.Viaje_ID;
-            var usuario = UsuarioCorto(body.Usuario);
+            var usuario = UsuarioCorto(SesionSegura.NombreUsuario(Request));
             bool conPlataforma = EsConPlataforma(v.Tipo_Cliente);
             string anterior = conPlataforma ? EstadoRegistrado : EstadoEnViaje;
             bool sinCarga = nuevo == EstadoSinCarga;
@@ -864,7 +858,7 @@ SELECT CAST(CASE WHEN EXISTS (
             foreach (var c in System.IO.Path.GetInvalidFileNameChars()) nombre = nombre.Replace(c, '_');
             if (nombre.Length == 0) nombre = "evidencia";
             if (nombre.Length > 260) nombre = nombre.Substring(nombre.Length - 260);
-            var usuario = UsuarioCorto(body.Usuario);
+            var usuario = UsuarioCorto(SesionSegura.NombreUsuario(Request));
 
             try
             {
@@ -1147,6 +1141,7 @@ SELECT CAST(CASE WHEN EXISTS (
                         }
                     }
 
+                    var usuario = SesionSegura.NombreUsuario(Request);
                     var viaje = new VIAJES
                     {
                         OrigenID = viajeDto.OrigenID,
@@ -1160,9 +1155,9 @@ SELECT CAST(CASE WHEN EXISTS (
                         CamionID = viajeDto.CamionID,
                         ClienteID = viajeDto.ClienteID,
                         Fecha_Alta = HoraArgentina.Ahora(),
-                        Usu_Alta = viajeDto.Usu_Alta,
+                        Usu_Alta = usuario,
                         Fecha_Modi = HoraArgentina.Ahora(),
-                        Usu_Modi = viajeDto.Usu_Alta
+                        Usu_Modi = usuario
                     };
 
                     db.Set<VIAJES>().Add(viaje);
@@ -1172,8 +1167,8 @@ SELECT CAST(CASE WHEN EXISTS (
                         db.SaveChanges();
                         GuardarNumTransporte(db, viaje.Viaje_ID, viajeDto.Num_Transporte);
                         GuardarImporte(db, viaje.Viaje_ID, viajeDto, calculo);
-                        AuditarKmManual(viaje.Viaje_ID, viajeDto, viajeDto.Usu_Alta);
-                        var orden = AplicarOrden(db, plan, "se registró el viaje #" + viaje.Viaje_ID, viajeDto.Usu_Alta);
+                        AuditarKmManual(viaje.Viaje_ID, viajeDto, usuario);
+                        var orden = AplicarOrden(db, plan, "se registró el viaje #" + viaje.Viaje_ID, usuario);
                         var whatsApp = NotificarChofer(db, viaje);
                         return Ok(new { Viaje_ID = viaje.Viaje_ID, Message = "Viaje registrado correctamente.", WhatsApp = whatsApp, Orden = orden });
                     }
@@ -1378,8 +1373,9 @@ SELECT CAST(CASE WHEN EXISTS (
                 if (choferNuevo.HasValue) viaje.ChoferID = choferNuevo.Value;
                 viaje.Num_Remito = viajeDto.Num_Remito;
                 viaje.Num_de_Carga = viajeDto.Num_de_Carga;
+                var usuario = SesionSegura.NombreUsuario(Request);
                 viaje.Fecha_Modi = HoraArgentina.Ahora();
-                viaje.Usu_Modi = viajeDto.Usu_Modi;
+                viaje.Usu_Modi = usuario;
 
                 db.Entry(viaje).State = System.Data.Entity.EntityState.Modified;
 
@@ -1388,10 +1384,10 @@ SELECT CAST(CASE WHEN EXISTS (
                     db.SaveChanges();
                     GuardarNumTransporte(db, id, viajeDto.Num_Transporte);
                     if (calculo.Ok) GuardarImporte(db, id, DatosParaImporte(viaje, viajeDto, tarifaGuardada, tarifaEditable), calculo);
-                    if (cambioKm) AuditarKmManual(id, viajeDto, viajeDto.Usu_Modi);
+                    if (cambioKm) AuditarKmManual(id, viajeDto, usuario);
                     if (cambioAsignacion != null)
-                        SGTLAuditContext.RegistrarEvento(Cn(), UsuarioCorto(viajeDto.Usu_Modi), "UPDATE", "VIAJES", "Viaje_ID=" + id, cambioAsignacion);
-                    var orden = AplicarOrden(db, plan, "se modificó el viaje #" + id, viajeDto.Usu_Modi);
+                        SGTLAuditContext.RegistrarEvento(Cn(), UsuarioCorto(usuario), "UPDATE", "VIAJES", "Viaje_ID=" + id, cambioAsignacion);
+                    var orden = AplicarOrden(db, plan, "se modificó el viaje #" + id, usuario);
                     object whatsApp = null, whatsAppDesasignado = null;
                     if (cambioHojaDeRuta)
                     {

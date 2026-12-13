@@ -10,6 +10,7 @@ using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Web.Http;
+using WebApi_TransporteSanchez.Security;
 using Microsoft.IdentityModel.Tokens;
 using WebApi_TransporteSanchez.Tarifas;
 
@@ -45,7 +46,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public int Estadia_Desde_Horas_Larga { get; set; }
             public decimal Falso_Flete_Porcentaje { get; set; }
             public List<ValoresDto> Valores { get; set; }
-            public string Usuario { get; set; }
             public string Motivo { get; set; }
         }
 
@@ -370,7 +370,7 @@ namespace WebApi_TransporteSanchez.Controllers
                             return Content(HttpStatusCode.BadRequest, new List<object> { new { PropertyName = "Motivo", ErrorMessage = "El motivo puede tener hasta 500 caracteres." } });
 
                         var ahora = AhoraArgentina();
-                        var usuario = Usuario(dto.Usuario);
+                        var usuario = SesionSegura.NombreUsuario(Request);
                         var cabecera = new[]
                         {
                             P("@nombre", dto.Nombre.Trim()), P("@desde", dto.Vigente_Desde.Value.Date), P("@todos", paraTodos), P("@corte", dto.Anio_Corte),
@@ -615,7 +615,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
         [HttpDelete]
         [Route("api/Tarifario/{id:int}")]
-        public IHttpActionResult Eliminar(int id, string usuario = null)
+        public IHttpActionResult Eliminar(int id)
         {
             try
             {
@@ -630,7 +630,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     if (t.Unica_General)
                         return Content(HttpStatusCode.Conflict, new { error = "No se puede eliminar la tabla de tarifas: es la única para todos los clientes." });
                     db.Database.ExecuteSqlCommand("DELETE FROM dbo.TARIFARIOS WHERE Tarifario_ID=@id", P("@id", id));
-                    var u = Usuario(usuario);
+                    var u = SesionSegura.NombreUsuario(Request);
                     SGTLAuditContext.RegistrarEvento(Cn(), u.Length > 20 ? u.Substring(0, 20) : u, "DELETE", "TARIFARIOS", "Tarifario_ID=" + id,
                         t.Nombre + ", vigente desde el " + t.Vigente_Desde.ToString("dd/MM/yyyy"));
                     return Ok(new { Message = "Tabla de tarifas eliminada." });

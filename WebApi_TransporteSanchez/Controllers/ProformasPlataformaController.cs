@@ -29,7 +29,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public string ContentType { get; set; }
             public string ArchivoBase64 { get; set; }
             public List<List<string>> Filas { get; set; }
-            public string Usuario { get; set; }
             public string Moneda { get; set; }
             public DateTime? FechaEmision { get; set; }
             public DateTime? FechaVencimiento { get; set; }
@@ -49,22 +48,18 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Observaciones { get; set; }
         }
 
-        public class UsuarioPlataformaDto { public string Usuario { get; set; } }
-
         public class CondicionesDto
         {
             public string FormaPago { get; set; }
             public string PlazoPago { get; set; }
             public string Validez { get; set; }
             public string Observaciones { get; set; }
-            public string Usuario { get; set; }
         }
 
         public class ReclamoDto
         {
             public DateTime? Fecha { get; set; }
             public string Motivo { get; set; }
-            public string Usuario { get; set; }
             public List<int> Lineas { get; set; }
         }
 
@@ -590,7 +585,7 @@ WHERE Proforma_ID=@id;",
             if (archivo.Length == 0 || archivo.Length > MaxBytesArchivo)
                 return Content(HttpStatusCode.BadRequest, new { error = "El archivo tiene que pesar como máximo 5 MB." });
 
-            var usuario = string.IsNullOrWhiteSpace(d.Usuario) ? "sistema" : d.Usuario.Trim();
+            var usuario = SesionSegura.NombreUsuario(Request);
             try
             {
                 using (var db = new DbContext(Cn()))
@@ -676,9 +671,9 @@ VALUES
 
         [HttpPost]
         [Route("{id:int}/Controlar")]
-        public IHttpActionResult VolverAControlar(int id, [FromBody] UsuarioPlataformaDto body)
+        public IHttpActionResult VolverAControlar(int id)
         {
-            var usuario = body == null || string.IsNullOrWhiteSpace(body.Usuario) ? "sistema" : body.Usuario.Trim();
+            var usuario = SesionSegura.NombreUsuario(Request);
             try
             {
                 using (var db = new DbContext(Cn()))
@@ -718,7 +713,7 @@ VALUES
             string errorArchivo;
             var archivo = LeerBase64(d.ArchivoBase64, out errorArchivo);
             if (archivo == null) return Content(HttpStatusCode.BadRequest, new { error = errorArchivo });
-            var usuario = string.IsNullOrWhiteSpace(d.Usuario) ? "sistema" : d.Usuario.Trim();
+            var usuario = SesionSegura.NombreUsuario(Request);
             try
             {
                 using (var db = new DbContext(Cn()))
@@ -772,7 +767,7 @@ VALUES
         public IHttpActionResult GuardarCondiciones(int id, [FromBody] CondicionesDto d)
         {
             if (d == null) return Content(HttpStatusCode.BadRequest, new { error = "Datos inválidos." });
-            var usuario = string.IsNullOrWhiteSpace(d.Usuario) ? "sistema" : d.Usuario.Trim();
+            var usuario = SesionSegura.NombreUsuario(Request);
             Func<string, string> limpio = v => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
             try
             {
@@ -809,7 +804,7 @@ WHERE Proforma_ID=@id AND Estado='Borrador';",
             var motivo = d == null ? "" : (d.Motivo ?? "").Trim();
             if (motivo == "") return Content(HttpStatusCode.BadRequest, new { error = "Completá el motivo del reclamo." });
             if (motivo.Length > 500) return Content(HttpStatusCode.BadRequest, new { error = "El motivo puede tener hasta 500 caracteres." });
-            var usuario = string.IsNullOrWhiteSpace(d.Usuario) ? "sistema" : d.Usuario.Trim();
+            var usuario = SesionSegura.NombreUsuario(Request);
             var fecha = (d.Fecha ?? HoraArgentina.Ahora().Date).Date;
             var ordenes = (d.Lineas ?? new List<int>()).Where(o => o > 0).Distinct().ToList();
             try
@@ -852,9 +847,9 @@ WHERE Proforma_ID=@id AND Estado='Borrador';",
 
         [HttpPost]
         [Route("{id:int}/Reclamo/Cerrar")]
-        public IHttpActionResult CerrarReclamo(int id, [FromBody] UsuarioPlataformaDto body)
+        public IHttpActionResult CerrarReclamo(int id)
         {
-            var usuario = body == null || string.IsNullOrWhiteSpace(body.Usuario) ? "sistema" : body.Usuario.Trim();
+            var usuario = SesionSegura.NombreUsuario(Request);
             try
             {
                 using (var db = new DbContext(Cn()))
@@ -878,9 +873,9 @@ WHERE Proforma_ID=@id AND Estado='Borrador';",
 
         [HttpPost]
         [Route("{id:int}/Generar")]
-        public IHttpActionResult Generar(int id, [FromBody] UsuarioPlataformaDto body)
+        public IHttpActionResult Generar(int id)
         {
-            var usuario = body == null || string.IsNullOrWhiteSpace(body.Usuario) ? "sistema" : body.Usuario.Trim();
+            var usuario = SesionSegura.NombreUsuario(Request);
             try
             {
                 using (var db = new DbContext(Cn()))

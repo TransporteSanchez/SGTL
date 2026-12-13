@@ -14,6 +14,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Web.Http;
+using WebApi_TransporteSanchez.Security;
 using WebApi_TransporteSanchez.Proformas;
 
 namespace WebApi_TransporteSanchez.Controllers
@@ -302,6 +303,8 @@ namespace WebApi_TransporteSanchez.Controllers
                         });
                     }
 
+                    var ahora = HoraArgentina.Ahora();
+                    var usuario = SesionSegura.NombreUsuario(Request);
                     var cliente = new CLIENTES
                     {
                         Cliente_ID = clienteDto.Cliente_ID,
@@ -314,10 +317,10 @@ namespace WebApi_TransporteSanchez.Controllers
                         AlturaCalle = clienteDto.AlturaCalle,
                         Telefono = clienteDto.Telefono,
                         Email = clienteDto.Email,
-                        Fecha_Alta = clienteDto.Fecha_Alta,
-                        Usu_Alta = clienteDto.Usu_Alta,
-                        Fecha_Modi = clienteDto.Fecha_Modi,
-                        Usu_Modi = clienteDto.Usu_Modi
+                        Fecha_Alta = ahora,
+                        Usu_Alta = usuario,
+                        Fecha_Modi = ahora,
+                        Usu_Modi = usuario
                     };
 
                     db.Set<CLIENTES>().Add(cliente);
@@ -398,10 +401,8 @@ namespace WebApi_TransporteSanchez.Controllers
                     oitem.AlturaCalle = value.AlturaCalle;
                     oitem.Telefono = value.Telefono;
                     oitem.Email = value.Email;
-                    oitem.Fecha_Alta = value.Fecha_Alta;
-                    oitem.Usu_Alta = value.Usu_Alta;
-                    oitem.Fecha_Modi = value.Fecha_Modi;
-                    oitem.Usu_Modi = value.Usu_Modi;
+                    oitem.Fecha_Modi = HoraArgentina.Ahora();
+                    oitem.Usu_Modi = SesionSegura.NombreUsuario(Request);
 
                     db.Entry(oitem).State = System.Data.Entity.EntityState.Modified;
 

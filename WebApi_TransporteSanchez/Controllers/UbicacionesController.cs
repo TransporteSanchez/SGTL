@@ -4,6 +4,7 @@ using System.Data.Entity.Infrastructure;
 using System.Linq;
 using System.Net;
 using System.Web.Http;
+using WebApi_TransporteSanchez.Security;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
@@ -22,8 +23,6 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Calle { get; set; }
             public string AlturaCalle { get; set; }
             public int ClienteID { get; set; }
-            public string Usu_Alta { get; set; }
-            public string Usu_Modi { get; set; }
         }
 
         public IHttpActionResult Get()
@@ -86,7 +85,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 {
                     var u = new T();
                     u.Fecha_Alta = HoraArgentina.Ahora();
-                    u.Usu_Alta = Usuario(dto.Usu_Alta);
+                    u.Usu_Alta = SesionSegura.NombreUsuario(Request);
                     Copiar(dto, u, u.Usu_Alta);
 
                     db.Set<T>().Add(u);
@@ -113,7 +112,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     var u = db.Set<T>().Find(id);
                     if (u == null) return NotFound();
 
-                    Copiar(dto, u, Usuario(dto.Usu_Modi));
+                    Copiar(dto, u, SesionSegura.NombreUsuario(Request));
                     db.SaveChanges();
                     return Ok(new { Message = "Registro actualizado correctamente." });
                 }
@@ -180,11 +179,6 @@ namespace WebApi_TransporteSanchez.Controllers
             u.ClienteID = dto.ClienteID;
             u.Fecha_Modi = HoraArgentina.Ahora();
             u.Usu_Modi = usuario;
-        }
-
-        private static string Usuario(string nombre)
-        {
-            return string.IsNullOrWhiteSpace(nombre) ? "sistema" : nombre;
         }
 
         private static List<object> Validar(UbicacionDto d)

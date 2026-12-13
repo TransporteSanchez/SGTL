@@ -89,8 +89,7 @@ namespace WebApi_TransporteSanchez.Controllers
             public List<DetalleLineaDto> Detalle { get; set; }
         }
 
-        public class CambioEstadoDto { public string Estado { get; set; } public string Usuario { get; set; } }
-        public class UsuarioDto { public string Usuario { get; set; } }
+        public class CambioEstadoDto { public string Estado { get; set; } }
 
         private static string Cn() { return ConnectionStringHelper.GetConnectionString("SGTLEntities"); }
         private static SqlParameter P(string n, object v) { return new SqlParameter(n, v ?? DBNull.Value); }
@@ -285,7 +284,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     var tipoCliente = db.Database.SqlQuery<string>("SELECT Tipo_Cliente FROM CLIENTES WHERE Cliente_ID=@c", P("@c", p.ClienteID)).FirstOrDefault();
                     if (tipoCliente == ClientesController.TipoConPlataforma)
                         return Content(HttpStatusCode.BadRequest, new { error = "Este cliente trabaja con una plataforma: la proforma se arma con el Excel de la plataforma." });
-                    var usuario = string.IsNullOrWhiteSpace(p.Usu_Alta) ? "sistema" : p.Usu_Alta;
+                    var usuario = SesionSegura.NombreUsuario(Request);
                     var viajes = ViajesDeLineas(p.Detalle);
                     error = ErrorDeReserva(db, 0, p.ClienteID.Value, usuario, viajes);
                     if (error != null) return Content(HttpStatusCode.Conflict, new { error });
@@ -298,7 +297,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     InsertarDetalle(db, nuevoId, p.Detalle);
                     ReservarViajes(db, nuevoId, usuario, viajes);
                     DatosClienteProforma.ActualizarProforma(db, nuevoId);
-                    Auditar(db, p.Usu_Alta, "INSERT", nuevoId, null, "Alta de proforma (Borrador)");
+                    Auditar(db, usuario, "INSERT", nuevoId, null, "Alta de proforma (Borrador)");
                     transaccion.Commit();
                     return Ok(new { Proforma_ID = nuevoId, Message = "Borrador guardado." });
                 }
@@ -326,7 +325,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     if (h == null) return NotFound();
                     if (h.Tipo_Proforma == "Plataforma") return Content(HttpStatusCode.BadRequest, new { error = PROFORMA_DE_PLATAFORMA });
                     if (h.Estado != "Borrador") return Content(HttpStatusCode.BadRequest, new { error = "Solo se pueden editar proformas en estado Borrador." });
-                    var usuario = string.IsNullOrWhiteSpace(p.Usu_Modi) ? "sistema" : p.Usu_Modi;
+                    var usuario = SesionSegura.NombreUsuario(Request);
                     var viajes = ViajesDeLineas(p.Detalle);
                     error = ErrorDeReserva(db, id, p.ClienteID.Value, usuario, viajes);
                     if (error != null) return Content(HttpStatusCode.Conflict, new { error });
@@ -338,7 +337,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     InsertarDetalle(db, id, p.Detalle);
                     ReservarViajes(db, id, usuario, viajes);
                     DatosClienteProforma.ActualizarProforma(db, id);
-                    Auditar(db, p.Usu_Modi, "UPDATE", id, null, "Edicion de proforma (Borrador)");
+                    Auditar(db, usuario, "UPDATE", id, null, "Edicion de proforma (Borrador)");
                     transaccion.Commit();
                     return Ok(new { Message = "Proforma actualizada." });
                 }
@@ -413,7 +412,7 @@ FROM dbo.VIAJES WHERE Viaje_ID IN (" + string.Join(",", viajeIds) + ")", P("@pro
 
         [HttpPost]
         [Route("{id:int}/Generar")]
-        public IHttpActionResult Generar(int id, [FromBody] UsuarioDto body)
+        public IHttpActionResult Generar(int id)
         {
             try
             {
@@ -440,7 +439,7 @@ FROM dbo.VIAJES WHERE Viaje_ID IN (" + string.Join(",", viajeIds) + ")", P("@pro
                     DatosClienteProforma.ActualizarProforma(db, id);
                     int n = db.Database.SqlQuery<int>("SELECT NEXT VALUE FOR dbo.SEQ_PROFORMA").First();
                     string numero = "PF-" + n.ToString("D8");
-                    string usu = body != null ? body.Usuario : null;
+                    string usu = SesionSegura.NombreUsuario(Request);
                     db.Database.ExecuteSqlCommand(
                         "UPDATE PROFORMAS SET Numero=@num, Estado='Generada', FechaEmision=ISNULL(FechaEmision," + HoraArgentina.Sql + "), Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Proforma_ID=@id",
                         P("@num", numero), P("@u", usu), P("@id", id));
@@ -497,9 +496,10 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
                         return Content(HttpStatusCode.BadRequest, new { error = "Solo se puede marcar como aceptada una proforma generada." });
                     if (FaltaConcepto(db, id))
                         return Content(HttpStatusCode.BadRequest, new { error = "Completá el concepto de cada línea de la proforma antes de aceptarla." });
+                    var usuario = SesionSegura.NombreUsuario(Request);
                     db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET Estado=@e, Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Proforma_ID=@id",
-                        P("@e", body.Estado.Trim()), P("@u", body.Usuario), P("@id", id));
-                    Auditar(db, body.Usuario, "ESTADO", id, "Estado=" + est, "Estado=" + body.Estado.Trim());
+                        P("@e", body.Estado.Trim()), P("@u", usuario), P("@id", id));
+                    Auditar(db, usuario, "ESTADO", id, "Estado=" + est, "Estado=" + body.Estado.Trim());
                     return Ok(new { Proforma_ID = id, Estado = body.Estado.Trim(), Message = "Estado actualizado." });
                 }
             }
@@ -511,7 +511,7 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
 
         [HttpDelete]
         [Route("{id:int}")]
-        public IHttpActionResult Eliminar(int id, [FromBody] UsuarioDto body)
+        public IHttpActionResult Eliminar(int id)
         {
             try
             {
@@ -524,7 +524,7 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
                     db.Database.ExecuteSqlCommand(
                         "DELETE FROM PROFORMAS_VIAJES WHERE ProformaID=@id; DELETE FROM PROFORMA_DETALLE WHERE Proforma_ID=@id; DELETE FROM PROFORMAS WHERE Proforma_ID=@id",
                         P("@id", id));
-                    Auditar(db, body != null ? body.Usuario : null, "DELETE", id, "Estado=Borrador", "Proforma eliminada y viajes liberados");
+                    Auditar(db, SesionSegura.NombreUsuario(Request), "DELETE", id, "Estado=Borrador", "Proforma eliminada y viajes liberados");
                     transaccion.Commit();
                     return Ok(new { Message = "Proforma eliminada." });
                 }
@@ -537,7 +537,7 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
 
         [HttpPost]
         [Route("{id:int}/Anular")]
-        public IHttpActionResult Anular(int id, [FromBody] UsuarioDto body)
+        public IHttpActionResult Anular(int id)
         {
             try
             {
@@ -549,7 +549,7 @@ WHERE d.Proforma_ID = @id", P("@id", id)).ToList();
                     if (est == "Facturada") return Content(HttpStatusCode.Conflict, new { error = "La proforma tiene un comprobante vinculado. Para anularlo, emití una nota de crédito cancelatoria." });
                     if (est == "Borrador") return Content(HttpStatusCode.BadRequest, new { error = "Un borrador no se anula: eliminalo." });
                     if (est != "Generada" && est != "Aceptada") return Content(HttpStatusCode.BadRequest, new { error = "La proforma ya está " + est.ToLower() + "." });
-                    var usuario = body != null ? body.Usuario : null;
+                    var usuario = SesionSegura.NombreUsuario(Request);
                     db.Database.ExecuteSqlCommand("DELETE FROM PROFORMAS_VIAJES WHERE ProformaID=@id", P("@id", id));
                     db.Database.ExecuteSqlCommand("UPDATE PROFORMAS SET Estado='Anulada', Usu_Modi=@u, Fecha_Modi=" + HoraArgentina.Sql + " WHERE Proforma_ID=@id",
                         P("@u", usuario), P("@id", id));

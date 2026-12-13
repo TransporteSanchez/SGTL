@@ -9,6 +9,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Web.Http;
+using WebApi_TransporteSanchez.Security;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
@@ -125,6 +126,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     }
 
                     var fechaModi = HoraArgentina.Ahora();
+                    var usuario = SesionSegura.NombreUsuario(Request);
 
                     var actual = db.Database.SqlQuery<GestionContenidoDto>(
                         "SELECT GestionContenido_ID, Logo, ColorFondo, ColorBotonesMenu, ContenidoPiePagina, Fecha_Modi, Usu_Modi " +
@@ -140,7 +142,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         new SqlParameter("@menu", (object)value.ColorBotonesMenu ?? DBNull.Value),
                         new SqlParameter("@pie", (object)value.ContenidoPiePagina ?? DBNull.Value),
                         new SqlParameter("@fecha", fechaModi),
-                        new SqlParameter("@usu", (object)value.Usu_Modi ?? DBNull.Value),
+                        new SqlParameter("@usu", usuario),
                         new SqlParameter("@id", id));
 
                     if (filas == 0) return NotFound();
@@ -161,7 +163,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         db.Database.ExecuteSqlCommand(
                             "INSERT INTO AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen) " +
                             "VALUES (" + HoraArgentina.Sql + ", @usu, 'UPDATE', 'GESTION_CONTENIDO', @clave, @ant, @nue, NULL)",
-                            new SqlParameter("@usu", (object)value.Usu_Modi ?? DBNull.Value),
+                            new SqlParameter("@usu", usuario),
                             new SqlParameter("@clave", "GestionContenido_ID=" + id),
                             new SqlParameter("@ant", (object)ToJson(antes) ?? DBNull.Value),
                             new SqlParameter("@nue", (object)ToJson(despues) ?? DBNull.Value));
