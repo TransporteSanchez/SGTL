@@ -275,7 +275,7 @@
             var geo = territorio(recibidos[0]), coordenadas = recibidos[1];
             e.coordenadas = coordenadas;
             // El mapa puede destruirse al cambiar de medida antes de terminar una transición.
-            e.mapa = L.map(contenedor, { attributionControl: false, scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false });
+            e.mapa = L.map(contenedor, { attributionControl: false, scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false, zoomSnap: 0.25 });
             e.mapa.setView([-38.4, -63.6], 4);
             var porId = Object.create(null), provincia;
             if (!localidades) e.filas.forEach(function (f) { porId[f.id] = f; });
@@ -315,7 +315,9 @@
                 (e.tipo === 'balance' ? ' extremos de viaje' : ' viajes') + ' sin ubicación en el mapa. Siguen incluidos en la tabla.' : '';
             var marco = capaMapa.getBounds();
             var limites = provincia ? provincia.getBounds() : puntos.length ? L.latLngBounds(puntos) : (marco.isValid() ? marco : L.latLngBounds([[-55.2, -73.6], [-21.7, -53.5]]));
-            e.mapa.fitBounds(limites, { padding: [20, 20], maxZoom: 9, animate: false });
+            var encuadrar = function () { e.mapa.fitBounds(limites, { padding: [20, 20], maxZoom: 9, animate: false }); };
+            encuadrar();
+            e.mapa.on('resize', encuadrar);
         }).catch(function () {
             if (token !== e.token || !contenedor.isConnected || e.bloqueado) return;
             quitarMapa(e);

@@ -544,10 +544,12 @@
     function grillaDetalle(t) {
         const tipos = TIPOS_VEHICULO.map(function (tipo) { return '<th scope="col" colspan="2">' + SGTL.escapar(tipo) + '</th>'; }).join('');
         const vueltas = TIPOS_VEHICULO.map(function () { return '<th scope="col" class="text-end">1ª vuelta</th><th scope="col" class="text-end">2ª vuelta</th>'; }).join('');
-        const celda = function (nuevo, clave, ancho) {
+        const celda = function (nuevo, claves, ancho) {
             return TIPOS_VEHICULO.map(function (tipo) {
                 const v = valorTarifa(t.Valores, nuevo, tipo);
-                return '<td class="text-end"' + (ancho ? ' colspan="2"' : '') + '>' + SGTL.escapar(montoTarifa(v && v[clave])) + '</td>';
+                return [].concat(claves).map(function (clave) {
+                    return '<td class="text-end"' + (ancho ? ' colspan="2"' : '') + '>' + SGTL.escapar(montoTarifa(v && v[clave])) + '</td>';
+                }).join('');
             }).join('');
         };
         const fija = function (nuevo) {
@@ -557,7 +559,7 @@
             return '<div class="sgtl-bloque-titulo">' + titulo + '</div>'
                 + '<div class="table-responsive mb-4"><table class="table table-bordered align-middle mb-0"><thead><tr><th scope="col" rowspan="2">Distancia</th>'
                 + tipos + '</tr><tr>' + vueltas + '</tr></thead><tbody>'
-                + '<tr><th scope="row" class="fw-normal text-nowrap">Hasta ' + t.Km_Banda1 + ' km</th>' + celda(nuevo, 'Valor_Banda1_Vuelta1') + celda(nuevo, 'Valor_Banda1_Vuelta2') + '</tr>'
+                + '<tr><th scope="row" class="fw-normal text-nowrap">Hasta ' + t.Km_Banda1 + ' km</th>' + celda(nuevo, ['Valor_Banda1_Vuelta1', 'Valor_Banda1_Vuelta2']) + '</tr>'
                 + '<tr><th scope="row" class="fw-normal text-nowrap">Hasta ' + t.Km_Banda2 + ' km</th>' + celda(nuevo, 'Valor_Banda2', true) + '</tr>'
                 + '<tr><th scope="row" class="fw-normal text-nowrap">Hasta ' + t.Km_Banda3 + ' km</th>' + celda(nuevo, 'Valor_Banda3', true) + '</tr>'
                 + '</tbody></table></div>';
