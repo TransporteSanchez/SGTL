@@ -96,8 +96,7 @@
                 Logo: valores.logo,
                 ColorFondo: valores.fondo,
                 ColorBotonesMenu: valores.menu,
-                ContenidoPiePagina: valores.pie,
-                Usu_Modi: localStorage.getItem('username')
+                ContenidoPiePagina: valores.pie
             })
         }, textoError).then(cargar);
     }

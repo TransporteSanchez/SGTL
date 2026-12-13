@@ -8,7 +8,7 @@
     var aplicados = {};
     var visibles = [];
     var pedido = 0;
-    var detalle = 0;    
+    var detalle = 0;
     var abrirEditar = function () {};
     var orden;
 
@@ -114,7 +114,7 @@
             '<td>' + SGTL.escapar(texto(chofer.Apellido) || '—') + '</td>' +
             '<td class="text-center text-nowrap">' + SGTL.escapar(fechaRegistro(chofer.Fecha_Alta) || '—') + '</td>' +
             '<td class="text-center">' + SGTL.estado(chofer.EstadoChofer) + '</td>' +
-            '<td class="text-center text-nowrap">' + acciones(chofer) + '</td></tr>';
+            '<td class="text-nowrap">' + acciones(chofer) + '</td></tr>';
     }
 
     function dibujar(datos) {
