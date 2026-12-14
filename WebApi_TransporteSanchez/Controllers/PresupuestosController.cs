@@ -1134,7 +1134,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     mensajeOrden = OrdenDelDia.QuePasa(plan);
 
-                    Auditar(db, "UPDATE", id,
+                    Auditar(db, "GENERAR", id,
                         JsonConvert.SerializeObject(new { fila.Estado, fila.ViajeID }),
                         JsonConvert.SerializeObject(new { fila.Estado, ViajeID = viaje.Viaje_ID }));
 
@@ -2261,7 +2261,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         Datos = datosActuales
                     });
 
-                    Auditar(db, "UPDATE", id, antes, despues);
+                    Auditar(db, "ESTADO", id, antes, despues);
 
                     var orden = plan == null
                         ? null

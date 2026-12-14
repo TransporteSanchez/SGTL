@@ -416,8 +416,20 @@ namespace WebApi_TransporteSanchez.Controllers
             return new List<object> { new { PropertyName = "Tarifa", ErrorMessage = r.Mensaje } };
         }
 
-        private static void GuardarImporte(DbContext db, int id, ViajeDto v, TarifarioCalculo.Resultado r)
+        private class ImporteGuardado
         {
+            public decimal? Importe { get; set; }
+            public string Importe_Detalle { get; set; }
+        }
+
+        private static string TextoImporte(decimal? importe, string detalle)
+        {
+            return importe.HasValue ? "Importe: " + TarifarioCalculo.Pesos(importe.Value) + " (" + detalle + ")" : null;
+        }
+
+        private static void GuardarImporte(DbContext db, int id, ViajeDto v, TarifarioCalculo.Resultado r, string usuario = null)
+        {
+            var antes = db.Database.SqlQuery<ImporteGuardado>("SELECT Importe, Importe_Detalle FROM VIAJES WHERE Viaje_ID=@id", P("@id", id)).Single();
             db.Database.ExecuteSqlCommand(
                 "UPDATE VIAJES SET TarifarioID=@t, Tarifa_Modo=@modo, Vuelta=@vuelta, Estadia_Modulos=@est, Falso_Flete=@ff, Importe_Base=@base, " +
                 "Tarifa_Detalle=@tdet, Importe=@imp, Importe_Detalle=@idet, Adicionales=@adic, Vuelta_Vacia_Porcentaje=@vv WHERE Viaje_ID=@id",
@@ -425,6 +437,10 @@ namespace WebApi_TransporteSanchez.Controllers
                 P("@vuelta", r.AplicaVuelta ? r.Vuelta : null), P("@est", v.Estadia_Modulos),
                 P("@ff", v.Falso_Flete), P("@base", r.ImporteBase), P("@tdet", r.TarifaDetalle), P("@imp", r.Importe),
                 P("@idet", r.ImporteDetalle), P("@adic", v.Adicionales), P("@vv", v.Vuelta_Vacia_Porcentaje), P("@id", id));
+            // Sin usuario no se registra: el cambio de estado ya anota el importe en su evento.
+            if (usuario != null && (antes.Importe != r.Importe || antes.Importe_Detalle != r.ImporteDetalle))
+                SGTLAuditContext.RegistrarEvento(Cn(), UsuarioCorto(usuario), "UPDATE", "VIAJES", "Viaje_ID=" + id,
+                    TextoImporte(r.Importe, r.ImporteDetalle), null, TextoImporte(antes.Importe, antes.Importe_Detalle));
         }
 
         private static OrdenDelDia.Plan PlanDelViaje(DbContext db, int id, ViajeDto v, bool aplica, decimal? importe,
@@ -1166,7 +1182,7 @@ SELECT CAST(CASE WHEN EXISTS (
                     {
                         db.SaveChanges();
                         GuardarNumTransporte(db, viaje.Viaje_ID, viajeDto.Num_Transporte);
-                        GuardarImporte(db, viaje.Viaje_ID, viajeDto, calculo);
+                        GuardarImporte(db, viaje.Viaje_ID, viajeDto, calculo, usuario);
                         AuditarKmManual(viaje.Viaje_ID, viajeDto, usuario);
                         var orden = AplicarOrden(db, plan, "se registró el viaje #" + viaje.Viaje_ID, usuario);
                         var whatsApp = NotificarChofer(db, viaje);
@@ -1383,7 +1399,7 @@ SELECT CAST(CASE WHEN EXISTS (
                 {
                     db.SaveChanges();
                     GuardarNumTransporte(db, id, viajeDto.Num_Transporte);
-                    if (calculo.Ok) GuardarImporte(db, id, DatosParaImporte(viaje, viajeDto, tarifaGuardada, tarifaEditable), calculo);
+                    if (calculo.Ok) GuardarImporte(db, id, DatosParaImporte(viaje, viajeDto, tarifaGuardada, tarifaEditable), calculo, usuario);
                     if (cambioKm) AuditarKmManual(id, viajeDto, usuario);
                     if (cambioAsignacion != null)
                         SGTLAuditContext.RegistrarEvento(Cn(), UsuarioCorto(usuario), "UPDATE", "VIAJES", "Viaje_ID=" + id, cambioAsignacion);
