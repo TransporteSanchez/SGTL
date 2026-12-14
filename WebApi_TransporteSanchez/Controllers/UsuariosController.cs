@@ -278,6 +278,7 @@ namespace WebApi_TransporteSanchez.Controllers
             entrada.EstadoUsuario = (entrada.EstadoUsuario ?? "Activo").Trim();
             if (new[] { entrada.Nombre, entrada.Apellido, entrada.Nombre_Usuario }.Any(v => v.Length == 0 || v.Length > 50))
                 return "Completá el nombre, el apellido y el usuario, con hasta 50 caracteres cada uno.";
+            if (string.IsNullOrWhiteSpace(entrada.Email)) return "Completá el e-mail.";
             if (!RolesPermitidos.Contains(entrada.Rol)) return "Seleccioná un rol válido.";
             if (!EstadosPermitidos.Contains(entrada.EstadoUsuario)) return "Seleccioná un estado válido.";
             string error;

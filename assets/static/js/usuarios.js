@@ -222,7 +222,7 @@
         if (!gestionar || abriendo || guardando) return;
 
         abriendo = true;
-        const listo = SGTL.procesando(boton);
+        const listo = SGTL.procesando(boton, 'Cargando…');
 
         try {
             const pedidos = [pedir('/Grupos')];
@@ -700,6 +700,7 @@
                     },
                     {
                         id: 'usuarioEmail',
+                        requerido: 'Completá el e-mail.',
                         regex: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
                         mensaje: 'Ingresá un e-mail válido.'
                     },
