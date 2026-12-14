@@ -106,7 +106,6 @@ function markActiveSidebarItem() {
   </div>`;
   }
   
-var API_PERM = 'http://localhost:50222/api';
 var MENU_TO_PAGE = {
   'dashboard': 'index.html',
   'tableros de viajes': 'tableros.html',
@@ -146,7 +145,7 @@ function aplicarPermisos() {
   try { username = localStorage.getItem('username'); } catch (e) { }
   if (!username) return;
   permisosAplicados = true;
-  fetch((window.SGTL ? SGTL.api : API_PERM) + '/Usuarios/MenusPermitidos', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } })
+  fetch(SGTL.api + '/Usuarios/MenusPermitidos', { headers: SGTL.encabezados() })
     .then(function (r) { if (r.status === 401) SGTL.mensajeError(r); if (!r.ok) throw new Error('perm'); return r.json(); })
     .then(function (data) {
       var rol = normalizaPerm(data.Rol);
@@ -211,9 +210,9 @@ function applySidebar(sidebarRoot, html) {
   window.loadSidebar = loadSidebar;
   
   if (document.readyState !== 'loading') {
-    loadSidebar().catch((err) => console.error(err));
+    loadSidebar();
   } else {
     document.addEventListener('DOMContentLoaded', () => {
-      loadSidebar().catch((err) => console.error(err));
+      loadSidebar();
     });
   }

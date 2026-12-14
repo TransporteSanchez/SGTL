@@ -1,7 +1,3 @@
-function apiDelEncabezado() {
-  return window.SGTL ? SGTL.api : 'http://localhost:50222/api';
-}
-
 function loadHeader() {
   return fetch('views/header.html').then(respuesta => {
     if (!respuesta.ok) throw new Error('No se pudo cargar el encabezado.');
@@ -15,7 +11,7 @@ function loadHeader() {
 function cerrarSesion() {
   const token = localStorage.getItem('token');
   ['token', 'username', 'nombre', 'apellido', 'userRole'].forEach(clave => localStorage.removeItem(clave));
-  fetch(apiDelEncabezado() + '/logout', {
+  fetch(SGTL.api + '/logout', {
     method: 'POST',
     keepalive: true,
     headers: { Authorization: 'Bearer ' + token }
@@ -126,7 +122,7 @@ function mostrarUsuario() {
 }
 
 function colorDelMenu() {
-  return fetch(apiDelEncabezado() + '/GestionContenido/1').then(respuesta => {
+  return fetch(SGTL.api + '/GestionContenido/1').then(respuesta => {
     if (!respuesta.ok) throw new Error('No se pudo cargar la apariencia.');
     return respuesta.json();
   }).then(contenido => contenido.ColorBotonesMenu);
