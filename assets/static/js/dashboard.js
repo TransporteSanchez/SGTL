@@ -2309,9 +2309,19 @@
         });
 
         if (window.ResizeObserver) {
-            var observador = new ResizeObserver(function () {
-                if (tableroAmpliado) ajustarAmpliacion();
-                else alMostrar();
+            var observador = new ResizeObserver(function (entradas) {
+                if (tableroAmpliado) {
+                    ajustarAmpliacion();
+                    return;
+                }
+
+                entradas.forEach(function (entrada) {
+                    if (entrada.target.classList.contains('card')) {
+                        redimensionarTablero(entrada.target);
+                    }
+                });
+
+                alMostrar();
             });
 
             var barra = document.querySelector(
@@ -2322,8 +2332,8 @@
 
             observador.observe(nodo('dashTarjetas'));
 
-            nodo('dashTarjetas').querySelectorAll('.card-body').forEach(function (cuerpo) {
-                observador.observe(cuerpo);
+            nodo('dashTarjetas').querySelectorAll('.card').forEach(function (tarjeta) {
+                observador.observe(tarjeta);
             });
         }
     }
