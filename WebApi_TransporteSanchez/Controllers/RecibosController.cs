@@ -34,6 +34,7 @@ namespace WebApi_TransporteSanchez.Controllers
             public decimal ImporteFormaPago { get; set; }
             public string Observaciones { get; set; }
             public List<AplicacionReciboRequest> Aplicaciones { get; set; }
+            public int? NumeroManual { get; set; }
         }
 
         public class EditarReciboRequest
@@ -200,6 +201,7 @@ WHERE ClaveOperacion=@clave AND Tipo='REC';";
         {
             if (existente.ClienteID != request.ClienteID || existente.FechaEmision.Date != request.Fecha.Value.Date
                 || existente.Total != request.Total
+                || (request.NumeroManual.HasValue && existente.NumeroCorrelativo != request.NumeroManual.Value)
                 || !string.Equals(existente.Letra ?? string.Empty, request.Letra ?? string.Empty, StringComparison.Ordinal)
                 || !string.Equals(existente.Sucursal ?? string.Empty, request.Sucursal ?? string.Empty, StringComparison.Ordinal)
                 || !string.Equals(existente.Observaciones ?? string.Empty, request.Observaciones ?? string.Empty, StringComparison.Ordinal))
@@ -363,19 +365,14 @@ WHERE ComprobanteCreditoID=@id AND Vigente=1 GROUP BY ComprobanteDeudaID;", conn
                                 }
                             }
 
-                            int correlativo;
-                            using (var command = new SqlCommand(@"
-UPDATE dbo.FACTURACION_NUMERADORES WITH (UPDLOCK,HOLDLOCK)
-SET UltimoNumero=UltimoNumero+1 OUTPUT INSERTED.UltimoNumero
-WHERE Numerador_ID=@numerador AND Activo=1 AND UltimoNumero<99999999;", connection, transaction))
-                            {
-                                command.Parameters.Add(P("@numerador", configuracion.NumeradorID));
-                                object value = command.ExecuteScalar();
-                                if (value == null)
-                                    throw new InvalidOperationException("El numerador de recibos no existe o está agotado.");
-                                correlativo = Convert.ToInt32(value, CultureInfo.InvariantCulture);
-                            }
-
+                            int correlativo = FacturacionComprobantesConfiguracion.AsignarNumero(
+                                connection,
+                                transaction,
+                                configuracion,
+                                letra,
+                                sucursal,
+                                request.NumeroManual);
+                            
                             int comprobanteId;
                             string concepto = request.Aplicaciones.Count == 0 ? "Cobranza sin imputación"
                                 : request.Aplicaciones.Count == 1 ? "Cobranza de 1 comprobante"

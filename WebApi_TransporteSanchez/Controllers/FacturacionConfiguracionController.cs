@@ -96,15 +96,15 @@ ORDER BY tc.Tipo, tc.LetraPredeterminada;";
             return Consultar(conexion =>
             {
                 const string sql = @"
-SELECT DISTINCT t.Tipo, t.Descripcion, t.Impacto
-FROM dbo.TIPOS_COMPROBANTE t
-JOIN dbo.FACTURACION_TIPOS_COMPROBANTE tc ON tc.Tipo = t.Tipo
-JOIN dbo.FACTURACION_NUMERADORES n ON n.Numerador_ID = tc.NumeradorID
-JOIN dbo.FACTURACION_SUCURSALES s ON s.Sucursal_ID = tc.SucursalID
-WHERE t.Impacto = @impacto AND (@excluido IS NULL OR t.Tipo <> @excluido)
-  AND tc.Activo = 1 AND n.Activo = 1 AND s.Activa = 1
-  AND n.UltimoNumero < 99999999
-ORDER BY t.Tipo, t.Descripcion;";
+                SELECT DISTINCT t.Tipo, t.Descripcion, t.Impacto
+                FROM dbo.TIPOS_COMPROBANTE t
+                JOIN dbo.FACTURACION_TIPOS_COMPROBANTE tc ON tc.Tipo = t.Tipo
+                JOIN dbo.FACTURACION_NUMERADORES n ON n.Numerador_ID = tc.NumeradorID
+                JOIN dbo.FACTURACION_SUCURSALES s ON s.Sucursal_ID = tc.SucursalID
+                WHERE t.Impacto = @impacto AND (@excluido IS NULL OR t.Tipo <> @excluido)
+                AND tc.Activo = 1 AND n.Activo = 1 AND s.Activa = 1
+                AND (n.EsManual = 1 OR n.UltimoNumero < 99999999)
+                ORDER BY t.Tipo, t.Descripcion;";
 
                 var tipos = new List<object>();
                 using (var comando = new SqlCommand(sql, conexion))
@@ -131,23 +131,43 @@ ORDER BY t.Tipo, t.Descripcion;";
         {
             return Consultar(conexion =>
             {
-                var configuracion = FacturacionComprobantesConfiguracion.Obtener(conexion, null, CodigoTipo(tipo));
+                var configuracion = FacturacionComprobantesConfiguracion.Obtener(
+                    conexion, null, CodigoTipo(tipo));
+
                 var activas = ConfiguracionesActivas(conexion, configuracion.Tipo);
+
                 return new
                 {
                     configuracion.Tipo,
                     configuracion.Descripcion,
                     configuracion.LetraPredeterminada,
                     configuracion.SucursalPredeterminada,
-                    ProximoNumero = FacturacionComprobantesConfiguracion.NumeroVisible(configuracion.UltimoNumero + 1),
+                    configuracion.EsManual,
+
+                    ProximoNumero = configuracion.EsManual
+                        ? null
+                        : FacturacionComprobantesConfiguracion.NumeroVisible(
+                            configuracion.UltimoNumero + 1),
+
                     Letras = activas.Select(a => a.Letra).ToList(),
+
                     Configuraciones = activas.Select(a => new
                     {
                         a.Letra,
                         SucursalPredeterminada = a.Sucursal,
-                        ProximoNumero = FacturacionComprobantesConfiguracion.NumeroVisible(a.UltimoNumero + 1)
+                        a.EsManual,
+                        ProximoNumero = a.EsManual
+                            ? null
+                            : FacturacionComprobantesConfiguracion.NumeroVisible(
+                                a.UltimoNumero + 1)
                     }).ToList(),
-                    Sucursales = activas.Select(a => new { Codigo = a.Sucursal, Nombre = a.NombreSucursal })
+
+                    Sucursales = activas
+                        .Select(a => new
+                        {
+                            Codigo = a.Sucursal,
+                            Nombre = a.NombreSucursal
+                        })
                         .Distinct()
                         .OrderBy(s => s.Codigo, StringComparer.Ordinal)
                         .ToList()
@@ -161,18 +181,23 @@ ORDER BY t.Tipo, t.Descripcion;";
             public string Sucursal { get; set; }
             public string NombreSucursal { get; set; }
             public int UltimoNumero { get; set; }
+            public bool EsManual { get; set; }
         }
 
         private static List<ConfiguracionActiva> ConfiguracionesActivas(SqlConnection conexion, string tipo)
         {
             const string sql = @"
-SELECT tc.LetraPredeterminada AS Letra, s.Codigo AS Sucursal, s.Nombre AS NombreSucursal, n.UltimoNumero
-FROM dbo.FACTURACION_TIPOS_COMPROBANTE tc
-JOIN dbo.FACTURACION_NUMERADORES n ON n.Numerador_ID = tc.NumeradorID
-JOIN dbo.FACTURACION_SUCURSALES s ON s.Sucursal_ID = tc.SucursalID
-WHERE tc.Tipo = @tipo AND tc.Activo = 1 AND n.Activo = 1 AND s.Activa = 1
-  AND n.UltimoNumero < 99999999
-ORDER BY tc.LetraPredeterminada;";
+            SELECT tc.LetraPredeterminada AS Letra, 
+            s.Codigo AS Sucursal, 
+            s.Nombre AS NombreSucursal, 
+            n.UltimoNumero,
+            n.EsManual
+            FROM dbo.FACTURACION_TIPOS_COMPROBANTE tc
+            JOIN dbo.FACTURACION_NUMERADORES n ON n.Numerador_ID = tc.NumeradorID
+            JOIN dbo.FACTURACION_SUCURSALES s ON s.Sucursal_ID = tc.SucursalID
+            WHERE tc.Tipo = @tipo AND tc.Activo = 1 AND n.Activo = 1 AND s.Activa = 1
+            AND (n.EsManual = 1 OR n.UltimoNumero < 99999999)
+            ORDER BY tc.LetraPredeterminada;";
 
             var activas = new List<ConfiguracionActiva>();
             using (var comando = new SqlCommand(sql, conexion))
@@ -186,7 +211,8 @@ ORDER BY tc.LetraPredeterminada;";
                             Letra = (string)lector["Letra"],
                             Sucursal = (string)lector["Sucursal"],
                             NombreSucursal = (string)lector["NombreSucursal"],
-                            UltimoNumero = (int)lector["UltimoNumero"]
+                            UltimoNumero = (int)lector["UltimoNumero"],
+                            EsManual = (bool)lector["EsManual"]
                         });
                 }
             }
@@ -314,6 +340,7 @@ ORDER BY s.Codigo;";
             public string Nombre { get; set; }
             public int UltimoNumero { get; set; }
             public int? UltimoNumeroLeido { get; set; }
+            public bool EsManual { get; set; }
         }
 
         [HttpGet, Route("numeradores")]
@@ -322,7 +349,7 @@ ORDER BY s.Codigo;";
             return Consultar(conexion =>
             {
                 const string sql = @"
-SELECT n.Numerador_ID, n.Nombre, n.UltimoNumero, n.Activo,
+SELECT n.Numerador_ID, n.Nombre, n.UltimoNumero, n.EsManual, n.Activo,
        CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.FACTURACION_TIPOS_COMPROBANTE tc WHERE tc.NumeradorID = n.Numerador_ID)
             THEN 0 ELSE 1 END AS bit) AS PuedeEliminar
 FROM dbo.FACTURACION_NUMERADORES n
@@ -338,6 +365,7 @@ ORDER BY n.Nombre;";
                             NumeradorID = (int)lector["Numerador_ID"],
                             Nombre = (string)lector["Nombre"],
                             UltimoNumero = (int)lector["UltimoNumero"],
+                            EsManual = (bool)lector["EsManual"],
                             Activo = (bool)lector["Activo"],
                             PuedeEliminar = (bool)lector["PuedeEliminar"]
                         });
@@ -347,47 +375,106 @@ ORDER BY n.Nombre;";
         }
 
         [HttpPost, Route("numeradores")]
-        public Task<IHttpActionResult> CrearNumerador([FromBody] NumeradorEntrada entrada, CancellationToken ct)
+        public Task<IHttpActionResult> CrearNumerador(
+        [FromBody] NumeradorEntrada entrada,
+        CancellationToken ct)
         {
             return Guardar("Ya existe un numerador con ese nombre.", transaccion =>
             {
                 ValidarNumerador(entrada);
-                var id = (int)Valor(transaccion,
-                    "INSERT dbo.FACTURACION_NUMERADORES (Nombre, UltimoNumero) OUTPUT INSERTED.Numerador_ID VALUES (@nombre, @ultimo);",
-                    Parametro("@nombre", entrada.Nombre), Parametro("@ultimo", entrada.UltimoNumero));
-                return new Cambio { Accion = "INSERT", Clave = "Numerador_ID=" + id, Detalle = "Numerador «" + entrada.Nombre + "»", Respuesta = new { NumeradorID = id } };
+
+                var id = (int)Valor(
+                    transaccion,
+                    @"INSERT dbo.FACTURACION_NUMERADORES
+                    (Nombre, UltimoNumero, EsManual)
+                    OUTPUT INSERTED.Numerador_ID
+                    VALUES (@nombre, @ultimo, @manual);",
+                    Parametro("@nombre", entrada.Nombre),
+                    Parametro("@ultimo", entrada.UltimoNumero),
+                    Parametro("@manual", entrada.EsManual));
+
+                return new Cambio
+                {
+                    Accion = "INSERT",
+                    Clave = "Numerador_ID=" + id,
+                    Detalle = "Numerador «" + entrada.Nombre + "», "
+                        + (entrada.EsManual ? "manual" : "automático"),
+                    Respuesta = new { NumeradorID = id }
+                };
             }, ct);
         }
 
         [HttpPut, Route("numeradores/{id:int}")]
-        public Task<IHttpActionResult> EditarNumerador(int id, [FromBody] NumeradorEntrada entrada, CancellationToken ct)
+        public Task<IHttpActionResult> EditarNumerador(int id,
+        [FromBody] NumeradorEntrada entrada,
+        CancellationToken ct)
         {
             return Guardar("Ya existe un numerador con ese nombre.", transaccion =>
             {
                 ValidarNumerador(entrada);
-                if (entrada.UltimoNumeroLeido == null) throw new ArgumentException("Volvé a abrir el numerador y guardá de nuevo.");
-                var actual = Valor(transaccion, "SELECT UltimoNumero FROM dbo.FACTURACION_NUMERADORES WITH (UPDLOCK) WHERE Numerador_ID = @id;",
+
+                if (entrada.UltimoNumeroLeido == null)
+                    throw new ArgumentException(
+                        "Volvé a abrir el numerador y guardá de nuevo.");
+
+                var actual = Valor(
+                    transaccion,
+                    @"SELECT UltimoNumero
+                    FROM dbo.FACTURACION_NUMERADORES WITH (UPDLOCK)
+                    WHERE Numerador_ID = @id;",
                     Parametro("@id", id));
+
                 if (actual == null) return null;
 
                 if (entrada.UltimoNumero == entrada.UltimoNumeroLeido)
                 {
-                    Ejecutar(transaccion, "UPDATE dbo.FACTURACION_NUMERADORES SET Nombre = @nombre WHERE Numerador_ID = @id;",
-                        Parametro("@nombre", entrada.Nombre), Parametro("@id", id));
-                    return new Cambio { Accion = "UPDATE", Clave = "Numerador_ID=" + id, Detalle = "Numerador «" + entrada.Nombre + "»" };
+                    Ejecutar(
+                        transaccion,
+                        @"UPDATE dbo.FACTURACION_NUMERADORES
+                        SET Nombre = @nombre, EsManual = @manual
+                        WHERE Numerador_ID = @id;",
+                        Parametro("@nombre", entrada.Nombre),
+                        Parametro("@manual", entrada.EsManual),
+                        Parametro("@id", id));
+
+                    return new Cambio
+                    {
+                        Accion = "UPDATE",
+                        Clave = "Numerador_ID=" + id,
+                        Detalle = "Numerador «" + entrada.Nombre + "», "
+                            + (entrada.EsManual ? "manual" : "automático")
+                    };
                 }
 
                 if ((int)actual != entrada.UltimoNumeroLeido)
-                    throw new ConflictoException("El numerador cambió mientras lo editabas: ahora va por el "
-                        + FacturacionComprobantesConfiguracion.NumeroVisible((int)actual) + ". Revisá el número y guardá de nuevo.", "NUMERO_CAMBIADO");
+                    throw new ConflictoException(
+                        "El numerador cambió mientras lo editabas: ahora va por el "
+                        + FacturacionComprobantesConfiguracion.NumeroVisible((int)actual)
+                        + ". Revisá el número y guardá de nuevo.",
+                        "NUMERO_CAMBIADO");
+
                 ValidarQueNoBaje(transaccion, id, entrada.UltimoNumero);
-                Ejecutar(transaccion, "UPDATE dbo.FACTURACION_NUMERADORES SET Nombre = @nombre, UltimoNumero = @ultimo WHERE Numerador_ID = @id;",
-                    Parametro("@nombre", entrada.Nombre), Parametro("@ultimo", entrada.UltimoNumero), Parametro("@id", id));
+
+                Ejecutar(
+                    transaccion,
+                    @"UPDATE dbo.FACTURACION_NUMERADORES
+                    SET Nombre = @nombre,
+                    UltimoNumero = @ultimo,
+                    EsManual = @manual
+                    WHERE Numerador_ID = @id;",
+                    Parametro("@nombre", entrada.Nombre),
+                    Parametro("@ultimo", entrada.UltimoNumero),
+                    Parametro("@manual", entrada.EsManual),
+                    Parametro("@id", id));
+
                 return new Cambio
                 {
                     Accion = "UPDATE",
                     Clave = "Numerador_ID=" + id,
-                    Detalle = "Numerador «" + entrada.Nombre + "», último número de " + actual + " a " + entrada.UltimoNumero
+                    Detalle = "Numerador «" + entrada.Nombre + "», "
+                        + (entrada.EsManual ? "manual" : "automático")
+                        + ", último número de " + actual
+                        + " a " + entrada.UltimoNumero
                 };
             }, ct);
         }

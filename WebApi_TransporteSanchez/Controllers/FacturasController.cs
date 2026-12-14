@@ -25,6 +25,7 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Letra { get; set; }
             public string Sucursal { get; set; }
             public string Observaciones { get; set; }
+            public int? NumeroManual { get; set; }
         }
 
         private class ProformaFactura
@@ -688,6 +689,7 @@ ORDER BY ap.Aplicacion_ID;";
                             if (porClave != null)
                             {
                                 bool mismaOperacion = porClave.Tipo == request.Tipo && porClave.ProformaID == id
+                                    && (!request.NumeroManual.HasValue || porClave.NumeroCorrelativo == request.NumeroManual.Value)
                                     && porClave.FechaEmision.Date == fechaEmision
                                     && porClave.FechaVencimiento.HasValue && porClave.FechaVencimiento.Value.Date == fechaVencimiento
                                     && string.Equals(porClave.Letra ?? string.Empty, request.Letra ?? string.Empty, StringComparison.Ordinal)
@@ -738,19 +740,14 @@ ORDER BY ap.Aplicacion_ID;";
                                 return Content(HttpStatusCode.BadRequest, new { error = errores[0], errores });
                             }
 
-                            int correlativo;
-                            using (var command = new SqlCommand(@"
-UPDATE dbo.FACTURACION_NUMERADORES WITH (UPDLOCK,HOLDLOCK)
-SET UltimoNumero=UltimoNumero+1 OUTPUT INSERTED.UltimoNumero
-WHERE Numerador_ID=@numerador AND Activo=1 AND UltimoNumero<99999999;", connection, transaction))
-                            {
-                                command.Parameters.Add(P("@numerador", configuracion.NumeradorID));
-                                object value = command.ExecuteScalar();
-                                if (value == null)
-                                    throw new InvalidOperationException("El numerador del comprobante no existe o está agotado.");
-                                correlativo = Convert.ToInt32(value, CultureInfo.InvariantCulture);
-                            }
-
+                            int correlativo = FacturacionComprobantesConfiguracion.AsignarNumero(
+                                connection,
+                                transaction,
+                                configuracion,
+                                letra,
+                                sucursal,
+                                request.NumeroManual);
+                      
                             int comprobanteId;
                             string concepto = !string.IsNullOrWhiteSpace(proforma.TipoServicio)
                                 ? proforma.TipoServicio.Trim()
@@ -758,17 +755,17 @@ WHERE Numerador_ID=@numerador AND Activo=1 AND UltimoNumero<99999999;", connecti
                             if (!string.IsNullOrWhiteSpace(proforma.Origen) || !string.IsNullOrWhiteSpace(proforma.Destino))
                                 concepto += " " + (proforma.Origen ?? string.Empty).Trim() + " → " + (proforma.Destino ?? string.Empty).Trim();
                             using (var command = new SqlCommand(@"
-DECLARE @comprobantesInsertados TABLE (Comprobante_ID int NOT NULL);
-INSERT dbo.COMPROBANTES
- (ClienteID,Tipo,Impacto,NumeroCorrelativo,FechaEmision,FechaVencimiento,Moneda,Estado,
-  RazonSocial,CUIT,Domicilio,CondicionFiscal,CondicionComercial,Letra,Sucursal,NumeroComprobante,Subtotal,Descuentos,Neto,IVA,
-  OtrosImpuestos,Total,Concepto,Observaciones,ClaveOperacion,UsuarioAltaID,UsuarioEmisionID,FechaEmisionRegistro)
-OUTPUT INSERTED.Comprobante_ID INTO @comprobantesInsertados
-VALUES
- (@cliente,@tipo,'D',@numero,@emision,@vencimiento,'ARS','EMITIDO',@razon,@cuit,@domicilio,
-  @condFiscal,@condComercial,@letra,@sucursal,@numeroComprobante,@subtotal,@descuentos,@neto,@iva,@otros,@total,@concepto,@observaciones,
-  @clave,@usuario,@usuario,SYSUTCDATETIME());
-SELECT Comprobante_ID FROM @comprobantesInsertados;", connection, transaction))
+                                  DECLARE @comprobantesInsertados TABLE (Comprobante_ID int NOT NULL);
+                                  INSERT dbo.COMPROBANTES
+                                  (ClienteID,Tipo,Impacto,NumeroCorrelativo,FechaEmision,FechaVencimiento,Moneda,Estado,
+                                  RazonSocial,CUIT,Domicilio,CondicionFiscal,CondicionComercial,Letra,Sucursal,NumeroComprobante,Subtotal,Descuentos,Neto,IVA,
+                                  OtrosImpuestos,Total,Concepto,Observaciones,ClaveOperacion,UsuarioAltaID,UsuarioEmisionID,FechaEmisionRegistro)
+                                  OUTPUT INSERTED.Comprobante_ID INTO @comprobantesInsertados
+                                  VALUES
+                                  (@cliente,@tipo,'D',@numero,@emision,@vencimiento,'ARS','EMITIDO',@razon,@cuit,@domicilio,
+                                  @condFiscal,@condComercial,@letra,@sucursal,@numeroComprobante,@subtotal,@descuentos,@neto,@iva,@otros,@total,@concepto,@observaciones,
+                                  @clave,@usuario,@usuario,SYSUTCDATETIME());
+                                  SELECT Comprobante_ID FROM @comprobantesInsertados;", connection, transaction))
                             {
                                 command.Parameters.AddRange(new[]
                                 {
