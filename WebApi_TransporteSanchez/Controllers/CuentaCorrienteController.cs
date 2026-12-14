@@ -8,6 +8,7 @@ using System.Linq;
 using System.Net;
 using System.Text;
 using System.Web.Http;
+using WebApi_TransporteSanchez.Facturacion;
 using WebApi_TransporteSanchez.Security;
 
 namespace WebApi_TransporteSanchez.Controllers
@@ -121,6 +122,23 @@ CROSS APPLY (SELECT CASE WHEN c.Tipo = 'REC' AND c.Estado = 'ANULADO' THEN c.Tot
             return ConnectionStringHelper.GetConnectionString("SGTLEntities");
         }
 
+        private IHttpActionResult SinPermiso()
+        {
+            try
+            {
+                using (var conexion = new SqlConnection(BaseFacturacion.Conexion()))
+                {
+                    conexion.Open();
+                    BaseFacturacion.Autorizar(Request, conexion, null, "CC_CONSULTAR", "ver la cuenta corriente");
+                    return null;
+                }
+            }
+            catch (ErrorDeAcceso ex)
+            {
+                return Content(ex.Estado, new { error = ex.Message });
+            }
+        }
+
         private static SqlParameter Cliente(int? clienteId)
         {
             return SeguridadSql.P("@cliente", SqlDbType.Int, clienteId);
@@ -169,6 +187,8 @@ CROSS APPLY (SELECT CASE WHEN c.Tipo = 'REC' AND c.Estado = 'ANULADO' THEN c.Tot
         {
             try
             {
+                var sinPermiso = SinPermiso();
+                if (sinPermiso != null) return sinPermiso;
                 using (var db = new DbContext(Cn()))
                 {
                     return Ok(db.Database.SqlQuery<ClienteCuenta>(@"
@@ -195,6 +215,8 @@ ORDER BY c.Razon_Social").ToList());
         {
             try
             {
+                var sinPermiso = SinPermiso();
+                if (sinPermiso != null) return sinPermiso;
                 using (var db = new DbContext(Cn()))
                 {
                     if (clienteId.HasValue && !ClienteActivo(db, clienteId.Value)) return NotFound();
@@ -237,6 +259,8 @@ OUTER APPLY (SELECT TOP (1) * FROM Deudas WHERE FechaVencimiento >= @hoy ORDER B
         {
             try
             {
+                var sinPermiso = SinPermiso();
+                if (sinPermiso != null) return sinPermiso;
                 using (var db = new DbContext(Cn()))
                 {
                     if (clienteId.HasValue && !ClienteActivo(db, clienteId.Value)) return NotFound();
@@ -277,6 +301,8 @@ ORDER BY CASE c.Impacto WHEN 'C' THEN 1 ELSE 0 END, c.FechaVencimiento, c.FechaE
             if (desde > hasta) return BadRequest("La fecha desde no puede ser posterior a la fecha hasta.");
             try
             {
+                var sinPermiso = SinPermiso();
+                if (sinPermiso != null) return sinPermiso;
                 using (var db = new DbContext(Cn()))
                 {
                     if (clienteId.HasValue && !ClienteActivo(db, clienteId.Value)) return NotFound();

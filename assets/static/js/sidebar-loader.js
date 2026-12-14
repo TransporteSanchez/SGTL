@@ -25,7 +25,7 @@
     return;
   }
 
-  var paginasSoloAdmin = ['gestion-contenido.html', 'configuracion-email.html', 'configuracion-facturacion.html', 'configuracion-whatsapp.html', 'gestion-empresa.html', 'cuenta-corriente-clientes.html'];
+  var paginasSoloAdmin = ['gestion-contenido.html', 'configuracion-email.html', 'configuracion-facturacion.html', 'configuracion-whatsapp.html', 'gestion-empresa.html'];
   if (paginasSoloAdmin.indexOf(page) !== -1 && !esAdmin()) window.location.replace('index.html');
 })();
 
@@ -126,6 +126,7 @@ var MENU_TO_PAGE = {
   'presupuestos': 'presupuestos.html',
   'listado de proformas': 'listado-proformas.html',
   'gestion de proformas': 'gestion-proformas.html',
+  'cuenta corriente': 'cuenta-corriente-clientes.html',
   'listado de usuarios': 'listado-usuarios.html',
   'gestion de usuarios': 'gestion-usuarios.html',
   'grupos y permisos': 'gestion-gruposypermisos.html',
