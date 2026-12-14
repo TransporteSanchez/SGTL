@@ -90,8 +90,9 @@
 
     function letras(viaje) {
         if (!estado.galpon) return '';
-        return '<div class="form-text">A: galpón · B: origen · ' +
-            (viaje.Estado === 'Sin_carga' ? 'C: vuelta al galpón.' : 'C: destino · D: vuelta al galpón.') + '</div>';
+        return '<div class="form-text">B: origen · ' +
+            (viaje.Estado === 'Sin_carga' ? 'C' : 'C: destino · D') +
+            ': galpón, donde empieza y termina el recorrido.</div>';
     }
 
     function mapa(viaje) {
