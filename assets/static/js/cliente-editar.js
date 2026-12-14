@@ -198,6 +198,7 @@
             if (sesion !== actual) return;
             actual.original = original;
             campos.forEach(([clave]) => { campo(clave).value = String(original[clave] ?? ''); });
+            campo('AlturaCalle').value = String(original.AlturaCalle ?? '').trim();
             campo('CUIT_Cliente').value = formatoCUIT(original.CUIT_Cliente);
             campo('Tipo_Cliente').value = original.Tipo_Cliente || 'Directo';
             llenar('ProvID', provincias, 'Prov_ID', 'Nombre_Provincia', original.ProvID);

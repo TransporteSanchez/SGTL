@@ -311,7 +311,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         ProvID = clienteDto.ProvID,
                         LocID = clienteDto.LocID,
                         Calle = clienteDto.Calle,
-                        AlturaCalle = clienteDto.AlturaCalle,
+                        AlturaCalle = (clienteDto.AlturaCalle ?? string.Empty).Trim(),
                         Telefono = clienteDto.Telefono,
                         Email = clienteDto.Email,
                         Fecha_Alta = clienteDto.Fecha_Alta,
@@ -395,7 +395,10 @@ namespace WebApi_TransporteSanchez.Controllers
                     oitem.ProvID = value.ProvID;
                     oitem.LocID = value.LocID;
                     oitem.Calle = value.Calle;
-                    oitem.AlturaCalle = value.AlturaCalle;
+                    var altura = (value.AlturaCalle ?? string.Empty).Trim();
+                                            
+                    if (oitem.AlturaCalle?.Trim() != altura)
+                        oitem.AlturaCalle = altura;
                     oitem.Telefono = value.Telefono;
                     oitem.Email = value.Email;
                     oitem.Fecha_Alta = value.Fecha_Alta;

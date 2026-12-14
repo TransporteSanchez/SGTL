@@ -37,7 +37,9 @@
                     <div class="card rounded">
                         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
                             <div>
-                                <h1 id="tituloClientes" class="card-title h5 mb-1"><i class="bi bi-person-workspace me-2" aria-hidden="true"></i>Gestionar clientes</h1>
+                                <h1 id="tituloClientes" class="card-title h5 mb-1"><i
+                                        class="bi bi-person-workspace me-2" aria-hidden="true"></i>Gestionar clientes
+                                </h1>
                                 <p class="text-muted mb-0">Registro, datos y estado de cada cliente.</p>
                             </div>
                             <div class="d-flex gap-2 ms-auto">
@@ -184,21 +186,36 @@
 
             function filaCliente(registro) {
                 const id = registro.Cliente_ID;
+                const razonSocial = String(
+                    registro.RazonSocial || registro.Razon_Social || ''
+                ).trim();
                 const estado = textoEstado(registro.EstadoCliente);
-                const acciones = [SGTL.botonFila('editar', { id })];
+                const opciones = {
+                    id,
+                    datos: { cliente: razonSocial }
+                };
+
+                const acciones = [SGTL.botonFila('editar', opciones)];
+
                 if (estado) {
                     acciones.push(SGTL.botonFila(
-                        registro.EstadoCliente ? 'inactivar' : 'activar', { id }
+                        registro.EstadoCliente ? 'inactivar' : 'activar',
+                        opciones
                     ));
                 }
-                acciones.push(SGTL.botonFila('eliminar', { id }));
+
+                acciones.push(SGTL.botonFila('eliminar', opciones));
 
                 return '<tr>' +
-                    '<td>' + SGTL.escapar(registro.RazonSocial || registro.Razon_Social) + '</td>' +
-                    '<td class="text-nowrap">' + SGTL.escapar(formatearCUIT(registro.CUIT_Cliente)) + '</td>' +
-                    '<td class="text-center text-nowrap">' + SGTL.fecha(registro.Fecha_Alta) + '</td>' +
-                    '<td class="text-center">' + (estado ? SGTL.estado(estado) : '—') + '</td>' +
-                    '<td class="text-center">' + SGTL.accionesFila(acciones) + '</td></tr>';
+                    '<td>' + SGTL.escapar(razonSocial) + '</td>' +
+                    '<td class="text-nowrap">' +
+                    SGTL.escapar(formatearCUIT(registro.CUIT_Cliente)) + '</td>' +
+                    '<td class="text-center text-nowrap">' +
+                    SGTL.fecha(registro.Fecha_Alta) + '</td>' +
+                    '<td class="text-center">' +
+                    (estado ? SGTL.estado(estado) : '—') + '</td>' +
+                    '<td class="text-center">' +
+                    SGTL.accionesFila(acciones) + '</td></tr>';
             }
 
             async function consultarClientes(filtros, pagina, cantidad) {
@@ -276,6 +293,8 @@
 
             async function ejecutarAccion(boton) {
                 const accion = boton.dataset.accion;
+                const cliente = String(boton.dataset.cliente || '').trim()
+                    || '#' + boton.dataset.id;
                 const eliminar = accion === 'eliminar';
                 const activar = accion === 'activar';
                 const verbo = eliminar ? 'Eliminar' : activar ? 'Activar' : 'Inactivar';
@@ -296,8 +315,10 @@
                     const confirmado = await SGTL.confirmar({
                         titulo: verbo + ' cliente',
                         mensaje: eliminar
-                            ? '¿Querés eliminar este cliente de forma definitiva?'
-                            : '¿Querés ' + verbo.toLowerCase() + ' este cliente?',
+                            ? '¿Querés eliminar el cliente ' + cliente +
+                            ' de forma definitiva?'
+                            : '¿Querés ' + verbo.toLowerCase() +
+                            ' el cliente ' + cliente + '?',
                         verbo,
                         accion: function () {
                             return SGTL.ajax(pedido, mensajeError);
