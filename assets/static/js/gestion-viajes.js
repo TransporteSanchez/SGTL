@@ -178,7 +178,7 @@
                 accion: function () {
                     return Promise.resolve($.ajax({ url: SGTL.api + '/Viajes/' + id, type: 'DELETE' })).then(function (respuesta) {
                         SGTL.toastExito(SGTLOrdenDelDia.textoGuardado('Viaje #' + id + ' eliminado.', respuesta.Orden));
-                        avisarWhatsApp(respuesta.WhatsApp, {
+                        SGTL.avisarWhatsApp(respuesta.WhatsApp, {
                             exito: 'Se le avisó al chofer por WhatsApp que el viaje no se hace.',
                             error: 'El viaje se eliminó, pero no se pudo avisar al chofer por WhatsApp. Avisale por otro medio.'
                         });
@@ -198,7 +198,7 @@
             verbo: 'Reenviar',
             accion: function () {
                 return SGTL.ajax({ url: SGTL.api + '/Viajes/' + id + '/WhatsApp', type: 'POST' }, 'No se pudo reenviar el WhatsApp. Probá de nuevo.')
-                    .then(function (respuesta) { avisarWhatsApp(respuesta.WhatsApp); });
+                    .then(function (respuesta) { SGTL.avisarWhatsApp(respuesta.WhatsApp); });
             }
         });
     }

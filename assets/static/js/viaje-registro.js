@@ -543,28 +543,15 @@ function construirViajeDto() {
         Usu_Modi: usuarioActual()
     };
 }
-function avisarWhatsApp(wa, textos) {
-    if (!wa) return;
-    textos = textos || {};
-    var ok = textos.exito || 'Se le envió la hoja de ruta al chofer por WhatsApp.';
-    if (wa.Sent) { SGTL.toastExito(ok); return; }
-    if (wa.Status === 'not_configured') { SGTL.toastError('No se envió WhatsApp: la integración no está configurada.'); return; }
-    if (wa.Status === 'payload_error' || wa.Status === 'invalid_phone') {
-        SGTL.toastError('No se envió WhatsApp: revisá el teléfono del chofer.');
-        return;
-    }
-    SGTL.toastError(textos.error || 'No se pudo enviar el WhatsApp al chofer. Avisale por otro medio.');
-}
-
 function avisarWhatsAppsRespuesta(r) {
     if (!r) return;
     if (r.WhatsAppDesasignado) {
-        avisarWhatsApp(r.WhatsAppDesasignado, {
+        SGTL.avisarWhatsApp(r.WhatsAppDesasignado, {
             exito: 'Se avisó al chofer anterior por WhatsApp.',
             error: 'No se pudo avisar al chofer anterior por WhatsApp. Avisale por otro medio.'
         });
     }
-    avisarWhatsApp(r.WhatsApp);
+    SGTL.avisarWhatsApp(r.WhatsApp);
 }
 
 var reglasViaje = {

@@ -1519,6 +1519,7 @@
             el('choferGenerarViaje').value = actual.choferId
                 ? String(actual.choferId)
                 : '';
+            actualizarAvisoWhatsApp();
 
             presupuestoParaViaje = {
                 id: actual.id,
@@ -1545,6 +1546,17 @@
             listo();
             abriendoDetalle = false;
         }
+    }
+
+    function actualizarAvisoWhatsApp() {
+        const campo = el('choferGenerarViaje');
+        const chofer = campo.value ? campo.selectedOptions[0].textContent : '';
+        const aviso = el('avisoWhatsAppGenerarViaje');
+
+        aviso.innerHTML = chofer
+            ? 'Al generar, <strong>' + SGTL.escapar(chofer) + '</strong> recibe la hoja de ruta por WhatsApp.'
+            : '';
+        aviso.classList.toggle('d-none', !chofer);
     }
 
     async function generarViajePresupuesto(evento) {
@@ -1659,14 +1671,7 @@
                 'Viaje generado.'
             );
 
-            if (respuesta &&
-                respuesta.WhatsApp &&
-                respuesta.WhatsApp.Sent === false) {
-
-                SGTL.toastError(
-                    'El viaje se generó, pero no se pudo enviar el WhatsApp al chofer. Revisalo en Gestionar viajes.'
-                );
-            }
+            SGTL.avisarWhatsApp(respuesta && respuesta.WhatsApp);
         }
 
         if (recargarListado) {
@@ -2278,6 +2283,7 @@
 
         el('choferGenerarViaje').addEventListener('change', () => {
             SGTL.avisoFormulario('#avisoGenerarViaje', '');
+            actualizarAvisoWhatsApp();
         });
 
         el('formGenerarViaje').addEventListener(

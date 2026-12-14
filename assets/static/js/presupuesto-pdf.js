@@ -119,10 +119,8 @@
         dato('Fin', SGTL.fecha(p.fechaFin, { hora: true }));
         dato('Duración prevista', p.tiempo);
         dato('Camión', p.camion);
-        dato('Chofer', p.chofer || 'Sin asignar');
+        dato('Chofer', p.chofer);
         dato('Tarifa', { fija: 'Fija', km: 'Por km' }[p.tipoTarifa]);
-        dato('Vuelta', { 1: 'Primer viaje del día', 2: 'Segundo viaje del día' }[p.vuelta]);
-        dato('Detalle de la tarifa', p.tarifaDetalle && p.tarifaDetalle + '.');
 
         espacio(24);
         y += 4;

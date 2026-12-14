@@ -1066,6 +1066,15 @@
         return partes.join(' · ');
     }
 
+    function avisarWhatsApp(wa, textos) {
+        if (!wa) return;
+        textos = textos || {};
+        if (wa.Sent) mostrarAviso('exito', textos.exito || 'Se le envió la hoja de ruta al chofer por WhatsApp.');
+        else if (wa.Status === 'not_configured') mostrarAviso('error', 'No se envió WhatsApp: la integración no está configurada.');
+        else if (wa.Status === 'payload_error' || wa.Status === 'invalid_phone') mostrarAviso('error', 'No se envió WhatsApp: revisá el teléfono del chofer.');
+        else mostrarAviso('error', textos.error || 'No se pudo enviar el WhatsApp al chofer. Avisale por otro medio.');
+    }
+
     window.SGTL = {
         escapar: escapar,
         modal: modal,
@@ -1110,6 +1119,7 @@
         validador: validador,
         cambiosSinGuardar: cambiosSinGuardar,
         textoRegistro: textoRegistro,
+        avisarWhatsApp: avisarWhatsApp,
         toastExito: function (mensaje) { mostrarAviso('exito', mensaje); },
         toastError: function (mensaje) { mostrarAviso('error', mensaje); }
     };

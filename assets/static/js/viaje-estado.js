@@ -302,12 +302,12 @@ function guardarEstadoViaje(v, dto, file) {
                 var texto = (r && r.Message) || ('Viaje #' + id + (dto.Estado === 'Cancelado' ? ' cancelado.' : ' reactivado.'));
                 SGTL.toastExito(window.SGTLOrdenDelDia ? SGTLOrdenDelDia.textoGuardado(texto, r && r.Orden) : texto);
                 if (dto.Estado === 'Cancelado') {
-                    avisarWhatsApp(r && r.WhatsApp, {
+                    SGTL.avisarWhatsApp(r && r.WhatsApp, {
                         exito: 'Se le avisó al chofer por WhatsApp que el viaje se canceló.',
                         error: 'El viaje se canceló, pero no se pudo avisar al chofer por WhatsApp. Avisale por otro medio.'
                     });
                 }
-                else if (v.Estado === 'Cancelado') avisarWhatsApp(r && r.WhatsApp);
+                else if (v.Estado === 'Cancelado') SGTL.avisarWhatsApp(r && r.WhatsApp);
             }
             else if (dto.Estado === v.Estado) SGTL.toastExito('Datos de la entrega del viaje #' + id + ' guardados.');
             else SGTL.toastExito('Viaje #' + id + (flujo.indexOf(dto.Estado) < flujo.indexOf(v.Estado) ? ' vuelve a ' : ' ') + ESTADOS_VIAJE[dto.Estado].aviso + '.');
