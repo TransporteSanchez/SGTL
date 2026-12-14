@@ -668,7 +668,7 @@
             '<div class="col-md-4"><small class="text-muted d-block">Saldo</small><strong>' + dinero(saldo) + '</strong></div></div>' +
             '<div class="sgtl-bloque-titulo">Trazabilidad</div><div class="cc-trace-item"><div class="cc-trace-title">Origen</div>' +
             '<div class="cc-trace-text">' + escapar(item.Origen || 'Comprobante directo') + '</div></div>';
-        bootstrap.Modal.getOrCreateInstance(porId('modalDetalleComprobante')).show();
+        SGTL.modal('#modalDetalleComprobante', 'show');
     }
 
     function porcentajeIvaLectura(comprobante) {
@@ -737,7 +737,7 @@
         porId('btnEmitirComprobante').classList.add('d-none');
         porId('btnCerrarComprobante').textContent = 'Cerrar';
         porId('modalNuevoComprobante').classList.toggle('cc-solo-lectura', true);
-        bootstrap.Modal.getOrCreateInstance(porId('modalNuevoComprobante')).show();
+        SGTL.modal('#modalNuevoComprobante', 'show');
     }
 
     function presentarReciboSoloLectura(recibo) {
@@ -770,7 +770,7 @@
         porId('btnEmitirRecibo').classList.add('d-none');
         porId('btnCerrarRecibo').textContent = 'Cerrar';
         porId('modalNuevoRecibo').classList.toggle('cc-solo-lectura', true);
-        bootstrap.Modal.getOrCreateInstance(porId('modalNuevoRecibo')).show();
+        SGTL.modal('#modalNuevoRecibo', 'show');
     }
 
     function abrirComprobanteSoloLectura(id, tipo) {
@@ -993,7 +993,7 @@
         });
         cargarFacturasRecibo();
         porId('modalNuevoRecibo').classList.toggle('cc-solo-lectura', false);
-        bootstrap.Modal.getOrCreateInstance(porId('modalNuevoRecibo')).show();
+        SGTL.modal('#modalNuevoRecibo', 'show');
     }
     function referenciaReciboObligatoria() {
         var forma = porId('reciboFormaPago').value;
@@ -1089,7 +1089,7 @@
     function nombreAccionEmision(tipo) {
         if (tipo === 'directo') return 'Emitir comprobante directo';
         if (tipo === 'credito') return 'Emitir crédito';
-        return 'Emitir Débito';
+        return 'Emitir débito';
     }
     function recalcularComprobante() {
         if (comprobanteModo === 'credito') return actualizarResumenNotaCredito();
@@ -1391,7 +1391,7 @@
             boton.disabled = true;
         });
         porId('modalNuevoComprobante').classList.toggle('cc-solo-lectura', false);
-        bootstrap.Modal.getOrCreateInstance(porId('modalNuevoComprobante')).show();
+        SGTL.modal('#modalNuevoComprobante', 'show');
         return finalizacion;
     }
     function emitirComprobante() {

@@ -38,7 +38,7 @@
                             </div>
                             <div class="d-flex flex-wrap gap-2">
                                 <button type="button" id="btnExportarListadoProformas" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Exportar" aria-label="Exportar"><i class="bi bi-download" aria-hidden="true"></i></button>
-                                <button type="button" class="btn btn-success" onclick="nuevaProforma()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar proforma</button>
+                                <button type="button" class="btn btn-success" id="btnRegistrarProforma"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar proforma</button>
                             </div>
                         </div>
                         <div class="card-body">
@@ -107,13 +107,8 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <div id="alertaCompletaCampos" class="alert alert-danger" style="display: none;" role="alert"></div>
+                    <div id="alertaCompletaCampos" class="alert alert-light-danger d-none" role="alert"></div>
                     <div id="cambioTarifaProforma"></div>
-                    <div id="avisoDescartarProforma" class="alert alert-warning d-none" role="alert">
-                        <div class="mb-2">Tenés cambios sin guardar. Si cerrás, se pierden.</div>
-                        <button type="button" class="btn btn-sm btn-light-secondary" onclick="seguirEditandoProforma()">Seguir editando</button>
-                        <button type="button" class="btn btn-sm btn-danger ms-1" onclick="descartarCambiosProforma()">Descartar cambios</button>
-                    </div>
                     <input type="hidden" id="p_id">
                     <div class="sgtl-bloque-titulo">Datos generales y del cliente</div>
                     <div class="row g-2">
@@ -148,8 +143,8 @@
                     <div class="sgtl-bloque-titulo mt-4 d-flex justify-content-between align-items-center">
                         <span>Detalle de conceptos</span>
                         <span>
-                            <button type="button" class="btn btn-sm btn-light-secondary" onclick="traerViajes()"><i class="bi bi-truck me-1"></i>Traer viajes</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="agregarLinea()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Agregar línea</button>
+                            <button type="button" class="btn btn-sm btn-light-secondary" id="btnTraerViajes"><i class="bi bi-truck me-1" aria-hidden="true"></i>Traer viajes</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAgregarLinea"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Agregar línea</button>
                         </span>
                     </div>
                     <div id="viajesMensaje" class="alert alert-warning d-none mt-3" role="alert"></div>
@@ -187,9 +182,9 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light-secondary" id="btnCerrarProforma" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-outline-secondary" id="btnPdfForm" onclick="pdfDesdeForm()"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Ver PDF</button>
-                    <button type="button" class="btn btn-primary" id="btnGuardarBorrador" onclick="guardarBorrador()"><i class="bi bi-save me-1"></i>Guardar borrador</button>
-                    <button type="button" class="btn btn-success" id="btnGenerar" onclick="generarProforma()"><i class="bi bi-file-earmark-check me-1"></i>Generar proforma</button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnPdfForm"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Ver PDF</button>
+                    <button type="button" class="btn btn-primary" id="btnGuardarBorrador"><i class="bi bi-save me-1" aria-hidden="true"></i>Guardar borrador</button>
+                    <button type="button" class="btn btn-success" id="btnGenerar"><i class="bi bi-file-earmark-check me-1" aria-hidden="true"></i>Generar proforma</button>
                 </div>
             </div>
         </div>

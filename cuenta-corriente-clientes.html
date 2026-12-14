@@ -48,7 +48,7 @@
                                         <li><button class="dropdown-item cc-future-action" type="button" data-action="Factura directa"><i class="bi bi-receipt me-2" aria-hidden="true"></i>Emitir comprobante directo</button></li>
                                         <li><button class="dropdown-item cc-future-action" type="button" data-action="Factura desde proforma"><i class="bi bi-file-earmark-check me-2" aria-hidden="true"></i>Emitir comprobante desde proforma</button></li>
                                         <li><button class="dropdown-item cc-future-action" type="button" data-action="Nota de crédito"><i class="bi bi-file-earmark-minus me-2" aria-hidden="true"></i>Emitir crédito</button></li>
-                                        <li><button class="dropdown-item cc-future-action" type="button" data-action="Nota de débito"><i class="bi bi-file-earmark-plus me-2" aria-hidden="true"></i>Emitir Débito</button></li>
+                                        <li><button class="dropdown-item cc-future-action" type="button" data-action="Nota de débito"><i class="bi bi-file-earmark-plus me-2" aria-hidden="true"></i>Emitir débito</button></li>
                                     </ul>
                                 </div>
 
@@ -127,7 +127,7 @@
                             </div>
 
                             <div class="table-responsive">
-                                <table class="table table-hover cc-table sgtl-tabla-ancha mb-0" id="ccTabla">
+                                <table class="table table-hover align-middle cc-table sgtl-tabla-ancha mb-0" id="ccTabla">
                                     <thead id="ccTablaCabecera"></thead>
                                     <tbody id="ccTablaCuerpo"></tbody>
                                 </table>
@@ -182,7 +182,7 @@
                                 <div class="col-md-auto" id="cmpDistribuirGrupo"><button type="button" class="btn btn-outline-secondary" id="btnDistribuirNC"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Distribuir</button></div>
                             </div>
                             <div class="table-responsive" id="cmpImputacionInicialGrupo">
-                                <table class="table table-sm table-striped table-hover mb-2">
+                                <table class="table table-sm table-striped table-hover align-middle mb-2">
                                     <thead><tr><th><span class="visually-hidden">Seleccionar</span></th><th>Comprobante</th><th class="text-center">Vencimiento</th><th class="text-end">Importe original</th><th class="text-end">Saldo pendiente</th><th class="text-end">Aplicar</th></tr></thead>
                                     <tbody id="cmpFacturasNC"></tbody>
                                 </table>
@@ -192,11 +192,11 @@
                         <div class="col-12 d-none" id="cmpSoloLecturaRelacion"></div>
                         <div class="col-12 d-none" id="cmpDetalleLectura">
                             <div class="sgtl-bloque-titulo mt-2">Detalle del comprobante</div>
-                            <div class="table-responsive"><table class="table table-sm table-striped table-hover mb-0"><thead><tr><th>Concepto</th><th class="text-end">Cantidad</th><th>Unidad</th><th class="text-end">Total</th></tr></thead><tbody id="cmpDetalleLecturaCuerpo"></tbody></table></div>
+                            <div class="table-responsive"><table class="table table-sm table-striped table-hover align-middle mb-0"><thead><tr><th>Concepto</th><th class="text-end">Cantidad</th><th>Unidad</th><th class="text-end">Total</th></tr></thead><tbody id="cmpDetalleLecturaCuerpo"></tbody></table></div>
                         </div>
                         <div class="col-12 d-none" id="cmpAplicacionesLectura">
                             <div class="sgtl-bloque-titulo mt-2">Comprobantes aplicados</div>
-                            <div class="table-responsive"><table class="table table-sm table-striped table-hover mb-0"><thead><tr><th>Comprobante</th><th class="text-center">Fecha</th><th>Concepto</th><th class="text-end">Importe aplicado</th></tr></thead><tbody id="cmpAplicacionesLecturaCuerpo"></tbody></table></div>
+                            <div class="table-responsive"><table class="table table-sm table-striped table-hover align-middle mb-0"><thead><tr><th>Comprobante</th><th class="text-center">Fecha</th><th>Concepto</th><th class="text-end">Importe aplicado</th></tr></thead><tbody id="cmpAplicacionesLecturaCuerpo"></tbody></table></div>
                         </div>
                         <div class="col-12"><label class="form-label" for="cmpConcepto">Concepto <span class="text-danger">*</span></label><input id="cmpConcepto" class="form-control" maxlength="200" placeholder="Descripción del concepto"></div>
                         <div class="col-md-4"><label class="form-label" for="cmpNeto">Importe neto <span class="text-danger">*</span></label><input id="cmpNeto" type="text" inputmode="decimal" class="form-control text-end" value="0,00"></div>
@@ -238,7 +238,7 @@
                         <div class="col-md-3"><label class="form-label" for="imputarFecha">Fecha de imputación <span class="text-danger">*</span></label><input id="imputarFecha" class="form-control" placeholder="DD/MM/AAAA" required></div>
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-sm table-striped table-hover mb-2">
+                        <table class="table table-sm table-striped table-hover align-middle mb-2">
                             <thead><tr><th><span class="visually-hidden">Seleccionar</span></th><th>Comprobante interno</th><th class="text-center">Vencimiento</th><th class="text-end">Saldo pendiente</th><th class="text-end">Aplicar ahora</th></tr></thead>
                             <tbody id="imputarFacturas"></tbody>
                         </table>
@@ -286,7 +286,7 @@
 
                     <div class="sgtl-bloque-titulo mt-4 d-flex align-items-center justify-content-between"><span>Imputación a comprobantes</span><button type="button" class="btn btn-sm btn-outline-secondary" id="btnDistribuirRecibo"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Distribuir</button></div>
                     <div class="table-responsive">
-                        <table class="table table-sm table-striped table-hover">
+                        <table class="table table-sm table-striped table-hover align-middle">
                             <thead><tr><th><span class="visually-hidden">Seleccionar</span></th><th>Comprobante</th><th class="text-center">Vencimiento</th><th class="text-end">Importe original</th><th class="text-end">Saldo pendiente</th><th class="text-end">Aplicar</th></tr></thead>
                             <tbody id="reciboFacturas"></tbody>
                         </table>

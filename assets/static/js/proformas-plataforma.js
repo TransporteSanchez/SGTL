@@ -25,9 +25,10 @@
     var aviso = $id('alertaCompletaCampos');
     aviso.innerHTML = html;
     aviso.style.display = '';
+    aviso.classList.remove('d-none');
     $('#modalProforma .modal-body').scrollTop(0);
   }
-  function limpiarError() { var a = $id('alertaCompletaCampos'); a.style.display = 'none'; a.innerHTML = ''; }
+  function limpiarError() { SGTL.avisoFormulario('#alertaCompletaCampos', ''); }
 
   function pedir(url, opciones) {
     opciones = opciones || {};
@@ -245,7 +246,7 @@
     ocultar($id('badgeEstadoModal'));
     botonGenerar(false, 'No se puede generar la proforma: falta elegir el Excel de ' + nombrePlataforma());
     botonPdf(false);
-    window.proformaConCambios = false;
+    cambiosProforma.limpiar();
   }
 
   function desactivar() {
@@ -431,7 +432,7 @@
     var listoGuardar = SGTL.procesando('#btnGuardarBorrador', 'Controlando…');
     postJson(API + '/Importar', cuerpo).then(function (control) {
       listo(); listoGuardar();
-      window.proformaConCambios = false;
+      cambiosProforma.limpiar();
       mostrarControl(control);
       SGTL.toastExito('Borrador guardado: ' + plural(control.Cantidad, 'transporte controlado', 'transportes controlados') + '.');
       refrescarListado();
@@ -471,7 +472,7 @@
     var listo = SGTL.procesando('#btnGuardarBorrador', 'Guardando…');
     enviarCondiciones(c).then(function () {
       listo();
-      window.proformaConCambios = false;
+      cambiosProforma.limpiar();
       refrescarListado();
       if (typeof window.cerrarProformaYMostrarMensaje === 'function') window.cerrarProformaYMostrarMensaje('Borrador guardado.', 'success');
       else { SGTL.toastExito('Borrador guardado.'); $('#modalProforma').modal('hide'); }
@@ -908,7 +909,7 @@
     antes.then(function () { return postJson(API + '/' + id + '/Generar', { Usuario: usuarioActual() }); })
       .then(function (r) {
         listo();
-        window.proformaConCambios = false;
+        cambiosProforma.limpiar();
         refrescarListado();
         if (typeof window.cerrarProformaYMostrarMensaje === 'function') window.cerrarProformaYMostrarMensaje('Proforma generada: ' + r.Numero + '.', 'success');
         else { SGTL.toastExito('Proforma generada: ' + r.Numero + '.'); $('#modalProforma').modal('hide'); }

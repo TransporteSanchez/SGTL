@@ -231,7 +231,7 @@
         document.body.insertAdjacentHTML('beforeend',
             '<div class="modal fade" id="sgtlConfirmar" tabindex="-1" aria-labelledby="sgtlConfirmarTitulo" aria-hidden="true">' +
             '<div class="modal-dialog modal-dialog-centered"><div class="modal-content">' +
-            '<div class="modal-header"><h5 class="modal-title" id="sgtlConfirmarTitulo"></h5>' +
+            '<div class="modal-header"><h2 id="sgtlConfirmarTitulo" class="modal-title h5"></h2>' +
             '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>' +
             '<div class="modal-body">' +
             '<div class="alert alert-light-danger d-none" role="alert" data-sgtl="error"></div>' +
@@ -1052,7 +1052,11 @@
             limpiar();
             modal(ventana, 'hide');
         });
-        return { limpiar: limpiar };
+        return {
+            limpiar: limpiar,
+            marcar: function () { hayCambios = true; },
+            conCambios: function () { return hayCambios; }
+        };
     }
 
     function textoRegistro(usuarioAlta, fechaAlta, usuarioModi, fechaModi) {

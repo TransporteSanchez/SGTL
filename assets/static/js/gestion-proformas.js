@@ -31,7 +31,7 @@ function setVal(id, v) {
 function mostrarMensajeProforma(mensaje, tipo) {
     if (tipo !== 'danger') { SGTL.toastExito(mensaje); return; }
     if ($('#modalProforma').hasClass('show')) {
-        $('#alertaCompletaCampos').text(mensaje).show();
+        SGTL.avisoFormulario('#alertaCompletaCampos', mensaje);
         $('#modalProforma .modal-body').scrollTop(0);
         return;
     }
@@ -53,7 +53,7 @@ function pedidoProforma(metodo, url, cuerpo, porDefecto) {
         });
 }
 function cerrarProformaYMostrarMensaje(mensaje, tipo) {
-    proformaConCambios = false;
+    cambiosProforma.limpiar();
     $('#modalProforma').one('hidden.bs.modal', function () { mostrarMensajeProforma(mensaje, tipo); }).modal('hide');
 }
 
@@ -155,16 +155,16 @@ function pintarDatosCliente() {
 function editarClienteDesdeProforma() {
     var id = val('p_cliente');
     if (!id || !window.SGTLEditarCliente || !puedeEditarClientes()) return;
-    var conCambios = proformaConCambios;
+    var conCambios = cambiosProforma.conCambios();
     var modal = document.getElementById('modalProforma');
     var cuerpo = modal.querySelector('.modal-body');
     var desplazamiento = cuerpo ? cuerpo.scrollTop : 0;
-    proformaConCambios = false;
+    cambiosProforma.limpiar();
     $('#modalProforma').one('hidden.bs.modal', function () {
         SGTLEditarCliente.abrir(id, {
             tipoBloqueado: 'Desde una proforma no se cambia: hacelo en Gestionar clientes.',
             alCerrar: function (resultado) {
-                $('#modalProforma').one('shown.bs.modal', function () { proformaConCambios = conCambios; }).modal('show');
+                $('#modalProforma').one('shown.bs.modal', function () { if (conCambios) cambiosProforma.marcar(); }).modal('show');
                 volverAlMismoLugar(modal, cuerpo, desplazamiento);
                 if (!resultado) return;
                 $.ajax({ url: API_FAC + '/Clientes/' + id, type: 'GET' }).done(function (c) {
@@ -366,13 +366,13 @@ function filaConcepto(l) {
         '<td><input type="number" step="0.01" class="form-control form-control-sm c-desc-pct text-end" value="' + (l.DescuentoPct != null ? l.DescuentoPct : 0) + '"></td>' +
         '<td><select class="form-select form-select-sm c-iva">' + ivaSel + '</select></td>' +
         '<td class="text-end c-subtotal">$ 0,00</td>' +
-        '<td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="tooltip" title="Duplicar línea" aria-label="Duplicar línea" onclick="dupLinea(this)"><i class="bi bi-files" aria-hidden="true"></i></button> <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="tooltip" title="Quitar línea" aria-label="Quitar línea" onclick="delLinea(this)"><i class="bi bi-trash"></i></button></td>';
+        '<td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="tooltip" title="Duplicar línea" aria-label="Duplicar línea" data-accion="duplicar"><i class="bi bi-files" aria-hidden="true"></i></button> <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="tooltip" title="Quitar línea" aria-label="Quitar línea" data-accion="quitar"><i class="bi bi-trash" aria-hidden="true"></i></button></td>';
     tr.querySelectorAll('input,select').forEach(function (inp) { inp.addEventListener('input', recalcularTotales); inp.addEventListener('change', recalcularTotales); });
     return tr;
 }
-function agregarLinea(l) { document.getElementById('cuerpoConceptos').appendChild(filaConcepto(l)); recalcularTotales(); proformaConCambios = true; }
-function delLinea(btn) { btn.closest('tr').remove(); recalcularTotales(); proformaConCambios = true; }
-function dupLinea(btn) { var t = btn.closest('tr'); var l = leerFila(t); var nueva = filaConcepto(l); t.after(nueva); recalcularTotales(); }
+function agregarLinea(l) { document.getElementById('cuerpoConceptos').appendChild(filaConcepto(l)); recalcularTotales(); cambiosProforma.marcar(); }
+function delLinea(btn) { btn.closest('tr').remove(); recalcularTotales(); cambiosProforma.marcar(); }
+function dupLinea(btn) { var t = btn.closest('tr'); var l = leerFila(t); var nueva = filaConcepto(l); t.after(nueva); recalcularTotales(); cambiosProforma.marcar(); }
 function leerFila(tr) {
     function g(cls) { var e = tr.querySelector(cls); return e ? e.value : ''; }
     return { Codigo: g('.c-codigo'), Concepto: g('.c-concepto'), Descripcion: g('.c-desc'), Cantidad: parseFloat(g('.c-cant')) || 0, Unidad: g('.c-unidad'), PrecioUnitario: parseFloat(g('.c-precio')) || 0, DescuentoPct: parseFloat(g('.c-desc-pct')) || 0, IvaPct: parseFloat(g('.c-iva')) || 0 };
@@ -437,7 +437,7 @@ function limpiarForm() {
     actualizarVisibilidadNumero(false);
     limpiarMensajeViajes();
     $('#modalProforma .is-invalid').removeClass('is-invalid');
-    $('#alertaCompletaCampos').hide();
+    SGTL.avisoFormulario('#alertaCompletaCampos', '');
     document.getElementById('cuerpoConceptos').innerHTML = '';
     datosExtraCliente = { email: '', ciudad: '', provincia: '', cp: '' };
     pintarDatosCliente();
@@ -456,7 +456,7 @@ function nuevaProforma() {
     var etiquetaTitulo = document.getElementById('badgeEstadoModal');
     if (etiquetaTitulo) etiquetaTitulo.outerHTML = '<span id="badgeEstadoModal" class="ms-2"></span>';
     setModoLectura(false);
-    proformaConCambios = false;
+    cambiosProforma.limpiar();
     $('#modalProforma').modal('show');
 }
 function editarProforma(id) { abrirProforma(id, false); }
@@ -500,14 +500,11 @@ function abrirProforma(id, soloLectura) {
         });
         setModoLectura(soloLectura || estadoActual !== 'Borrador');
         if (p.Tipo_Proforma === 'Plataforma' && window.ProformaPlataforma) ProformaPlataforma.abrir(p.Proforma_ID, soloLectura);
-        proformaConCambios = false;
+        cambiosProforma.limpiar();
         $('#modalProforma').modal('show');
     }).catch(function () { SGTL.toastError('No se pudo abrir la proforma. Probá de nuevo.'); });
 }
-var proformaConCambios = false;
-function ocultarAvisoDescartar() { document.getElementById('avisoDescartarProforma').classList.add('d-none'); }
-function seguirEditandoProforma() { ocultarAvisoDescartar(); document.getElementById('modalProforma').focus(); }
-function descartarCambiosProforma() { proformaConCambios = false; ocultarAvisoDescartar(); $('#modalProforma').modal('hide'); }
+var cambiosProforma;
 function setModoLectura(ro) {
     var cont = document.getElementById('modalProforma');
     cont.querySelectorAll('input,select,textarea').forEach(function (e) { if (e.id === 'p_numero') return; e.disabled = ro; });
@@ -546,12 +543,8 @@ function validarCamposRequeridos() {
         $(sel).toggleClass('is-invalid', vacio);
         if (vacio) faltan = true;
     });
-    if (faltan) {
-        $('#alertaCompletaCampos').text('Por favor, completá todos los campos requeridos *').show();
-        $('#modalProforma .modal-body').scrollTop(0);
-    } else {
-        $('#alertaCompletaCampos').hide();
-    }
+    SGTL.avisoFormulario('#alertaCompletaCampos', faltan ? 'Revisá los campos marcados.' : '');
+    if (faltan) $('#modalProforma .modal-body').scrollTop(0);
     return !faltan;
 }
 function validarConceptosProforma() {
@@ -562,7 +555,7 @@ function validarConceptosProforma() {
         if (vacio) faltan = true;
     });
     if (faltan) {
-        $('#alertaCompletaCampos').text('Completá el concepto de cada línea de la proforma.').show();
+        SGTL.avisoFormulario('#alertaCompletaCampos', 'Completá el concepto de cada línea de la proforma.');
         $('#modalProforma .modal-body').scrollTop(0);
     }
     return !faltan;
@@ -582,7 +575,7 @@ function guardarBorrador(cb) {
             var nuevoId = res.j.Proforma_ID || id;
             setVal('p_id', nuevoId);
             if (!id) ponerBadgeEstado('badgeEstadoModal', 'Borrador');
-            proformaConCambios = false;
+            cambiosProforma.limpiar();
             if (cb) { cb(nuevoId); } else { cerrarProformaYMostrarMensaje('Borrador guardado.', 'success'); buscarProformas(profState.page); }
         })
         .catch(function () { mostrarMensajeProforma('No se pudo guardar la proforma. Revisá la conexión y probá de nuevo.', 'danger'); });
@@ -672,16 +665,19 @@ function anularFactura(id) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    var modalProforma = document.getElementById('modalProforma');
-    modalProforma.addEventListener('input', function (e) { if (!e.target.disabled && e.target.id !== 'p_id' && !e.target.closest('[data-sin-cambios]')) proformaConCambios = true; });
-    modalProforma.addEventListener('change', function (e) { if (!e.target.disabled && e.target.id !== 'p_id' && !e.target.closest('[data-sin-cambios]')) proformaConCambios = true; });
-    modalProforma.addEventListener('hide.bs.modal', function (e) {
-        if (!proformaConCambios || document.getElementById('btnGuardarBorrador').style.display === 'none') return;
-        e.preventDefault();
-        document.getElementById('avisoDescartarProforma').classList.remove('d-none');
-        $('#modalProforma .modal-body').scrollTop(0);
+    cambiosProforma = SGTL.cambiosSinGuardar('#modalProforma');
+    document.getElementById('btnRegistrarProforma').addEventListener('click', nuevaProforma);
+    document.getElementById('btnTraerViajes').addEventListener('click', traerViajes);
+    document.getElementById('btnAgregarLinea').addEventListener('click', function () { agregarLinea(); });
+    document.getElementById('cuerpoConceptos').addEventListener('click', function (e) {
+        var boton = e.target.closest('[data-accion]');
+        if (!boton) return;
+        if (boton.dataset.accion === 'duplicar') dupLinea(boton);
+        if (boton.dataset.accion === 'quitar') delLinea(boton);
     });
-    modalProforma.addEventListener('hidden.bs.modal', function () { proformaConCambios = false; ocultarAvisoDescartar(); });
+    document.getElementById('btnPdfForm').addEventListener('click', pdfDesdeForm);
+    document.getElementById('btnGuardarBorrador').addEventListener('click', function () { guardarBorrador(); });
+    document.getElementById('btnGenerar').addEventListener('click', generarProforma);
     initEstadosFiltro();
     var estadoUrl = new URLSearchParams(window.location.search).get('estado');
     if (estadoUrl && ESTADOS.indexOf(estadoUrl) >= 0) setVal('fEstado', estadoUrl);
@@ -728,7 +724,6 @@ document.addEventListener('DOMContentLoaded', function () {
     $(CAMPOS_REQUERIDOS_PROFORMA.join(',')).on('input change', function () {
         if (!($(this).val() || '').trim()) return;
         $(this).removeClass('is-invalid');
-        if (!$('#modalProforma .is-invalid').length) $('#alertaCompletaCampos').hide();
     });
 });
 
