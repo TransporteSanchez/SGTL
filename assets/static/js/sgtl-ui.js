@@ -121,7 +121,9 @@
         return porDefecto;
     }
 
-    var API = 'http://localhost:50222/api';
+    var API = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+        ? 'http://localhost:50222/api'
+        : 'https://sgtl-api-ezc6feg5gmf4ameu.chilecentral-01.azurewebsites.net/api';
 
     function encabezados(otros) {
         var lista = Object.assign({}, otros);
