@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,6 +10,7 @@
     <link rel="stylesheet" href="assets/compiled/css/iconly.css">
     <link rel="stylesheet" href="assets/static/css/sgtl.css">
 </head>
+
 <body>
     <script src="assets/compiled/js/app.js"></script>
 
@@ -31,9 +33,11 @@
                     <div class="card rounded">
                         <div class="card-header">
                             <h1 class="card-title h5 mb-1">
-                                <i class="bi bi-file-earmark-medical me-2" aria-hidden="true"></i>Gestionar tipos de comprobante
+                                <i class="bi bi-file-earmark-medical me-2" aria-hidden="true"></i>Gestionar tipos de
+                                comprobante
                             </h1>
-                            <p class="text-muted mb-0">Definí las sucursales, los numeradores y cómo se emite cada tipo de comprobante.</p>
+                            <p class="text-muted mb-0">Definí las sucursales, los numeradores y cómo se emite cada tipo
+                                de comprobante.</p>
                         </div>
                     </div>
 
@@ -41,7 +45,8 @@
                         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <div>
                                 <h2 class="card-title h6 mb-1">Sucursales</h2>
-                                <p class="text-muted mb-0">El punto de venta que va adelante del número de cada comprobante.</p>
+                                <p class="text-muted mb-0">El punto de venta que va adelante del número de cada
+                                    comprobante.</p>
                             </div>
                             <button type="button" id="registrarSucursal" class="btn btn-success">
                                 <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar sucursal
@@ -68,7 +73,10 @@
                         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <div>
                                 <h2 class="card-title h6 mb-1">Numeradores</h2>
-                                <p class="text-muted mb-0">Cada comprobante sale con el número que sigue al último de su numerador.</p>
+                                <p class="text-muted mb-0">
+                                    Los numeradores pueden usar una secuencia automática o un número ingresado al
+                                    emitir.
+                                </p>
                             </div>
                             <button type="button" id="registrarNumerador" class="btn btn-success">
                                 <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar numerador
@@ -95,7 +103,8 @@
                         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <div>
                                 <h2 class="card-title h6 mb-1">Tipos de comprobante</h2>
-                                <p class="text-muted mb-0">Una misma sigla puede tener letra A y B, cada una con su sucursal, su numerador y su estado.</p>
+                                <p class="text-muted mb-0">Una misma sigla puede tener letra A y B, cada una con su
+                                    sucursal, su numerador y su estado.</p>
                             </div>
                             <button type="button" id="registrarTipo" class="btn btn-success">
                                 <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar tipo de comprobante
@@ -125,75 +134,124 @@
                 </section>
             </main>
 
-            <footer><div id="footer-container"></div></footer>
+            <footer>
+                <div id="footer-container"></div>
+            </footer>
         </div>
     </div>
 
-    <div class="modal fade" id="sucursalModal" tabindex="-1" data-bs-backdrop="static"
-         aria-labelledby="sucursalTitulo" aria-hidden="true">
+    <div class="modal fade" id="sucursalModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="sucursalTitulo"
+        aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <form id="sucursalForm" class="modal-content" autocomplete="off" novalidate>
                 <div class="modal-header">
-                    <h2 id="sucursalTitulo" class="modal-title h5">Registrar sucursal</h2>
+                    <h2 id="sucursalTitulo" class="modal-title h5">
+                        Registrar sucursal
+                    </h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
+
                 <div class="modal-body">
                     <div id="sucursalAviso" class="alert alert-danger d-none" role="alert"></div>
+
                     <div class="row g-3">
                         <div class="col-md-4">
-                            <label for="sucursalCodigo" class="form-label">Código <span class="text-danger">*</span></label>
+                            <label for="sucursalCodigo" class="form-label">
+                                Código <span class="text-danger">*</span>
+                            </label>
                             <div id="sucursalCodigoCampo">
                                 <input id="sucursalCodigo" class="form-control" inputmode="numeric" maxlength="4">
-                                <div class="form-text">Hasta 4 números: 1 se guarda como 0001.</div>
+                                <div class="form-text">
+                                    Hasta 4 números: 1 se guarda como 0001.
+                                </div>
                             </div>
                             <p id="sucursalCodigoTexto" class="form-control-plaintext d-none"></p>
                         </div>
+
                         <div class="col-md-8">
-                            <label for="sucursalNombre" class="form-label">Nombre <span class="text-danger">*</span></label>
+                            <label for="sucursalNombre" class="form-label">
+                                Nombre <span class="text-danger">*</span>
+                            </label>
                             <input id="sucursalNombre" class="form-control" maxlength="100">
                         </div>
                     </div>
                 </div>
+
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Guardar</button>
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        Guardar
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 
     <div class="modal fade" id="numeradorModal" tabindex="-1" data-bs-backdrop="static"
-         aria-labelledby="numeradorTitulo" aria-hidden="true">
+        aria-labelledby="numeradorTitulo" aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <form id="numeradorForm" class="modal-content" autocomplete="off" novalidate>
                 <div class="modal-header">
-                    <h2 id="numeradorTitulo" class="modal-title h5">Registrar numerador</h2>
+                    <h2 id="numeradorTitulo" class="modal-title h5">
+                        Registrar numerador
+                    </h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
+
                 <div class="modal-body">
                     <div id="numeradorAviso" class="alert alert-danger d-none" role="alert"></div>
+
                     <div class="row g-3">
                         <div class="col-md-8">
-                            <label for="numeradorNombre" class="form-label">Nombre <span class="text-danger">*</span></label>
+                            <label for="numeradorNombre" class="form-label">
+                                Nombre <span class="text-danger">*</span>
+                            </label>
                             <input id="numeradorNombre" class="form-control" maxlength="100">
                         </div>
+
                         <div class="col-md-4">
-                            <label for="numeradorUltimo" class="form-label">Último número <span class="text-danger">*</span></label>
+                            <label for="numeradorUltimo" class="form-label">
+                                Último número <span class="text-danger">*</span>
+                            </label>
                             <input id="numeradorUltimo" class="form-control" inputmode="numeric" maxlength="8">
-                            <div class="form-text">El próximo comprobante sale con el siguiente.</div>
+                            <div class="form-text">
+                                En modo automático, el próximo comprobante
+                                sale con el siguiente.
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input id="numeradorEsManual" class="form-check-input" type="checkbox"
+                                    aria-describedby="numeradorManualAyuda">
+                                <label for="numeradorEsManual" class="form-check-label">
+                                    Es manual
+                                </label>
+                            </div>
+                            <div id="numeradorManualAyuda" class="form-text">
+                                Marcá esta opción para ingresar el número
+                                del comprobante al emitirlo.
+                            </div>
                         </div>
                     </div>
                 </div>
+
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Guardar</button>
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        Guardar
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 
-    <div class="modal fade" id="tipoModal" tabindex="-1" data-bs-backdrop="static"
-         aria-labelledby="tipoTitulo" aria-hidden="true">
+    <div class="modal fade" id="tipoModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="tipoTitulo"
+        aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <form id="tipoForm" class="modal-content" autocomplete="off" novalidate>
                 <div class="modal-header">
@@ -222,7 +280,8 @@
                             <p id="tipoLetraTexto" class="form-control-plaintext d-none"></p>
                         </div>
                         <div class="col-md-6">
-                            <label for="tipoImpacto" class="form-label">Impacto <span class="text-danger">*</span></label>
+                            <label for="tipoImpacto" class="form-label">Impacto <span
+                                    class="text-danger">*</span></label>
                             <div id="tipoImpactoCampo">
                                 <select id="tipoImpacto" class="form-select">
                                     <option value="D">Deuda</option>
@@ -232,19 +291,23 @@
                             <p id="tipoImpactoTexto" class="form-control-plaintext d-none"></p>
                         </div>
                         <div class="col-12">
-                            <label for="tipoDescripcion" class="form-label">Descripción <span class="text-danger">*</span></label>
+                            <label for="tipoDescripcion" class="form-label">Descripción <span
+                                    class="text-danger">*</span></label>
                             <div id="tipoDescripcionCampo">
                                 <input id="tipoDescripcion" class="form-control" maxlength="50">
-                                <div class="form-text">Es la misma en todas las letras de la sigla, igual que el impacto y si es electrónico.</div>
+                                <div class="form-text">Es la misma en todas las letras de la sigla, igual que el impacto
+                                    y si es electrónico.</div>
                             </div>
                             <p id="tipoDescripcionTexto" class="form-control-plaintext d-none"></p>
                         </div>
                         <div class="col-md-6">
-                            <label for="tipoSucursal" class="form-label">Sucursal <span class="text-danger">*</span></label>
+                            <label for="tipoSucursal" class="form-label">Sucursal <span
+                                    class="text-danger">*</span></label>
                             <select id="tipoSucursal" class="form-select"></select>
                         </div>
                         <div class="col-md-6">
-                            <label for="tipoNumerador" class="form-label">Numerador <span class="text-danger">*</span></label>
+                            <label for="tipoNumerador" class="form-label">Numerador <span
+                                    class="text-danger">*</span></label>
                             <select id="tipoNumerador" class="form-select"></select>
                         </div>
                         <div id="tipoElectronicoCampo" class="col-12">
@@ -252,7 +315,8 @@
                                 <input id="tipoElectronico" class="form-check-input" type="checkbox">
                                 <label for="tipoElectronico" class="form-check-label">Es comprobante electrónico</label>
                             </div>
-                            <div id="tipoElectronicoAviso" class="alert alert-light-warning mt-2 mb-0 d-none" role="status">
+                            <div id="tipoElectronicoAviso" class="alert alert-light-warning mt-2 mb-0 d-none"
+                                role="status">
                                 Al guardar, este tipo y sus letras ya no se van a poder editar, inactivar ni eliminar.
                             </div>
                         </div>
@@ -275,4 +339,5 @@
     <script src="assets/static/js/sgtl-ui.js"></script>
     <script src="assets/static/js/configuracion-facturacion.js"></script>
 </body>
+
 </html>

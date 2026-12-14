@@ -31,28 +31,45 @@
             <main class="page-heading">
                 <section class="section mx-3 mx-md-4 mt-4" aria-labelledby="tituloCuenta">
                     <div class="card rounded">
-                        <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 cc-card-header">
+                        <div
+                            class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 cc-card-header">
                             <div>
-                                <h1 id="tituloCuenta" class="card-title h5 mb-1"><i class="bi bi-file-earmark-medical me-2" aria-hidden="true"></i>Gestionar cuenta corriente</h1>
+                                <h1 id="tituloCuenta" class="card-title h5 mb-1"><i
+                                        class="bi bi-file-earmark-medical me-2" aria-hidden="true"></i>Gestionar cuenta
+                                    corriente</h1>
                                 <p class="text-muted mb-0">Saldos, comprobantes y cobranzas de los clientes.</p>
                             </div>
 
                             <div class="cc-actions">
-                                <button type="button" class="btn btn-outline-secondary" id="btnExportarCuenta" data-bs-toggle="tooltip" title="Exportar" aria-label="Exportar"><i class="bi bi-download" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-outline-secondary" id="btnExportarCuenta"
+                                    data-bs-toggle="tooltip" title="Exportar" aria-label="Exportar"><i
+                                        class="bi bi-download" aria-hidden="true"></i></button>
 
                                 <div class="dropdown">
-                                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                        <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Emitir comprobante
+                                    <button class="btn btn-outline-secondary dropdown-toggle" type="button"
+                                        data-bs-toggle="dropdown" aria-expanded="false">
+                                        <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Emitir
+                                        comprobante
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end">
-                                        <li><button class="dropdown-item cc-future-action" type="button" data-action="Factura directa"><i class="bi bi-receipt me-2" aria-hidden="true"></i>Emitir comprobante directo</button></li>
-                                        <li><button class="dropdown-item cc-future-action" type="button" data-action="Factura desde proforma"><i class="bi bi-file-earmark-check me-2" aria-hidden="true"></i>Emitir comprobante desde proforma</button></li>
-                                        <li><button class="dropdown-item cc-future-action" type="button" data-action="Nota de crédito"><i class="bi bi-file-earmark-minus me-2" aria-hidden="true"></i>Emitir crédito</button></li>
-                                        <li><button class="dropdown-item cc-future-action" type="button" data-action="Nota de débito"><i class="bi bi-file-earmark-plus me-2" aria-hidden="true"></i>Emitir Débito</button></li>
+                                        <li><button class="dropdown-item cc-future-action" type="button"
+                                                data-action="Factura directa"><i class="bi bi-receipt me-2"
+                                                    aria-hidden="true"></i>Emitir comprobante directo</button></li>
+                                        <li><button class="dropdown-item cc-future-action" type="button"
+                                                data-action="Factura desde proforma"><i
+                                                    class="bi bi-file-earmark-check me-2" aria-hidden="true"></i>Emitir
+                                                comprobante desde proforma</button></li>
+                                        <li><button class="dropdown-item cc-future-action" type="button"
+                                                data-action="Nota de crédito"><i class="bi bi-file-earmark-minus me-2"
+                                                    aria-hidden="true"></i>Emitir crédito</button></li>
+                                        <li><button class="dropdown-item cc-future-action" type="button"
+                                                data-action="Nota de débito"><i class="bi bi-file-earmark-plus me-2"
+                                                    aria-hidden="true"></i>Emitir Débito</button></li>
                                     </ul>
                                 </div>
 
-                                <button type="button" class="btn btn-success" id="btnNuevoRecibo"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar recibo</button>
+                                <button type="button" class="btn btn-success" id="btnNuevoRecibo"><i
+                                        class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar recibo</button>
                             </div>
                         </div>
 
@@ -87,7 +104,8 @@
                                     </select>
                                 </div>
                                 <div class="col-12 d-flex justify-content-end">
-                                    <button type="submit" class="btn btn-light" id="btnBuscarCuenta"><i class="bi bi-search me-1" aria-hidden="true"></i>Buscar</button>
+                                    <button type="submit" class="btn btn-light" id="btnBuscarCuenta"><i
+                                            class="bi bi-search me-1" aria-hidden="true"></i>Buscar</button>
                                 </div>
                             </form>
 
@@ -95,7 +113,8 @@
                                 <div class="col-lg-4">
                                     <div class="card cc-summary-card h-100">
                                         <div class="card-body">
-                                            <div class="cc-summary-label"><i class="bi bi-cash-coin me-1"></i>Saldo actual</div>
+                                            <div class="cc-summary-label"><i class="bi bi-cash-coin me-1"></i>Saldo
+                                                actual</div>
                                             <div class="cc-summary-value text-danger" id="ccSaldoActual">$ 0,00</div>
                                             <div class="cc-summary-note">Saldo deudor en ARS</div>
                                         </div>
@@ -104,7 +123,8 @@
                                 <div class="col-lg-4">
                                     <div class="card cc-summary-card h-100">
                                         <div class="card-body">
-                                            <div class="cc-summary-label"><i class="bi bi-exclamation-triangle me-1"></i>Deuda vencida</div>
+                                            <div class="cc-summary-label"><i
+                                                    class="bi bi-exclamation-triangle me-1"></i>Deuda vencida</div>
                                             <div class="cc-summary-value text-warning" id="ccDeudaVencida">$ 0,00</div>
                                             <div class="cc-summary-note" id="ccDeudaVencidaNota">Sin deuda vencida</div>
                                         </div>
@@ -113,17 +133,21 @@
                                 <div class="col-lg-4">
                                     <div class="card cc-summary-card h-100">
                                         <div class="card-body">
-                                            <div class="cc-summary-label"><i class="bi bi-calendar-event me-1"></i>Próximo vencimiento</div>
+                                            <div class="cc-summary-label"><i
+                                                    class="bi bi-calendar-event me-1"></i>Próximo vencimiento</div>
                                             <div class="cc-summary-value" id="ccProximoVencimiento">—</div>
-                                            <div class="cc-summary-note" id="ccProximoVencimientoNota">Sin vencimientos próximos</div>
+                                            <div class="cc-summary-note" id="ccProximoVencimientoNota">Sin vencimientos
+                                                próximos</div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
                             <div class="cc-tabs mt-3" role="tablist" aria-label="Vistas de cuenta corriente">
-                                <button type="button" class="cc-tab active" data-view="movimientos" role="tab" aria-selected="true">Comprobantes</button>
-                                <button type="button" class="cc-tab" data-view="pendientes" role="tab" aria-selected="false">Comprobantes sin relacionar</button>
+                                <button type="button" class="cc-tab active" data-view="movimientos" role="tab"
+                                    aria-selected="true">Comprobantes</button>
+                                <button type="button" class="cc-tab" data-view="pendientes" role="tab"
+                                    aria-selected="false">Comprobantes sin relacionar</button>
                             </div>
 
                             <div class="table-responsive">
@@ -147,7 +171,8 @@
         </div>
     </div>
 
-    <div class="modal fade" id="modalNuevoComprobante" tabindex="-1" aria-labelledby="cmpTitulo" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal fade" id="modalNuevoComprobante" tabindex="-1" aria-labelledby="cmpTitulo" aria-hidden="true"
+        data-bs-backdrop="static">
         <div class="modal-dialog modal-xl modal-dialog-scrollable sgtl-modal-formulario">
             <div class="modal-content">
                 <div class="modal-header">
@@ -161,67 +186,158 @@
                     <div class="alert alert-danger py-2 cc-error-modal" id="cmpError" role="alert"></div>
                     <div class="alert alert-info py-2" id="cmpMensaje">Completá los datos del comprobante.</div>
                     <div class="row g-3">
-                        <div class="col-md-6"><label class="form-label" for="cmpCliente">Cliente <span class="text-danger">*</span></label><select id="cmpCliente" class="form-select" required><option value="">Seleccioná un cliente</option></select></div>
-                        <div class="col-md-3"><label class="form-label" for="cmpFechaEmision">Fecha de emisión <span class="text-danger">*</span></label><input id="cmpFechaEmision" class="form-control" placeholder="DD/MM/AAAA"></div>
-                        <div class="col-md-3" id="cmpVencimientoGrupo"><label class="form-label" for="cmpFechaVencimiento">Fecha de vencimiento <span class="text-danger">*</span></label><input id="cmpFechaVencimiento" class="form-control" placeholder="DD/MM/AAAA"></div>
-                        <div class="col-md-3 d-none" id="cmpTipoSeleccionGrupo"><label class="form-label" for="cmpTipoSeleccion">Tipo de comprobante <span class="text-danger">*</span></label><select id="cmpTipoSeleccion" class="form-select" required><option value="">Seleccioná un tipo</option></select></div>
-                        <div class="col-md-3" id="cmpTipoFijoGrupo"><div class="sgtl-dato mb-0"><span class="sgtl-dato-etiqueta">Tipo de comprobante</span><span id="cmpTipoComprobante" class="sgtl-dato-valor" aria-live="polite"></span></div></div>
-                        <div class="col-md-3"><label class="form-label" for="cmpLetra">Letra</label><select id="cmpLetra" class="form-select"></select></div>
-                        <div class="col-md-3"><label class="form-label" for="cmpSucursal">Sucursal</label><select id="cmpSucursal" class="form-select"></select></div>
-                        <div class="col-md-3"><label class="form-label" for="cmpNumeroComprobante">N° comprobante</label><input id="cmpNumeroComprobante" class="form-control" readonly></div>
+                        <div class="col-md-6"><label class="form-label" for="cmpCliente">Cliente <span
+                                    class="text-danger">*</span></label><select id="cmpCliente" class="form-select"
+                                required>
+                                <option value="">Seleccioná un cliente</option>
+                            </select></div>
+                        <div class="col-md-3"><label class="form-label" for="cmpFechaEmision">Fecha de emisión <span
+                                    class="text-danger">*</span></label><input id="cmpFechaEmision" class="form-control"
+                                placeholder="DD/MM/AAAA"></div>
+                        <div class="col-md-3" id="cmpVencimientoGrupo"><label class="form-label"
+                                for="cmpFechaVencimiento">Fecha de vencimiento <span
+                                    class="text-danger">*</span></label><input id="cmpFechaVencimiento"
+                                class="form-control" placeholder="DD/MM/AAAA"></div>
+                        <div class="col-md-3 d-none" id="cmpTipoSeleccionGrupo"><label class="form-label"
+                                for="cmpTipoSeleccion">Tipo de comprobante <span
+                                    class="text-danger">*</span></label><select id="cmpTipoSeleccion"
+                                class="form-select" required>
+                                <option value="">Seleccioná un tipo</option>
+                            </select></div>
+                        <div class="col-md-3" id="cmpTipoFijoGrupo">
+                            <div class="sgtl-dato mb-0"><span class="sgtl-dato-etiqueta">Tipo de comprobante</span><span
+                                    id="cmpTipoComprobante" class="sgtl-dato-valor" aria-live="polite"></span></div>
+                        </div>
+                        <div class="col-md-3"><label class="form-label" for="cmpLetra">Letra</label><select
+                                id="cmpLetra" class="form-select"></select></div>
+                        <div class="col-md-3"><label class="form-label" for="cmpSucursal">Sucursal</label><select
+                                id="cmpSucursal" class="form-select"></select></div>
+                        <div class="col-md-3"><label class="form-label" for="cmpNumeroComprobante">N°
+                                comprobante</label><input id="cmpNumeroComprobante" class="form-control"
+                                inputmode="numeric" maxlength="8" readonly>
+                            <div class="invalid-feedback"></div>
+                        </div>
                         <div class="col-12 d-none" id="cmpReferenciaGrupo">
                             <label class="form-label" for="cmpReferencia">Comprobante interno relacionado</label>
                             <select id="cmpReferencia" class="form-select"></select>
-                            <div class="form-text">Opcional. El débito incrementa la deuda y queda vinculado al comprobante elegido.</div>
+                            <div class="form-text">Opcional. El débito incrementa la deuda y queda vinculado al
+                                comprobante elegido.</div>
                         </div>
                         <div class="col-12 d-none" id="cmpAplicacionesGrupo">
-                            <div class="form-check mb-2"><input id="cmpSinImputar" class="form-check-input" type="checkbox"><label class="form-check-label" for="cmpSinImputar">Emitir sin imputar</label></div>
-                            <div class="form-text mb-2">Si lo emitís sin imputar, cargá el neto, elegí el IVA e ingresá otros impuestos abajo. Podés aplicarlo a comprobantes internos después.</div>
+                            <div class="form-check mb-2"><input id="cmpSinImputar" class="form-check-input"
+                                    type="checkbox"><label class="form-check-label" for="cmpSinImputar">Emitir sin
+                                    imputar</label></div>
+                            <div class="form-text mb-2">Si lo emitís sin imputar, cargá el neto, elegí el IVA e ingresá
+                                otros impuestos abajo. Podés aplicarlo a comprobantes internos después.</div>
                             <div class="row g-3 align-items-end justify-content-end mb-2">
-                                <div class="col-md-4" id="cmpImporteTotalGrupo"><label class="form-label" for="cmpImporteTotalNC">Importe total a acreditar <span class="text-danger">*</span></label><input id="cmpImporteTotalNC" type="text" inputmode="decimal" class="form-control text-end" value="0,00"></div>
-                                <div class="col-md-auto" id="cmpDistribuirGrupo"><button type="button" class="btn btn-outline-secondary" id="btnDistribuirNC"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Distribuir</button></div>
+                                <div class="col-md-4" id="cmpImporteTotalGrupo"><label class="form-label"
+                                        for="cmpImporteTotalNC">Importe total a acreditar <span
+                                            class="text-danger">*</span></label><input id="cmpImporteTotalNC"
+                                        type="text" inputmode="decimal" class="form-control text-end" value="0,00">
+                                </div>
+                                <div class="col-md-auto" id="cmpDistribuirGrupo"><button type="button"
+                                        class="btn btn-outline-secondary" id="btnDistribuirNC"><i
+                                            class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Distribuir</button>
+                                </div>
                             </div>
                             <div class="table-responsive" id="cmpImputacionInicialGrupo">
                                 <table class="table table-sm table-striped table-hover mb-2">
-                                    <thead><tr><th><span class="visually-hidden">Seleccionar</span></th><th>Comprobante</th><th class="text-center">Vencimiento</th><th class="text-end">Importe original</th><th class="text-end">Saldo pendiente</th><th class="text-end">Aplicar</th></tr></thead>
+                                    <thead>
+                                        <tr>
+                                            <th><span class="visually-hidden">Seleccionar</span></th>
+                                            <th>Comprobante</th>
+                                            <th class="text-center">Vencimiento</th>
+                                            <th class="text-end">Importe original</th>
+                                            <th class="text-end">Saldo pendiente</th>
+                                            <th class="text-end">Aplicar</th>
+                                        </tr>
+                                    </thead>
                                     <tbody id="cmpFacturasNC"></tbody>
                                 </table>
                             </div>
-                            <div class="cc-total-row"><span>Total del crédito: <strong id="cmpResumenNCTotal">$ 0,00</strong></span><span>Total aplicado: <strong id="cmpResumenNCAplicado">$ 0,00</strong></span><span>Saldo sin imputar: <strong id="cmpResumenNCDiferencia">$ 0,00</strong></span></div>
+                            <div class="cc-total-row"><span>Total del crédito: <strong id="cmpResumenNCTotal">$
+                                        0,00</strong></span><span>Total aplicado: <strong id="cmpResumenNCAplicado">$
+                                        0,00</strong></span><span>Saldo sin imputar: <strong
+                                        id="cmpResumenNCDiferencia">$ 0,00</strong></span></div>
                         </div>
                         <div class="col-12 d-none" id="cmpSoloLecturaRelacion"></div>
                         <div class="col-12 d-none" id="cmpDetalleLectura">
                             <div class="sgtl-bloque-titulo mt-2">Detalle del comprobante</div>
-                            <div class="table-responsive"><table class="table table-sm table-striped table-hover mb-0"><thead><tr><th>Concepto</th><th class="text-end">Cantidad</th><th>Unidad</th><th class="text-end">Total</th></tr></thead><tbody id="cmpDetalleLecturaCuerpo"></tbody></table></div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-striped table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Concepto</th>
+                                            <th class="text-end">Cantidad</th>
+                                            <th>Unidad</th>
+                                            <th class="text-end">Total</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="cmpDetalleLecturaCuerpo"></tbody>
+                                </table>
+                            </div>
                         </div>
                         <div class="col-12 d-none" id="cmpAplicacionesLectura">
                             <div class="sgtl-bloque-titulo mt-2">Comprobantes aplicados</div>
-                            <div class="table-responsive"><table class="table table-sm table-striped table-hover mb-0"><thead><tr><th>Comprobante</th><th class="text-center">Fecha</th><th>Concepto</th><th class="text-end">Importe aplicado</th></tr></thead><tbody id="cmpAplicacionesLecturaCuerpo"></tbody></table></div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-striped table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Comprobante</th>
+                                            <th class="text-center">Fecha</th>
+                                            <th>Concepto</th>
+                                            <th class="text-end">Importe aplicado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="cmpAplicacionesLecturaCuerpo"></tbody>
+                                </table>
+                            </div>
                         </div>
-                        <div class="col-12"><label class="form-label" for="cmpConcepto">Concepto <span class="text-danger">*</span></label><input id="cmpConcepto" class="form-control" maxlength="200" placeholder="Descripción del concepto"></div>
-                        <div class="col-md-4"><label class="form-label" for="cmpNeto">Importe neto <span class="text-danger">*</span></label><input id="cmpNeto" type="text" inputmode="decimal" class="form-control text-end" value="0,00"></div>
-                        <div class="col-md-2"><label class="form-label" for="cmpIvaPct">IVA</label><select id="cmpIvaPct" class="form-select"><option value="0">0%</option><option value="10.5">10,5%</option><option value="21" selected>21%</option><option value="27">27%</option></select></div>
-                        <div class="col-md-3"><label class="form-label" for="cmpIvaImporte">IVA calculado</label><input id="cmpIvaImporte" class="form-control text-end" readonly></div>
-                        <div class="col-md-3"><label class="form-label" for="cmpOtros">Otros impuestos</label><input id="cmpOtros" type="text" inputmode="decimal" class="form-control text-end" value="0,00"></div>
-                        <div class="col-12"><div class="cc-total-row"><span>Total: <strong id="cmpTotal">$ 0,00</strong></span></div></div>
-                        <div class="col-12"><label class="form-label" for="cmpObservaciones">Observaciones</label><textarea id="cmpObservaciones" class="form-control" rows="3" maxlength="2000"></textarea></div>
+                        <div class="col-12"><label class="form-label" for="cmpConcepto">Concepto <span
+                                    class="text-danger">*</span></label><input id="cmpConcepto" class="form-control"
+                                maxlength="200" placeholder="Descripción del concepto"></div>
+                        <div class="col-md-4"><label class="form-label" for="cmpNeto">Importe neto <span
+                                    class="text-danger">*</span></label><input id="cmpNeto" type="text"
+                                inputmode="decimal" class="form-control text-end" value="0,00"></div>
+                        <div class="col-md-2"><label class="form-label" for="cmpIvaPct">IVA</label><select
+                                id="cmpIvaPct" class="form-select">
+                                <option value="0">0%</option>
+                                <option value="10.5">10,5%</option>
+                                <option value="21" selected>21%</option>
+                                <option value="27">27%</option>
+                            </select></div>
+                        <div class="col-md-3"><label class="form-label" for="cmpIvaImporte">IVA calculado</label><input
+                                id="cmpIvaImporte" class="form-control text-end" readonly></div>
+                        <div class="col-md-3"><label class="form-label" for="cmpOtros">Otros impuestos</label><input
+                                id="cmpOtros" type="text" inputmode="decimal" class="form-control text-end"
+                                value="0,00"></div>
+                        <div class="col-12">
+                            <div class="cc-total-row"><span>Total: <strong id="cmpTotal">$ 0,00</strong></span></div>
+                        </div>
+                        <div class="col-12"><label class="form-label"
+                                for="cmpObservaciones">Observaciones</label><textarea id="cmpObservaciones"
+                                class="form-control" rows="3" maxlength="2000"></textarea></div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light-secondary" id="btnCerrarComprobante" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-primary" id="btnEmitirComprobante"><i class="bi bi-check-circle me-1"></i>Emitir comprobante</button>
+                    <button type="button" class="btn btn-light-secondary" id="btnCerrarComprobante"
+                        data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="btnEmitirComprobante"><i
+                            class="bi bi-check-circle me-1"></i>Emitir comprobante</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="modal fade" id="modalImputarCredito" tabindex="-1" aria-labelledby="imputarTitulo" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal fade" id="modalImputarCredito" tabindex="-1" aria-labelledby="imputarTitulo" aria-hidden="true"
+        data-bs-backdrop="static">
         <div class="modal-dialog modal-xl modal-dialog-scrollable sgtl-modal-formulario">
             <div class="modal-content">
                 <div class="modal-header">
                     <div>
                         <h2 class="modal-title h5" id="imputarTitulo">Imputar crédito</h2>
-                        <small class="text-muted">Aplicá el saldo disponible a comprobantes internos del mismo cliente.</small>
+                        <small class="text-muted">Aplicá el saldo disponible a comprobantes internos del mismo
+                            cliente.</small>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
@@ -229,65 +345,127 @@
                     <div class="alert alert-danger py-2 cc-error-modal" id="imputarError" role="alert"></div>
                     <div class="sgtl-bloque-titulo">Crédito disponible</div>
                     <div class="row g-3 mb-3">
-                        <div class="col-md-4"><div class="sgtl-dato"><span class="sgtl-dato-etiqueta">Comprobante</span><span class="sgtl-dato-valor" id="imputarNumero"></span></div></div>
-                        <div class="col-md-5"><div class="sgtl-dato"><span class="sgtl-dato-etiqueta">Cliente</span><span class="sgtl-dato-valor" id="imputarCliente"></span></div></div>
-                        <div class="col-md-3"><div class="sgtl-dato"><span class="sgtl-dato-etiqueta">Saldo sin imputar</span><span class="sgtl-dato-valor" id="imputarSaldo"></span></div></div>
+                        <div class="col-md-4">
+                            <div class="sgtl-dato"><span class="sgtl-dato-etiqueta">Comprobante</span><span
+                                    class="sgtl-dato-valor" id="imputarNumero"></span></div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="sgtl-dato"><span class="sgtl-dato-etiqueta">Cliente</span><span
+                                    class="sgtl-dato-valor" id="imputarCliente"></span></div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="sgtl-dato"><span class="sgtl-dato-etiqueta">Saldo sin imputar</span><span
+                                    class="sgtl-dato-valor" id="imputarSaldo"></span></div>
+                        </div>
                     </div>
                     <div class="sgtl-bloque-titulo">Imputación a comprobantes</div>
                     <div class="row g-3 mb-3">
-                        <div class="col-md-3"><label class="form-label" for="imputarFecha">Fecha de imputación <span class="text-danger">*</span></label><input id="imputarFecha" class="form-control" placeholder="DD/MM/AAAA" required></div>
+                        <div class="col-md-3"><label class="form-label" for="imputarFecha">Fecha de imputación <span
+                                    class="text-danger">*</span></label><input id="imputarFecha" class="form-control"
+                                placeholder="DD/MM/AAAA" required></div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-sm table-striped table-hover mb-2">
-                            <thead><tr><th><span class="visually-hidden">Seleccionar</span></th><th>Comprobante interno</th><th class="text-center">Vencimiento</th><th class="text-end">Saldo pendiente</th><th class="text-end">Aplicar ahora</th></tr></thead>
+                            <thead>
+                                <tr>
+                                    <th><span class="visually-hidden">Seleccionar</span></th>
+                                    <th>Comprobante interno</th>
+                                    <th class="text-center">Vencimiento</th>
+                                    <th class="text-end">Saldo pendiente</th>
+                                    <th class="text-end">Aplicar ahora</th>
+                                </tr>
+                            </thead>
                             <tbody id="imputarFacturas"></tbody>
                         </table>
                     </div>
-                    <div class="cc-total-row"><span>Imputar ahora: <strong id="imputarTotal">$ 0,00</strong></span><span>Saldo restante: <strong id="imputarRestante">$ 0,00</strong></span></div>
+                    <div class="cc-total-row"><span>Imputar ahora: <strong id="imputarTotal">$
+                                0,00</strong></span><span>Saldo restante: <strong id="imputarRestante">$
+                                0,00</strong></span></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-primary" id="btnGuardarImputacion"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Imputar crédito</button>
+                    <button type="button" class="btn btn-primary" id="btnGuardarImputacion"><i
+                            class="bi bi-check-circle me-1" aria-hidden="true"></i>Imputar crédito</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="modal fade" id="modalNuevoRecibo" tabindex="-1" aria-labelledby="modalNuevoReciboTitulo" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal fade" id="modalNuevoRecibo" tabindex="-1" aria-labelledby="modalNuevoReciboTitulo"
+        aria-hidden="true" data-bs-backdrop="static">
         <div class="modal-dialog modal-xl modal-dialog-scrollable sgtl-modal-formulario">
             <div class="modal-content">
                 <div class="modal-header">
                     <div>
                         <h2 class="modal-title h5" id="modalNuevoReciboTitulo">Registrar recibo</h2>
-                        <small class="text-muted" id="modalNuevoReciboSubtitulo">Registrar cobranza e imputarla ahora o después.</small>
+                        <small class="text-muted" id="modalNuevoReciboSubtitulo">Registrar cobranza e imputarla ahora o
+                            después.</small>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-danger py-2 cc-error-modal" id="reciboError" role="alert"></div>
-                    <div class="alert alert-info py-2" id="reciboMensaje">Podés emitir el recibo sin imputar y aplicarlo después a los comprobantes del cliente.</div>
+                    <div class="alert alert-info py-2" id="reciboMensaje">Podés emitir el recibo sin imputar y aplicarlo
+                        después a los comprobantes del cliente.</div>
 
                     <div class="sgtl-bloque-titulo">Datos generales</div>
                     <div class="row g-2">
-                        <div class="col-md-6"><label class="form-label" for="reciboCliente">Cliente <span class="text-danger">*</span></label><select id="reciboCliente" class="form-select" required><option value="">Seleccioná un cliente</option></select></div>
-                        <div class="col-md-6"><label class="form-label" for="reciboFecha">Fecha <span class="text-danger">*</span></label><input id="reciboFecha" class="form-control" placeholder="DD/MM/AAAA"></div>
+                        <div class="col-md-6"><label class="form-label" for="reciboCliente">Cliente <span
+                                    class="text-danger">*</span></label><select id="reciboCliente" class="form-select"
+                                required>
+                                <option value="">Seleccioná un cliente</option>
+                            </select></div>
+                        <div class="col-md-6"><label class="form-label" for="reciboFecha">Fecha <span
+                                    class="text-danger">*</span></label><input id="reciboFecha" class="form-control"
+                                placeholder="DD/MM/AAAA"></div>
                     </div>
 
                     <div class="sgtl-bloque-titulo mt-4">Forma de pago</div>
                     <div class="row g-2">
-                        <div class="col-md-3"><div class="sgtl-dato mb-0"><span class="sgtl-dato-etiqueta">Tipo de comprobante</span><span id="reciboTipoComprobante" class="sgtl-dato-valor" aria-live="polite"></span></div></div>
-                        <div class="col-md-3"><label class="form-label" for="reciboLetra">Letra</label><select id="reciboLetra" class="form-select"></select></div>
-                        <div class="col-md-3"><label class="form-label" for="reciboSucursal">Sucursal</label><select id="reciboSucursal" class="form-select"></select></div>
-                        <div class="col-md-3"><label class="form-label" for="reciboNumeroComprobante">N° comprobante</label><input id="reciboNumeroComprobante" class="form-control" readonly></div>
-                        <div class="col-md-4"><label class="form-label" for="reciboFormaPago">Forma</label><select id="reciboFormaPago" class="form-select"><option>Transferencia</option><option>Efectivo</option><option>Cheque</option><option>Otro</option></select></div>
-                        <div class="col-md-4"><label class="form-label" for="reciboReferencia">Referencia <span class="text-danger" id="reciboReferenciaObligatoria">*</span></label><input id="reciboReferencia" class="form-control"></div>
-                        <div class="col-md-4"><label class="form-label" for="reciboFormaImporte">Importe <span class="text-danger">*</span></label><input id="reciboFormaImporte" type="text" inputmode="decimal" class="form-control text-end" value="0,00"></div>
+                        <div class="col-md-3">
+                            <div class="sgtl-dato mb-0"><span class="sgtl-dato-etiqueta">Tipo de comprobante</span><span
+                                    id="reciboTipoComprobante" class="sgtl-dato-valor" aria-live="polite"></span></div>
+                        </div>
+                        <div class="col-md-3"><label class="form-label" for="reciboLetra">Letra</label><select
+                                id="reciboLetra" class="form-select"></select></div>
+                        <div class="col-md-3"><label class="form-label" for="reciboSucursal">Sucursal</label><select
+                                id="reciboSucursal" class="form-select"></select></div>
+                        <div class="col-md-3"><label class="form-label" for="reciboNumeroComprobante">N°
+                                comprobante</label><input id="reciboNumeroComprobante" class="form-control"
+                                inputmode="numeric" maxlength="8" readonly>
+                            <div class="invalid-feedback"></div>
+                        </div>
+                        <div class="col-md-4"><label class="form-label" for="reciboFormaPago">Forma</label><select
+                                id="reciboFormaPago" class="form-select">
+                                <option>Transferencia</option>
+                                <option>Efectivo</option>
+                                <option>Cheque</option>
+                                <option>Otro</option>
+                            </select></div>
+                        <div class="col-md-4"><label class="form-label" for="reciboReferencia">Referencia <span
+                                    class="text-danger" id="reciboReferenciaObligatoria">*</span></label><input
+                                id="reciboReferencia" class="form-control"></div>
+                        <div class="col-md-4"><label class="form-label" for="reciboFormaImporte">Importe <span
+                                    class="text-danger">*</span></label><input id="reciboFormaImporte" type="text"
+                                inputmode="decimal" class="form-control text-end" value="0,00"></div>
                     </div>
 
-                    <div class="sgtl-bloque-titulo mt-4 d-flex align-items-center justify-content-between"><span>Imputación a comprobantes</span><button type="button" class="btn btn-sm btn-outline-secondary" id="btnDistribuirRecibo"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Distribuir</button></div>
+                    <div class="sgtl-bloque-titulo mt-4 d-flex align-items-center justify-content-between">
+                        <span>Imputación a comprobantes</span><button type="button"
+                            class="btn btn-sm btn-outline-secondary" id="btnDistribuirRecibo"><i
+                                class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Distribuir</button></div>
                     <div class="table-responsive">
                         <table class="table table-sm table-striped table-hover">
-                            <thead><tr><th><span class="visually-hidden">Seleccionar</span></th><th>Comprobante</th><th class="text-center">Vencimiento</th><th class="text-end">Importe original</th><th class="text-end">Saldo pendiente</th><th class="text-end">Aplicar</th></tr></thead>
+                            <thead>
+                                <tr>
+                                    <th><span class="visually-hidden">Seleccionar</span></th>
+                                    <th>Comprobante</th>
+                                    <th class="text-center">Vencimiento</th>
+                                    <th class="text-end">Importe original</th>
+                                    <th class="text-end">Saldo pendiente</th>
+                                    <th class="text-end">Aplicar</th>
+                                </tr>
+                            </thead>
                             <tbody id="reciboFacturas"></tbody>
                         </table>
                     </div>
@@ -297,17 +475,21 @@
                         <span>Total aplicado: <strong id="reciboResumenAplicado">$ 0,00</strong></span>
                         <span>Saldo sin imputar: <strong id="reciboResumenDiferencia">$ 0,00</strong></span>
                     </div>
-                    <div class="mt-2"><label class="form-label" for="reciboObservaciones">Observaciones</label><textarea id="reciboObservaciones" class="form-control" rows="2" maxlength="2000"></textarea></div>
+                    <div class="mt-2"><label class="form-label" for="reciboObservaciones">Observaciones</label><textarea
+                            id="reciboObservaciones" class="form-control" rows="2" maxlength="2000"></textarea></div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light-secondary" id="btnCerrarRecibo" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-primary" id="btnEmitirRecibo"><i class="bi bi-check-circle me-1"></i>Emitir recibo</button>
+                    <button type="button" class="btn btn-light-secondary" id="btnCerrarRecibo"
+                        data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="btnEmitirRecibo"><i
+                            class="bi bi-check-circle me-1"></i>Emitir recibo</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="modal fade" id="modalDetalleComprobante" tabindex="-1" aria-labelledby="modalDetalleTitulo" aria-hidden="true">
+    <div class="modal fade" id="modalDetalleComprobante" tabindex="-1" aria-labelledby="modalDetalleTitulo"
+        aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
@@ -322,7 +504,8 @@
         </div>
     </div>
 
-    <div class="modal fade" id="modalEnviarComprobanteEmail" tabindex="-1" aria-labelledby="modalEnviarComprobanteEmailTitulo" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal fade" id="modalEnviarComprobanteEmail" tabindex="-1"
+        aria-labelledby="modalEnviarComprobanteEmailTitulo" aria-hidden="true" data-bs-backdrop="static">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
@@ -330,11 +513,15 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="alert alert-danger py-2 cc-error-modal" id="envioComprobanteFeedback" role="alert"></div>
-                    <label class="form-label" for="envioComprobanteDestino">Destinatario <span class="text-danger">*</span></label>
-                    <input id="envioComprobanteDestino" type="email" maxlength="320" class="form-control" autocomplete="email">
+                    <div class="alert alert-danger py-2 cc-error-modal" id="envioComprobanteFeedback" role="alert">
+                    </div>
+                    <label class="form-label" for="envioComprobanteDestino">Destinatario <span
+                            class="text-danger">*</span></label>
+                    <input id="envioComprobanteDestino" type="email" maxlength="320" class="form-control"
+                        autocomplete="email">
                     <div class="invalid-feedback"></div>
-                    <div class="form-text">Se adjuntará el PDF del comprobante. Podés modificar el e-mail sugerido del cliente.</div>
+                    <div class="form-text">Se adjuntará el PDF del comprobante. Podés modificar el e-mail sugerido del
+                        cliente.</div>
                     <div id="envioComprobanteProforma" class="form-check mt-3 d-none">
                         <input id="envioComprobanteIncluirProforma" class="form-check-input" type="checkbox">
                         <label class="form-check-label" for="envioComprobanteIncluirProforma">Incluir proforma</label>
@@ -343,13 +530,15 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" id="btnConfirmarEnvioComprobante" class="btn btn-primary" disabled><i class="bi bi-send me-1" aria-hidden="true"></i>Enviar</button>
+                    <button type="button" id="btnConfirmarEnvioComprobante" class="btn btn-primary" disabled><i
+                            class="bi bi-send me-1" aria-hidden="true"></i>Enviar</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="modal fade" id="modalExportarCuenta" tabindex="-1" aria-labelledby="modalExportarCuentaTitulo" aria-hidden="true">
+    <div class="modal fade" id="modalExportarCuenta" tabindex="-1" aria-labelledby="modalExportarCuentaTitulo"
+        aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
@@ -357,7 +546,8 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="mb-2">El listado incluirá todos los comprobantes que coincidan con los filtros de la búsqueda actual.</p>
+                    <p class="mb-2">El listado incluirá todos los comprobantes que coincidan con los filtros de la
+                        búsqueda actual.</p>
                     <div id="ccExportarResumen" class="alert alert-light border mb-0" role="status"></div>
                 </div>
                 <div class="modal-footer">

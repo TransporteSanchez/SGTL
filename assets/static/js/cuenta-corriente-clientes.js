@@ -34,6 +34,8 @@
     var ordenMovimientos = null;
     var secuenciaCargaCuenta = 0;
     var filtrosCuenta = null;
+    var validarNumeroComprobante = SGTL.validador([ConfiguracionFacturacion.reglaNumero('cmpNumeroComprobante')]);
+    var validarNumeroRecibo = SGTL.validador([ConfiguracionFacturacion.reglaNumero('reciboNumeroComprobante')]);
 
     function porId(id) { return document.getElementById(id); }
 
@@ -414,10 +416,10 @@
             })
         ];
         if (mostrarImputacion) botones.push(window.SGTL.botonFila('siguiente', {
-                id: id, texto: esRecibo ? 'Imputar recibo' : 'Imputar crédito', icono: 'bi-diagram-3',
-                deshabilitado: !esCredito || !!item.ComprobanteReferenciaID || estadoDocumental !== 'EMITIDO' || saldoCredito <= 0,
-                motivo: motivoImputacion
-            }));
+            id: id, texto: esRecibo ? 'Imputar recibo' : 'Imputar crédito', icono: 'bi-diagram-3',
+            deshabilitado: !esCredito || !!item.ComprobanteReferenciaID || estadoDocumental !== 'EMITIDO' || saldoCredito <= 0,
+            motivo: motivoImputacion
+        }));
         var motivoAnular = fiscal
             ? 'No se puede anular ' + nombre + ': ' + (tipo === 'FAC' ? 'se corrige con una nota de crédito' : 'solo se anulan los recibos')
             : esCredito
@@ -541,8 +543,8 @@
             var aplicaciones = item.Aplicaciones || [];
             var control = aplicaciones.length
                 ? '<button type="button" class="btn btn-sm btn-link cc-toggle-applications" data-parent="' + Number(item.ComprobanteID) +
-                    '" aria-expanded="false" aria-label="Mostrar comprobantes aplicados a ' + escapar(item.Comprobante) +
-                    '"><i class="bi bi-chevron-down"></i></button>'
+                '" aria-expanded="false" aria-label="Mostrar comprobantes aplicados a ' + escapar(item.Comprobante) +
+                '"><i class="bi bi-chevron-down"></i></button>'
                 : '';
             var filaPrincipal = '<tr class="cc-parent-row' + (indice % 2 ? '' : ' cc-fila-rayada') + '"><td class="text-center">' + control + '</td>' +
                 (mostrarCliente ? '<td>' + escapar(item.Cliente || '—') + '</td>' : '') + '<td class="cc-document">' + escapar(item.Comprobante) + '</td><td>' + escapar(item.Concepto) +
@@ -1055,6 +1057,7 @@
         if (excedePendiente) { error.textContent = 'Un importe aplicado supera el saldo pendiente del comprobante.'; return; }
         if (aplicado > total) { error.textContent = 'El total aplicado no puede superar el total del recibo.'; return; }
         if (!validarReferenciaRecibo()) return;
+        if (!validarNumeroRecibo.validarTodo()) { SGTL.revisarFormulario('#modalNuevoRecibo', '#reciboError'); return; }
 
         var listo = window.SGTL.procesando('#btnEmitirRecibo');
         apiPost('/recibos', {
@@ -1063,6 +1066,7 @@
             Fecha: fechaRecibo,
             Letra: porId('reciboLetra').value || null,
             Sucursal: porId('reciboSucursal').value || null,
+            NumeroManual: ConfiguracionFacturacion.numeroManual('reciboNumeroComprobante'),
             Total: total / 100,
             FormaPago: forma,
             Referencia: referencia || null,
@@ -1448,6 +1452,7 @@
             });
             if (excedePendiente) { error.textContent = 'Un importe aplicado supera el saldo pendiente del comprobante.'; return; }
         }
+        if (!validarNumeroComprobante.validarTodo()) { SGTL.revisarFormulario('#modalNuevoComprobante', '#cmpError'); return; }
 
         var listo = window.SGTL.procesando('#btnEmitirComprobante');
         return apiPost('/comprobantes', {
@@ -1455,6 +1460,7 @@
             FechaEmision: emision, FechaVencimiento: vencimiento, ComprobanteReferenciaID: referencia,
             Concepto: concepto, Neto: importes.neto / 100, IvaPct: Number(porId('cmpIvaPct').value),
             Letra: porId('cmpLetra').value || null, Sucursal: porId('cmpSucursal').value || null,
+            NumeroManual: ConfiguracionFacturacion.numeroManual('cmpNumeroComprobante'),
             IVA: comprobanteModo === 'credito' ? importes.iva / 100 : null,
             OtrosImpuestos: importes.otros / 100, Observaciones: porId('cmpObservaciones').value.trim() || null,
             Aplicaciones: comprobanteModo === 'credito' ? aplicaciones : null
@@ -1663,7 +1669,7 @@
         var incluirCliente = esConsultaGeneral();
         var filas = pendientesFiltrados().map(function (item) {
             var fila = [item.Comprobante, fecha(item.FechaEmision), fecha(item.FechaVencimiento), dinero(item.ImporteOriginal),
-                dinero(item.ImporteAplicado), dinero(item.SaldoPendiente), item.Situacion || '', item.Estado || ''];
+            dinero(item.ImporteAplicado), dinero(item.SaldoPendiente), item.Situacion || '', item.Estado || ''];
             if (incluirCliente) fila.unshift(item.Cliente || '');
             return fila;
         });
@@ -1675,7 +1681,7 @@
         var incluirCliente = esConsultaGeneral();
         var filas = pendientesFiltrados().map(function (item) {
             var fila = [item.Comprobante, fecha(item.FechaEmision), fecha(item.FechaVencimiento), Number(item.ImporteOriginal || 0),
-                Number(item.ImporteAplicado || 0), Number(item.SaldoPendiente || 0), item.Situacion || '', item.Estado || ''];
+            Number(item.ImporteAplicado || 0), Number(item.SaldoPendiente || 0), item.Situacion || '', item.Estado || ''];
             if (incluirCliente) fila.unshift(item.Cliente || '');
             return fila;
         });
