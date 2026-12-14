@@ -39,6 +39,15 @@ a {
     box-shadow: inset 0 4px 0 var(--sgtl-marca), 0 1px 0 var(--sgtl-borde);
 }
 
+.sidebar-wrapper .menu .sidebar-item.active > .sidebar-link {
+    background-color: var(--sgtl-marca);
+}
+
+.sidebar-wrapper .menu .submenu .submenu-item.active > a,
+.sidebar-wrapper .menu .submenu .submenu-item a:hover {
+    color: var(--sgtl-marca);
+}
+
 .card {
     --bs-card-cap-bg: transparent;
 }
