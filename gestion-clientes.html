@@ -129,6 +129,7 @@
     <script src="assets/static/js/cliente-editar.js"></script>
     <script src="assets/static/js/select-cliente-predictivo.js"></script>
     <script src="assets/static/js/filtro-clientes-razon-social.js"></script>
+    <script src="assets/static/js/cliente-detalle.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const filasClientes = document.getElementById('filasClientes');
@@ -185,7 +186,7 @@
             function filaCliente(registro) {
                 const id = registro.Cliente_ID;
                 const estado = textoEstado(registro.EstadoCliente);
-                const acciones = [SGTL.botonFila('editar', { id })];
+                const acciones = [SGTL.botonFila('ver', { id }), SGTL.botonFila('editar', { id })];
                 if (estado) {
                     acciones.push(SGTL.botonFila(
                         registro.EstadoCliente ? 'inactivar' : 'activar', { id }
@@ -454,7 +455,9 @@
             filasClientes.addEventListener('click', function (evento) {
                 const boton = evento.target.closest('button[data-accion]');
                 if (!boton || boton.disabled) return;
-                if (boton.dataset.accion === 'editar') {
+                if (boton.dataset.accion === 'ver') {
+                    SGTLDetalleCliente.abrir(boton.dataset.id, boton);
+                } else if (boton.dataset.accion === 'editar') {
                     abrirFormulario(boton, boton.dataset.id);
                 } else if (['activar', 'inactivar', 'eliminar'].includes(boton.dataset.accion)) {
                     ejecutarAccion(boton);
