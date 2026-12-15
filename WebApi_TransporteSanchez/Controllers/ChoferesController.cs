@@ -86,10 +86,9 @@ namespace WebApi_TransporteSanchez.Controllers
             if (!NombreUsuarioValido.IsMatch(nombre))
                 return ErrorDeCampo("Nombre_Usuario", "Usá solo letras, números y guion bajo.");
 
-            if (db.Database.SqlQuery<int>(
-                    "SELECT COUNT(*) FROM dbo.USUARIOS WHERE NombreUsuarioUnico = LOWER(LTRIM(RTRIM(@nombre)))",
-                    new SqlParameter("@nombre", nombre)).Single() > 0)
-                return ErrorDeCampo("Nombre_Usuario", "Ya existe un usuario con ese nombre de usuario.");
+            var nombreOcupado = UsuariosController.NombreOcupado(db, nombre);
+            if (nombreOcupado != null)
+                return ErrorDeCampo("Nombre_Usuario", nombreOcupado);
 
             string errorClave;
             if (contrasena.Length == 0)
@@ -236,10 +235,8 @@ namespace WebApi_TransporteSanchez.Controllers
 
             using (var db = new SGTLAuditContext(ConnectionStringHelper.GetConnectionString("SGTLEntities")))
             {
-                var tomado = db.Database.SqlQuery<int>(
-                    "SELECT COUNT(*) FROM dbo.USUARIOS WHERE NombreUsuarioUnico = LOWER(LTRIM(RTRIM(@nombre)))",
-                    new SqlParameter("@nombre", buscado)).Single() > 0;
-                return Ok(new { Libre = !tomado });
+                var mensaje = UsuariosController.NombreOcupado(db, buscado);
+                return Ok(new { Libre = mensaje == null, Mensaje = mensaje });
             }
         }
 

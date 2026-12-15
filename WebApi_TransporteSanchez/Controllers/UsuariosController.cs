@@ -85,7 +85,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
         private static IQueryable<UsuarioVista> Consulta(SGTLAuditContext db)
         {
-            return db.Set<USUARIOS>().AsNoTracking().Select(u => new UsuarioVista
+            return db.Set<USUARIOS>().AsNoTracking().Where(u => u.EstadoUsuario != "Eliminado").Select(u => new UsuarioVista
             {
                 Usuario_ID = u.Usuario_ID,
                 Nombre = u.Nombre,
@@ -231,7 +231,7 @@ namespace WebApi_TransporteSanchez.Controllers
             return Ejecutar(db =>
             {
                 var usuario = db.Database.SqlQuery<UsuarioVista>(@"SELECT Usuario_ID, Nombre, Apellido, Nombre_Usuario,
-                    Email, Fecha_Alta, Rol, EstadoUsuario, VersionSesion FROM dbo.USUARIOS WHERE Usuario_ID=@p0", id).SingleOrDefault();
+                    Email, Fecha_Alta, Rol, EstadoUsuario, VersionSesion FROM dbo.USUARIOS WHERE Usuario_ID=@p0 AND EstadoUsuario <> 'Eliminado'", id).SingleOrDefault();
                 return usuario == null ? (IHttpActionResult)NotFound() : Ok(usuario);
             });
         }
@@ -241,7 +241,7 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             return Ejecutar(db =>
             {
-                var usuario = db.Set<USUARIOS>().Where(u => u.Usuario_ID == id).Select(u => new { u.EstadoUsuario, u.Rol }).SingleOrDefault();
+                var usuario = db.Set<USUARIOS>().Where(u => u.Usuario_ID == id && u.EstadoUsuario != "Eliminado").Select(u => new { u.EstadoUsuario, u.Rol }).SingleOrDefault();
                 if (usuario == null) return NotFound();
                 var grupos = (from gu in db.Set<GRUPOS_USUARIOS>()
                               join g in db.Set<GRUPOS>() on gu.GrupoID equals g.Grupo_ID
@@ -319,7 +319,17 @@ namespace WebApi_TransporteSanchez.Controllers
 
         private static UsuarioAcceso Bloquear(SGTLAuditContext db, int id)
         {
-            return db.Database.SqlQuery<UsuarioAcceso>(SeguridadSql.Usuario + "WITH (UPDLOCK,HOLDLOCK) WHERE Usuario_ID=@p0", id).SingleOrDefault();
+            return db.Database.SqlQuery<UsuarioAcceso>(SeguridadSql.Usuario + "WITH (UPDLOCK,HOLDLOCK) WHERE Usuario_ID=@p0 AND EstadoUsuario <> 'Eliminado'", id).SingleOrDefault();
+        }
+
+        public static string NombreOcupado(DbContext db, string nombre)
+        {
+            var estado = db.Database.SqlQuery<string>(@"SELECT TOP (1) EstadoUsuario FROM dbo.USUARIOS WITH(UPDLOCK,HOLDLOCK)
+                WHERE NombreUsuarioUnico=LOWER(LTRIM(RTRIM(@p0)))", nombre).FirstOrDefault();
+            if (estado == null) return null;
+            return estado == "Eliminado"
+                ? "Ese nombre de usuario lo tenía un usuario eliminado. Elegí otro."
+                : "Ya existe un usuario con ese nombre de usuario.";
         }
 
         private static void AsignarGrupos(SGTLAuditContext db, int id, List<int> ids)
@@ -348,9 +358,9 @@ namespace WebApi_TransporteSanchez.Controllers
                     List<int> grupos;
                     var fallo = ValidarGrupos(db, entrada, out grupos);
                     if (fallo != null) return Error(HttpStatusCode.BadRequest, fallo);
-                    if (db.Database.SqlQuery<int>(@"SELECT COUNT(*) FROM dbo.USUARIOS WITH(UPDLOCK,HOLDLOCK)
-                        WHERE NombreUsuarioUnico=LOWER(@p0)", entrada.Nombre_Usuario).Single() > 0)
-                        return Error(HttpStatusCode.Conflict, "Ya existe un usuario con ese nombre de usuario.", "usuario_duplicado");
+                    var nombreOcupado = NombreOcupado(db, entrada.Nombre_Usuario);
+                    if (nombreOcupado != null)
+                        return Error(HttpStatusCode.Conflict, nombreOcupado, "usuario_duplicado");
                     if (email != null && db.Database.SqlQuery<int>("SELECT COUNT(*) FROM dbo.USUARIOS WITH(UPDLOCK,HOLDLOCK) WHERE Email=@p0", email).Single() > 0)
                         return Error(HttpStatusCode.Conflict, "Ese e-mail ya está registrado en otro usuario.", "email_duplicado");
                     var id = db.Database.SqlQuery<int>(@"INSERT INTO dbo.USUARIOS
@@ -499,7 +509,9 @@ namespace WebApi_TransporteSanchez.Controllers
                     var anteriores = ObtenerValoresAuditoria(db, id);
                     db.Set<GRUPOS_USUARIOS>().RemoveRange(db.Set<GRUPOS_USUARIOS>().Where(g => g.UsuarioID == id));
                     db.SaveChanges();
-                    db.Database.ExecuteSqlCommand("DELETE FROM dbo.USUARIOS WHERE Usuario_ID=@p0", id);
+                    db.Database.ExecuteSqlCommand(@"UPDATE dbo.USUARIOS SET EstadoUsuario='Eliminado', Email=NULL, ChoferID=NULL,
+                        Fecha_Modi=" + HoraArgentina.Sql + @", Usu_Modi=@p0, VersionSesion=VersionSesion+1
+                        WHERE Usuario_ID=@p1", UsuarioRegistro, id);
                     tx.Commit();
                     Auditar("USUARIOS", "DELETE", id, valoresAnteriores: anteriores);
                     return Ok(new { message = "Usuario eliminado." });

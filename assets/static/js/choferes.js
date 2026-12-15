@@ -457,7 +457,7 @@
                     data: { nombre: nombre }
                 }, 'No se pudo verificar el usuario.').then(function (respuesta) {
                     if (campo.value.trim() !== nombre || respuesta.Libre) return;
-                    marcarRemoto(campo, alta, 'Ya existe un usuario con ese nombre de usuario.');
+                    marcarRemoto(campo, alta, respuesta.Mensaje);
                 }).catch(function () {});
             });
         }

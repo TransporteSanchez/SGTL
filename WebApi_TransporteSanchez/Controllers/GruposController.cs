@@ -214,7 +214,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 var relaciones = db.Set<GRUPOS_USUARIOS>().Select(gu => new { gu.UsuarioID, gu.GrupoID }).Distinct().ToList();
                 var asignados = new HashSet<int>(relaciones.Where(gu => gu.GrupoID == id).Select(gu => gu.UsuarioID));
                 var conOtroGrupo = new HashSet<int>(relaciones.Where(gu => gu.GrupoID != id).Select(gu => gu.UsuarioID));
-                return Ok(db.Set<USUARIOS>().AsNoTracking().OrderBy(u => u.Nombre_Usuario)
+                return Ok(db.Set<USUARIOS>().AsNoTracking().Where(u => u.EstadoUsuario != "Eliminado").OrderBy(u => u.Nombre_Usuario)
                     .Select(u => new { u.Usuario_ID, u.Nombre_Usuario, u.Nombre, u.Apellido, u.Rol }).ToList()
                     .Select(u => new
                     {
@@ -243,7 +243,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 {
                     if (!db.Set<GRUPOS>().Any(g => g.Grupo_ID == id)) return NotFound();
                     var solicitados = agregar.Concat(quitar).Distinct().ToList();
-                    var usuarios = db.Set<USUARIOS>().Where(u => solicitados.Contains(u.Usuario_ID)).Select(u => new { u.Usuario_ID, u.Rol }).ToList();
+                    var usuarios = db.Set<USUARIOS>().Where(u => solicitados.Contains(u.Usuario_ID) && u.EstadoUsuario != "Eliminado").Select(u => new { u.Usuario_ID, u.Rol }).ToList();
                     if (usuarios.Count != solicitados.Count) return Error(HttpStatusCode.Conflict, "Uno o más usuarios ya no existen. Volvé a cargar el grupo.");
                     if (usuarios.Any(u => agregar.Contains(u.Usuario_ID) && !PermisosAdministracion.Iguales(u.Rol, "user")))
                         return Error(HttpStatusCode.BadRequest, "Solo se pueden agregar usuarios con rol Usuario. Administradores y choferes no usan grupos.");
