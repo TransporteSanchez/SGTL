@@ -280,34 +280,32 @@
     <div id="modalGrupo" class="modal fade" tabindex="-1" aria-labelledby="tituloModalGrupo" aria-hidden="true"
         data-bs-backdrop="static">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
+            <form id="formGrupo" class="modal-content" novalidate>
                 <div class="modal-header">
                     <h2 id="tituloModalGrupo" class="modal-title h5">Registrar grupo</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
 
-                <form id="formGrupo" novalidate>
-                    <div class="modal-body">
-                        <div id="avisoNombreGrupo" class="alert alert-light-danger d-none" role="alert"></div>
+                <div class="modal-body">
+                    <div id="avisoNombreGrupo" class="alert alert-light-danger d-none" role="alert"></div>
 
-                        <fieldset id="camposGrupo" class="border-0 p-0 m-0">
-                            <label for="nombreGrupo" class="form-label">
-                                Nombre del grupo <span class="text-danger">*</span>
-                            </label>
-                            <input id="nombreGrupo" class="form-control" maxlength="100" autocomplete="off">
-                        </fieldset>
-                    </div>
+                    <fieldset id="camposGrupo" class="border-0 p-0 m-0">
+                        <label for="nombreGrupo" class="form-label">
+                            Nombre del grupo <span class="text-danger">*</span>
+                        </label>
+                        <input id="nombreGrupo" class="form-control" maxlength="100" autocomplete="off">
+                    </fieldset>
+                </div>
 
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">
-                            Cancelar
-                        </button>
-                        <button id="guardarNombreGrupo" type="submit" class="btn btn-primary">
-                            Guardar
-                        </button>
-                    </div>
-                </form>
-            </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-secondary" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+                    <button id="guardarNombreGrupo" type="submit" class="btn btn-primary">
+                        Guardar
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
