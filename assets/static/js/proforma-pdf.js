@@ -129,9 +129,7 @@
         }
 
         var usuario = null; try { usuario = localStorage.getItem('username'); } catch (e) { }
-        var ahora = new Date();
-        var emitido = ('0' + ahora.getDate()).slice(-2) + '/' + ('0' + (ahora.getMonth() + 1)).slice(-2) + '/' + ahora.getFullYear() +
-            ' ' + ('0' + ahora.getHours()).slice(-2) + ':' + ('0' + ahora.getMinutes()).slice(-2);
+        var generado = SGTL.fecha(new Date(), { hora: true });
         var total = doc.getNumberOfPages();
         for (var i = 1; i <= total; i++) {
             doc.setPage(i);
@@ -142,7 +140,7 @@
             doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor(110);
             doc.text('Esta proforma constituye únicamente un documento comercial y no reemplaza un comprobante fiscal emitido conforme a la normativa vigente de ARCA.',
                 W / 2, fy + 9, { align: 'center', maxWidth: W - 2 * M });
-            doc.text('Emitido: ' + emitido + '   ·   Usuario: ' + txt(usuario), M, fy + 15);
+            doc.text('Generado: ' + generado + '   ·   Usuario: ' + txt(usuario), M, fy + 15);
             doc.text('Página ' + i + ' de ' + total, W - M, fy + 15, { align: 'right' });
         }
         return doc;

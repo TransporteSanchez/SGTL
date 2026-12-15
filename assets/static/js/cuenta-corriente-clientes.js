@@ -281,12 +281,14 @@
         var boton = porId('btnConfirmarEnvioComprobante');
         window.SGTL.reiniciarFormulario(porId('modalEnviarComprobanteEmail'), aviso);
         porId('envioComprobanteDestino').value = '';
+        porId('envioComprobanteNumero').textContent = 'Cargando…';
         porId('envioComprobanteProforma').classList.add('d-none');
         boton.disabled = true;
         window.SGTL.modal(porId('modalEnviarComprobanteEmail'), 'show');
         apiGet('/comprobantes/' + id + '/email').then(function (datos) {
             if (envioComprobante !== envio) return;
             envio.proformaId = datos.ProformaID || null;
+            porId('envioComprobanteNumero').textContent = datos.Numero;
             porId('envioComprobanteDestino').value = datos.DestinatarioSugerido || '';
             porId('envioComprobanteProforma').classList.toggle('d-none', !envio.proformaId);
             porId('envioComprobanteIncluirProforma').checked = !!envio.proformaId;
@@ -294,7 +296,9 @@
             if (datos.Configurado) boton.disabled = false;
             else window.SGTL.avisoFormulario(aviso, 'Un administrador tiene que elegir el perfil SMTP en Configuración > Gestionar e-mail > Perfil para facturación.');
         }).catch(function (ex) {
-            if (envioComprobante === envio) window.SGTL.avisoFormulario(aviso, textoError(ex, 'No se pudo preparar el envío del comprobante. Probá de nuevo.'));
+            if (envioComprobante !== envio) return;
+            porId('envioComprobanteNumero').textContent = '';
+            window.SGTL.avisoFormulario(aviso, textoError(ex, 'No se pudo preparar el envío del comprobante. Probá de nuevo.'));
         });
     }
 
@@ -1709,7 +1713,7 @@
         }, []);
         var cabecera = ['Nivel', 'Comprobante', 'Concepto', 'Fecha', 'Total', 'Cancelado', 'Saldo', 'Estado'];
         if (incluirCliente) cabecera.splice(1, 0, 'Cliente');
-        return { cabecera: cabecera, filas: filas, comprobantes: items.length };
+        return { cabecera: cabecera, filas: filas, comprobantes: items.length, aplicaciones: filas.length - items.length };
     }
     function datosListadoMovimientosExcel(items) {
         var incluirCliente = esConsultaGeneral();
@@ -1778,7 +1782,7 @@
         doc.setFontSize(10); doc.text(titulo, margen, 18);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(80);
         doc.text(lineasFiltros, margen, 23);
-        doc.text('Comprobantes: ' + datos.comprobantes, ancho - margen, 12, { align: 'right' });
+        doc.text('Comprobantes: ' + datos.comprobantes + (datos.aplicaciones ? '   ·   Aplicaciones: ' + datos.aplicaciones : ''), ancho - margen, 12, { align: 'right' });
         doc.text('Generado: ' + fechaGeneracion, ancho - margen, 18, { align: 'right' });
 
         doc.autoTable({

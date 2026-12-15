@@ -59,6 +59,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 return Ok(new
                 {
                     DestinatarioSugerido = comprobante.Email,
+                    comprobante.Numero,
                     comprobante.ProformaID,
                     comprobante.ProformaNumero,
                     Configurado = perfil != null
@@ -189,7 +190,7 @@ FROM dbo.COMPROBANTES c
 LEFT JOIN dbo.CLIENTES cl ON cl.Cliente_ID=c.ClienteID
 OUTER APPLY (SELECT TOP (1) p.Proforma_ID,p.Numero FROM dbo.COMPROBANTES_PROFORMAS cp
              JOIN dbo.PROFORMAS p ON p.Proforma_ID=cp.ProformaID
-             WHERE cp.ComprobanteID=c.Comprobante_ID
+             WHERE cp.ComprobanteID=c.Comprobante_ID AND p.Estado<>'Anulada'
              ORDER BY cp.ComprobanteProforma_ID DESC) pf
 WHERE c.Comprobante_ID=@id;", connection))
                 {
