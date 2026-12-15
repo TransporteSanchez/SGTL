@@ -13,6 +13,11 @@ namespace WebApi_TransporteSanchez.Controllers
     public sealed class GruposController : ControladorAdministracion
     {
         public sealed class GrupoEntrada { public string Grupo_Nombre { get; set; } }
+        public sealed class GrupoVista
+        {
+            public int Grupo_ID { get; set; }
+            public string Grupo_Nombre { get; set; }
+        }
         public sealed class MenusEntrada
         {
             public List<int> MenuIds { get; set; }
@@ -46,11 +51,21 @@ namespace WebApi_TransporteSanchez.Controllers
             ).Single();
         }
 
+        public static List<GrupoVista> Vigentes(DbContext db)
+        {
+            return db.Database.SqlQuery<GrupoVista>(
+                "SELECT Grupo_ID, Grupo_Nombre FROM dbo.GRUPOS WHERE Eliminado = 0 ORDER BY Grupo_Nombre").ToList();
+        }
+
+        private static bool Existe(DbContext db, int id)
+        {
+            return db.Database.SqlQuery<int>("SELECT COUNT(*) FROM dbo.GRUPOS WHERE Grupo_ID=@p0 AND Eliminado = 0", id).Single() > 0;
+        }
+
         [HttpGet, Route("")]
         public IHttpActionResult Get()
         {
-            return Ejecutar(db => Ok(db.Set<GRUPOS>().AsNoTracking().OrderBy(g => g.Grupo_Nombre)
-                .Select(g => new { g.Grupo_ID, g.Grupo_Nombre }).ToList()));
+            return Ejecutar(db => Ok(Vigentes(db)));
         }
 
         [HttpGet, Route("{id:int}")]
@@ -58,8 +73,8 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             return Ejecutar(db =>
             {
-                var grupo = db.Set<GRUPOS>().AsNoTracking().Where(g => g.Grupo_ID == id)
-                    .Select(g => new { g.Grupo_ID, g.Grupo_Nombre }).SingleOrDefault();
+                var grupo = db.Database.SqlQuery<GrupoVista>(
+                    "SELECT Grupo_ID, Grupo_Nombre FROM dbo.GRUPOS WHERE Grupo_ID=@p0 AND Eliminado = 0", id).SingleOrDefault();
                 return grupo == null ? (IHttpActionResult)NotFound() : Ok(grupo);
             });
         }
@@ -73,10 +88,11 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 using (var tx = db.Database.BeginTransaction(IsolationLevel.Serializable))
                 {
-                    if (id.HasValue && !db.Set<GRUPOS>().Any(g => g.Grupo_ID == id.Value)) return NotFound();
+                    if (id.HasValue && !Existe(db, id.Value)) return NotFound();
                     var normalizado = nombre.ToLowerInvariant();
                     var excluirId = id.GetValueOrDefault();
-                    if (db.Set<GRUPOS>().Any(g => g.Grupo_Nombre.Trim().ToLower() == normalizado && g.Grupo_ID != excluirId))
+                    if (db.Database.SqlQuery<int>(@"SELECT COUNT(*) FROM dbo.GRUPOS
+                        WHERE LOWER(LTRIM(RTRIM(Grupo_Nombre))) = @p0 AND Grupo_ID <> @p1 AND Eliminado = 0", normalizado, excluirId).Single() > 0)
                         return Error(HttpStatusCode.Conflict, "Ya existe un grupo con ese nombre.");
                     var anteriores = id.HasValue
                         ? ObtenerValoresAuditoria(db, id.Value)
@@ -126,7 +142,7 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 using (var tx = db.Database.BeginTransaction(IsolationLevel.Serializable))
                 {
-                    if (!db.Set<GRUPOS>().Any(g => g.Grupo_ID == id)) return NotFound();
+                    if (!Existe(db, id)) return NotFound();
                     var integrantes = db.Set<GRUPOS_USUARIOS>().Where(gu => gu.GrupoID == id).ToList();
                     if (QuedariaSinGrupo(db, id, integrantes.Select(gu => gu.UsuarioID).Distinct().ToList()))
                         return Error(HttpStatusCode.Conflict, "No se puede eliminar el grupo: un usuario se quedaría sin grupos.");
@@ -134,7 +150,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     db.Set<GRUPOS_USUARIOS>().RemoveRange(integrantes);
                     db.Set<GRUPOS_MENU>().RemoveRange(db.Set<GRUPOS_MENU>().Where(gm => gm.GrupoID == id));
                     db.SaveChanges();
-                    db.Database.ExecuteSqlCommand("DELETE FROM dbo.GRUPOS WHERE Grupo_ID=@p0", id);
+                    db.Database.ExecuteSqlCommand("UPDATE dbo.GRUPOS SET Eliminado = 1, Fecha_Modi=" + HoraArgentina.Sql + ", Usu_Modi=@p0 WHERE Grupo_ID=@p1", UsuarioRegistro, id);
                     tx.Commit();
                     Auditar("GRUPOS", "DELETE", id, valoresAnteriores: anteriores);
                     return Ok(new { message = "Grupo eliminado." });
@@ -147,7 +163,7 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             return Ejecutar(db =>
             {
-                if (!db.Set<GRUPOS>().Any(g => g.Grupo_ID == id))
+                if (!Existe(db, id))
                     return NotFound();
 
                 var ids = db.Set<GRUPOS_MENU>()
@@ -187,7 +203,7 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 using (var tx = db.Database.BeginTransaction(IsolationLevel.Serializable))
                 {
-                    if (!db.Set<GRUPOS>().Any(g => g.Grupo_ID == id)) return NotFound();
+                    if (!Existe(db, id)) return NotFound();
                     var catalogo = db.Set<MENU>().Select(m => new { m.Menu_ID, m.Menu_Nombre }).ToList();
                     var permitidos = new HashSet<int>(catalogo.Where(m => !PermisosTableros.EsPermisoAnterior(m.Menu_Nombre)).Select(m => m.Menu_ID));
                     if (ids.Any(i => !permitidos.Contains(i)))
@@ -210,7 +226,7 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             return Ejecutar(db =>
             {
-                if (!db.Set<GRUPOS>().Any(g => g.Grupo_ID == id)) return NotFound();
+                if (!Existe(db, id)) return NotFound();
                 var relaciones = db.Set<GRUPOS_USUARIOS>().Select(gu => new { gu.UsuarioID, gu.GrupoID }).Distinct().ToList();
                 var asignados = new HashSet<int>(relaciones.Where(gu => gu.GrupoID == id).Select(gu => gu.UsuarioID));
                 var conOtroGrupo = new HashSet<int>(relaciones.Where(gu => gu.GrupoID != id).Select(gu => gu.UsuarioID));
@@ -241,7 +257,7 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 using (var tx = db.Database.BeginTransaction(IsolationLevel.Serializable))
                 {
-                    if (!db.Set<GRUPOS>().Any(g => g.Grupo_ID == id)) return NotFound();
+                    if (!Existe(db, id)) return NotFound();
                     var solicitados = agregar.Concat(quitar).Distinct().ToList();
                     var usuarios = db.Set<USUARIOS>().Where(u => solicitados.Contains(u.Usuario_ID) && u.EstadoUsuario != "Eliminado").Select(u => new { u.Usuario_ID, u.Rol }).ToList();
                     if (usuarios.Count != solicitados.Count) return Error(HttpStatusCode.Conflict, "Uno o más usuarios ya no existen. Volvé a cargar el grupo.");

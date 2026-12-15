@@ -109,8 +109,7 @@ namespace WebApi_TransporteSanchez.Controllers
         [HttpGet, Route("Grupos")]
         public IHttpActionResult Grupos()
         {
-            return Ejecutar(db => Ok(db.Set<GRUPOS>().AsNoTracking().OrderBy(g => g.Grupo_Nombre)
-                .Select(g => new { g.Grupo_ID, g.Grupo_Nombre }).ToList()));
+            return Ejecutar(db => Ok(GruposController.Vigentes(db)));
         }
 
         [HttpGet, Route("Acceso")]
@@ -294,8 +293,8 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             ids = entrada.Rol == "user" ? (entrada.GrupoIds ?? new List<int>()).Distinct().ToList() : new List<int>();
             if (entrada.Rol == "user" && ids.Count == 0) return "Asigná al menos un grupo.";
-            var elegidos = ids;
-            if (ids.Any(i => i < 1) || db.Set<GRUPOS>().Count(g => elegidos.Contains(g.Grupo_ID)) != ids.Count)
+            var vigentes = GruposController.Vigentes(db).Select(g => g.Grupo_ID).ToList();
+            if (ids.Any(i => !vigentes.Contains(i)))
                 return "Uno o más grupos ya no existen. Actualizá la lista.";
             return null;
         }
