@@ -481,78 +481,85 @@ namespace WebApi_TransporteSanchez.Controllers
         [HttpGet, Route("Catalogos")]
         public IHttpActionResult Catalogos()
         {
-            return Ejecutar(db => Ok(new
+            return Ejecutar(db =>
             {
-                clientes = db.Database.SqlQuery<ClienteCatalogo>(
-                    @"SELECT
-                    Cliente_ID,
-                    Razon_Social,
-                    Email,
-                    ISNULL(EstadoCliente, CONVERT(bit, 0)) AS EstadoCliente
-                    FROM dbo.CLIENTES
-                    ORDER BY Razon_Social, Cliente_ID"
-                ).ToList(),
+                var origenesEliminados = db.Database.SqlQuery<int>("SELECT Origen_ID FROM dbo.ORIGEN WHERE Eliminado = 1").ToList();
+                var destinosEliminados = db.Database.SqlQuery<int>("SELECT Destino_ID FROM dbo.DESTINO WHERE Eliminado = 1").ToList();
+                return Ok(new
+                {
+                    clientes = db.Database.SqlQuery<ClienteCatalogo>(
+                        @"SELECT
+                        Cliente_ID,
+                        Razon_Social,
+                        Email,
+                        ISNULL(EstadoCliente, CONVERT(bit, 0)) AS EstadoCliente
+                        FROM dbo.CLIENTES
+                        ORDER BY Razon_Social, Cliente_ID"
+                    ).ToList(),
 
-                origenes = db.Set<ORIGEN>()
-                    .AsNoTracking()
-                    .OrderBy(o => o.Descripcion)
-                    .ThenBy(o => o.Origen_ID)
-                    .Select(o => new
-                    {
-                        o.Origen_ID,
-                        o.ClienteID,
-                        o.Descripcion,
-                        o.Calle,
-                        o.AlturaCalle,
-                        NombreLocalidad = o.LOCALIDADES.Nombre_Localidad,
-                        NombreProvincia = o.PROVINCIAS.Nombre_Provincia
-                    })
-                    .ToList(),
+                    origenes = db.Set<ORIGEN>()
+                        .AsNoTracking()
+                        .Where(o => !origenesEliminados.Contains(o.Origen_ID))
+                        .OrderBy(o => o.Descripcion)
+                        .ThenBy(o => o.Origen_ID)
+                        .Select(o => new
+                        {
+                            o.Origen_ID,
+                            o.ClienteID,
+                            o.Descripcion,
+                            o.Calle,
+                            o.AlturaCalle,
+                            NombreLocalidad = o.LOCALIDADES.Nombre_Localidad,
+                            NombreProvincia = o.PROVINCIAS.Nombre_Provincia
+                        })
+                        .ToList(),
 
-                destinos = db.Set<DESTINO>()
-                    .AsNoTracking()
-                    .OrderBy(d => d.Descripcion)
-                    .ThenBy(d => d.Destino_ID)
-                    .Select(d => new
-                    {
-                        d.Destino_ID,
-                        d.ClienteID,
-                        d.Descripcion,
-                        d.Calle,
-                        d.AlturaCalle,
-                        NombreLocalidad = d.LOCALIDADES.Nombre_Localidad,
-                        NombreProvincia = d.PROVINCIAS.Nombre_Provincia
-                    })
-                    .ToList(),
+                    destinos = db.Set<DESTINO>()
+                        .AsNoTracking()
+                        .Where(d => !destinosEliminados.Contains(d.Destino_ID))
+                        .OrderBy(d => d.Descripcion)
+                        .ThenBy(d => d.Destino_ID)
+                        .Select(d => new
+                        {
+                            d.Destino_ID,
+                            d.ClienteID,
+                            d.Descripcion,
+                            d.Calle,
+                            d.AlturaCalle,
+                            NombreLocalidad = d.LOCALIDADES.Nombre_Localidad,
+                            NombreProvincia = d.PROVINCIAS.Nombre_Provincia
+                        })
+                        .ToList(),
 
-                camiones = db.Set<CAMIONES>()
-                    .AsNoTracking()
-                    .Where(c => c.EstadoCamion == "Activo")
-                    .OrderBy(c => c.Dominio)
-                    .ThenBy(c => c.Camion_ID)
-                    .Select(c => new
-                    {
-                        c.Camion_ID,
-                        c.Dominio,
-                        c.EstadoCamion
-                    })
-                    .ToList(),
+                    camiones = db.Set<CAMIONES>()
+                        .AsNoTracking()
+                        .Where(c => c.EstadoCamion == "Activo")
+                        .OrderBy(c => c.Dominio)
+                        .ThenBy(c => c.Camion_ID)
+                        .Select(c => new
+                        {
+                            c.Camion_ID,
+                            c.Dominio,
+                            c.EstadoCamion
+                        })
+                        .ToList(),
 
-                choferes = db.Set<CHOFERES>()
-                    .AsNoTracking()
-                    .Where(c => c.EstadoChofer == "Activo")
-                    .OrderBy(c => c.Apellido)
-                    .ThenBy(c => c.Nombre)
-                    .ThenBy(c => c.Chofer_ID)
-                    .Select(c => new
-                    {
-                        c.Chofer_ID,
-                        c.Nombre,
-                        c.Apellido,
-                        c.EstadoChofer
-                    })
-                    .ToList()
-            }));
+                    choferes = db.Set<CHOFERES>()
+                        .AsNoTracking()
+                        .Where(c => c.EstadoChofer == "Activo")
+                        .OrderBy(c => c.Apellido)
+                        .ThenBy(c => c.Nombre)
+                        .ThenBy(c => c.Chofer_ID)
+                        .Select(c => new
+                        {
+                            c.Chofer_ID,
+                            c.Nombre,
+                            c.Apellido,
+                            c.EstadoChofer
+                        })
+                        .ToList()
+                });
+            });
         }
 
         private IHttpActionResult Ejecutar(Func<SGTLAuditContext, IHttpActionResult> accion)
@@ -686,26 +693,18 @@ namespace WebApi_TransporteSanchez.Controllers
                 return "Seleccioná un cliente activo.";
             }
 
-            string origen = db.Set<ORIGEN>()
-                .AsNoTracking()
-                .Where(o =>
-                    o.Origen_ID == e.OrigenId
-                    && o.ClienteID == e.ClienteId)
-                .Select(o => o.Descripcion)
-                .SingleOrDefault();
+            string origen = db.Database.SqlQuery<string>(
+                "SELECT Descripcion FROM dbo.ORIGEN WHERE Origen_ID = @p0 AND ClienteID = @p1 AND Eliminado = 0",
+                e.OrigenId, e.ClienteId).SingleOrDefault();
 
             if (origen == null)
             {
                 return "Seleccioná un origen que pertenezca al cliente.";
             }
 
-            string destino = db.Set<DESTINO>()
-                .AsNoTracking()
-                .Where(d =>
-                    d.Destino_ID == e.DestinoId
-                    && d.ClienteID == e.ClienteId)
-                .Select(d => d.Descripcion)
-                .SingleOrDefault();
+            string destino = db.Database.SqlQuery<string>(
+                "SELECT Descripcion FROM dbo.DESTINO WHERE Destino_ID = @p0 AND ClienteID = @p1 AND Eliminado = 0",
+                e.DestinoId, e.ClienteId).SingleOrDefault();
 
             if (destino == null)
             {

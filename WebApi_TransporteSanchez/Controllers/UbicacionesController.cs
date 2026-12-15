@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Data.Entity.Infrastructure;
 using System.Linq;
 using System.Net;
 using System.Web.Http;
@@ -14,6 +13,13 @@ namespace WebApi_TransporteSanchez.Controllers
 
         protected abstract string CampoId { get; }
         protected abstract int IdDe(T ubicacion);
+
+        private string Tabla { get { return "dbo." + typeof(T).Name; } }
+
+        private List<int> Eliminados(SGTLAuditContext db)
+        {
+            return db.Database.SqlQuery<int>("SELECT " + CampoId + " FROM " + Tabla + " WHERE Eliminado = 1").ToList();
+        }
 
         public class UbicacionDto
         {
@@ -31,6 +37,7 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 using (var db = new SGTLAuditContext(conexion))
                 {
+                    var eliminados = Eliminados(db);
                     var filas = (from u in db.Set<T>()
                                  join c in db.Set<CLIENTES>() on u.ClienteID equals c.Cliente_ID into clientes
                                  from c in clientes.DefaultIfEmpty()
@@ -44,6 +51,7 @@ namespace WebApi_TransporteSanchez.Controllers
                                  .ToList();
 
                     return Ok(filas
+                        .Where(f => !eliminados.Contains(IdDe(f.Ubicacion)))
                         .OrderByDescending(f => IdDe(f.Ubicacion))
                         .Select(f => ADatos(f.Ubicacion, f.Provincia, f.Localidad, f.Cliente))
                         .ToList());
@@ -62,7 +70,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 using (var db = new SGTLAuditContext(conexion))
                 {
                     var u = db.Set<T>().Find(id);
-                    if (u == null) return NotFound();
+                    if (u == null || Eliminados(db).Contains(id)) return NotFound();
                     var cliente = db.Set<CLIENTES>().Find(u.ClienteID);
                     return Ok(ADatos(u, u.PROVINCIAS?.Nombre_Provincia, u.LOCALIDADES?.Nombre_Localidad, cliente?.Razon_Social));
                 }
@@ -110,7 +118,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 using (var db = new SGTLAuditContext(conexion))
                 {
                     var u = db.Set<T>().Find(id);
-                    if (u == null) return NotFound();
+                    if (u == null || Eliminados(db).Contains(id)) return NotFound();
 
                     Copiar(dto, u, SesionSegura.NombreUsuario(Request));
                     db.SaveChanges();
@@ -130,16 +138,22 @@ namespace WebApi_TransporteSanchez.Controllers
                 using (var db = new SGTLAuditContext(conexion))
                 {
                     var u = db.Set<T>().Find(id);
-                    if (u == null) return NotFound();
+                    if (u == null || Eliminados(db).Contains(id)) return NotFound();
 
-                    db.Set<T>().Remove(u);
-                    db.SaveChanges();
+                    var nombre = CampoId.Replace("_ID", "");
+                    var enUso = db.Database.SqlQuery<int>(
+                        "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.VIAJES WHERE " + nombre + "ID = @p0) " +
+                        "OR EXISTS (SELECT 1 FROM dbo.PRESUPUESTOS WHERE TRY_CAST(CASE WHEN ISJSON(Datos) = 1 " +
+                        "THEN JSON_VALUE(Datos, '$." + nombre.ToLowerInvariant() + "Id') END AS int) = @p0) THEN 1 ELSE 0 END", id).Single() == 1;
+                    if (enUso)
+                        return Content(HttpStatusCode.Conflict, new { Message = "No se puede eliminar: está en uso por uno o más viajes o presupuestos." });
+
+                    var usuario = SesionSegura.NombreUsuario(Request);
+                    db.Database.ExecuteSqlCommand("UPDATE " + Tabla + " SET Eliminado = 1, Fecha_Modi = " + HoraArgentina.Sql +
+                        ", Usu_Modi = LEFT(@p0, 20) WHERE " + CampoId + " = @p1", usuario, id);
+                    SGTLAuditContext.RegistrarEvento(conexion, usuario, "DELETE", typeof(T).Name, CampoId + "=" + id, nombre + " eliminado.");
                     return Ok(new { Message = "Registro eliminado correctamente." });
                 }
-            }
-            catch (DbUpdateException)
-            {
-                return Content(HttpStatusCode.Conflict, new { Message = "No se puede eliminar: está en uso por uno o más viajes o tarifas." });
             }
             catch (Exception ex)
             {
