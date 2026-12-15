@@ -2004,8 +2004,11 @@
         porId('cmpFacturasNC').addEventListener('change', function (event) {
             if (event.target.classList.contains('cc-nc-check')) {
                 var input = event.target.closest('tr').querySelector('.cc-nc-aplicar');
+                var saldo = Number(input.getAttribute('data-pendiente-centavos') || 0);
+                var resumen = actualizarResumenNotaCredito();
+                var restante = Math.max(0, resumen.importeSolicitado - resumen.aplicado);
                 input.disabled = !event.target.checked;
-                input.value = event.target.checked ? formatearCentavos(Number(input.getAttribute('data-pendiente-centavos') || 0)) : '0,00';
+                input.value = event.target.checked ? formatearCentavos(resumen.importeSolicitado > 0 ? Math.min(saldo, restante) : saldo) : '0,00';
             }
             actualizarResumenNotaCredito();
         });
