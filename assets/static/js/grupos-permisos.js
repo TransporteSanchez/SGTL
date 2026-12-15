@@ -143,7 +143,7 @@
             ),
             g => '<tr>' +
                 '<td>' + SGTL.escapar(g.Grupo_Nombre) + '</td>' +
-                '<td class="text-center text-nowrap">' +
+                '<td class="text-nowrap">' +
                 SGTL.accionesFila([
                     SGTL.botonFila('ver', {
                         id: g.Grupo_ID,
@@ -207,7 +207,7 @@
                             : ''
                     ) +
                     '</td>' +
-                    '<td class="text-end text-nowrap">' +
+                    '<td class="text-nowrap">' +
                     SGTL.botonFila(
                         quitar ? 'eliminar' : 'siguiente',
                         {

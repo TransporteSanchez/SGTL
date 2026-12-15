@@ -97,7 +97,7 @@
                                             <th scope="col">CUIT</th>
                                             <th scope="col" class="text-center">Fecha de alta</th>
                                             <th scope="col" class="text-center">Estado</th>
-                                            <th scope="col" class="text-center">Acciones</th>
+                                            <th scope="col">Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody id="filasClientes"></tbody>
@@ -214,7 +214,7 @@
                     SGTL.fecha(registro.Fecha_Alta) + '</td>' +
                     '<td class="text-center">' +
                     (estado ? SGTL.estado(estado) : '—') + '</td>' +
-                    '<td class="text-center">' +
+                    '<td>' +
                     SGTL.accionesFila(acciones) + '</td></tr>';
             }
 

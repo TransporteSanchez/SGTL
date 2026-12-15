@@ -164,7 +164,7 @@
                     (gestionar
                         ? celdaFecha + celdaEstado
                         : celdaEstado + celdaFecha) +
-                    '<td class="text-center">' +
+                    '<td>' +
                     SGTL.accionesFila(acciones) +
                     '</td>' +
                     '</tr>';
@@ -450,6 +450,25 @@
             ];
 
             const rol = String(u.Rol || '').trim().toLowerCase();
+            if (rol === 'chofer') {
+                const chofer = detalle.Chofer;
+                const nombre = chofer
+                    ? [chofer.Nombre, chofer.Apellido]
+                        .map(valor => String(valor ?? '').trim())
+                        .filter(Boolean)
+                        .join(' ')
+                    : '';
+
+                const dni = String(chofer?.DNI ?? '').trim();
+
+                datos.push([
+                    'Chofer',
+                    chofer
+                        ? (nombre || 'Chofer #' + chofer.Chofer_ID) +
+                        (dni ? ' · DNI ' + dni : '')
+                        : 'Sin chofer vinculado'
+                ]);
+            }
 
             let gruposHtml;
 

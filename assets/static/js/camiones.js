@@ -141,7 +141,7 @@
             celda(c.Modelo) +
             celda(fechaRegistro(c.Fecha_Alta), 'text-center text-nowrap') +
             '<td class="text-center">' + SGTL.estado(c.EstadoCamion) + '</td>' +
-            '<td class="text-center text-nowrap">' + acciones(c) + '</td></tr>'
+            '<td class="text-nowrap">' + acciones(c) + '</td></tr>'
         ).join(''));
     }
 
@@ -506,16 +506,41 @@
         const nuevo = c.EstadoCamion === 'Activo' ? 'Inactivo' : 'Activo';
         const listo = SGTL.procesando(boton);
 
-        try {
-            await pedir('/EstadoCamion/' + c.Camion_ID, 'PUT', {
+        const ejecutar = () => pedir(
+            '/EstadoCamion/' + c.Camion_ID,
+            'PUT',
+            {
                 EstadoCamion: nuevo,
                 EstadoAnterior: c.EstadoCamion
-            }, 'No se pudo cambiar el estado. Volvé a buscar y probá de nuevo.');
+            },
+            'No se pudo cambiar el estado. Volvé a buscar y probá de nuevo.'
+        );
 
-            SGTL.toastExito(nuevo === 'Activo' ? 'Camión activado.' : 'Camión inactivado.');
+        try {
+            if (nuevo === 'Inactivo') {
+                const confirmado = await SGTL.confirmar({
+                    titulo: '¿Inactivar el camión ' + texto(c.Dominio) + '?',
+                    mensaje: 'El camión quedará inactivo y se conservarán sus datos.',
+                    verbo: 'Inactivar',
+                    accion: ejecutar
+                });
+
+                if (!confirmado) return;
+            } else {
+                await ejecutar();
+            }
+
+            SGTL.toastExito(
+                nuevo === 'Activo'
+                    ? 'Camión activado.'
+                    : 'Camión inactivado.'
+            );
+
             await cargar();
         } catch (error) {
-            SGTL.toastError(error.mensajeUsuario || 'No se pudo cambiar el estado.');
+            SGTL.toastError(
+                error.mensajeUsuario || 'No se pudo cambiar el estado.'
+            );
         } finally {
             listo();
         }
