@@ -28,6 +28,9 @@
     var ivaComprobanteFijo = null;
     var vencimientoComprobanteEditado = false;
     var importeReciboEscrito = false;
+    var cambiosRecibo = null;
+    var cambiosComprobante = null;
+    var cambiosImputacion = null;
     var paginaActual = 1;
     var paginacionMovimientos = { total: 0, totalPages: 0 };
     var tamanioPagina = 15;
@@ -836,6 +839,7 @@
             Observaciones: porId('reciboObservaciones').value.trim() || null
         }).then(function (recibo) {
             listo();
+            cambiosRecibo.limpiar();
             cerrarModalYNotificar('modalNuevoRecibo', 'Recibo ' + recibo.Numero + ' guardado.');
             cargarCuenta(paginaActual);
         }).catch(function (ex) {
@@ -1072,6 +1076,7 @@
         }).then(function (recibo) {
             listo();
             reciboOperacion = null;
+            cambiosRecibo.limpiar();
             cerrarModalYNotificar('modalNuevoRecibo', recibo.Numero ? 'Recibo emitido: ' + recibo.Numero + '.' : 'Recibo emitido.');
             cargarCuenta();
         }).catch(function (ex) {
@@ -1461,6 +1466,7 @@
         }).then(function (comprobante) {
             listo();
             comprobanteOperacion = null;
+            cambiosComprobante.limpiar();
             var nombre = comprobanteModo === 'credito' ? 'Crédito emitido' :
                 comprobanteModo === 'debito' ? 'Débito emitido' : 'Comprobante emitido';
             cerrarModalYNotificar('modalNuevoComprobante', nombre + (comprobante.Numero ? ': ' + comprobante.Numero : '') + '.');
@@ -1604,6 +1610,7 @@
             Fecha: fechaImputacion, Aplicaciones: aplicaciones
         }).then(function () {
             listo();
+            cambiosImputacion.limpiar();
             cerrarModalYNotificar('modalImputarCredito', esRecibo ? 'Recibo imputado.' : 'Crédito imputado.');
             cargarCuenta();
         }).catch(function (ex) {
@@ -1901,6 +1908,9 @@
             sincronizarRango();
             cargarCuenta(1);
         });
+        cambiosRecibo = SGTL.cambiosSinGuardar('#modalNuevoRecibo');
+        cambiosComprobante = SGTL.cambiosSinGuardar('#modalNuevoComprobante');
+        cambiosImputacion = SGTL.cambiosSinGuardar('#modalImputarCredito');
         porId('btnNuevoRecibo').addEventListener('click', abrirNuevoRecibo);
         porId('btnExportarCuenta').addEventListener('click', abrirExportacionCuenta);
         porId('btnVistaPreviaListado').addEventListener('click', verListadoPdf);
