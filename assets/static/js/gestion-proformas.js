@@ -307,7 +307,7 @@ function renderGrid(data) {
     SGTL.tabla.llenar(cuerpo, items.map(function (x) {
         proformasPagina[x.Proforma_ID] = x;
         return '<tr>' +
-            '<td>' + esc(x.Numero || (x.Tipo_Proforma === 'Plataforma' ? '' : '—')) + (window.ProformaPlataforma ? ProformaPlataforma.etiquetaListado(x) : '') + '</td>' +
+            '<td>' + esc(x.Numero || (x.Tipo_Proforma === 'Plataforma' ? '' : '#' + x.Proforma_ID)) + (window.ProformaPlataforma ? ProformaPlataforma.etiquetaListado(x) : '') + '</td>' +
             '<td>' + esc(x.Cliente || '—') + '</td>' +
             '<td class="text-end">' + money(x.Total) + '</td>' +
             '<td class="text-center text-nowrap">' + esc(fdate(x.Fecha)) + '</td>' +
@@ -423,7 +423,7 @@ function traerViajes() {
             if (repetidos) advertencias.push(repetidos === 1 ? '1 viaje ya estaba en la proforma y no se duplicó.' : repetidos + ' viajes ya estaban en la proforma y no se duplicaron.');
             nuevas.forEach(function (l) { agregarLinea(l); });
             var msg = nuevas.length === 1 ? 'Se agregó 1 viaje.' : nuevas.length ? ('Se agregaron ' + nuevas.length + ' viajes.') : 'No hay viajes disponibles para ese cliente en el período.';
-            if (advertencias.length) msg += ' Atención: ' + advertencias.join(' ');
+            if (advertencias.length) msg += ' ' + advertencias.join(' ');
             mostrarMensajeViajes(msg);
         })
         .catch(function (error) { mostrarMensajeViajes(error.message || 'No se pudieron traer los viajes. Probá de nuevo.'); });
