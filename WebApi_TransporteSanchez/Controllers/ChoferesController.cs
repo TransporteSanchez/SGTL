@@ -612,7 +612,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     }
 
                     chofer.EstadoChofer = model.EstadoChofer;
-                    chofer.Fecha_Modi = DateTime.UtcNow;
+                    chofer.Fecha_Modi = HoraArgentina.Ahora();
                     chofer.Usu_Modi = Quien(db);
 
                     db.Configuration.ValidateOnSaveEnabled = false;
@@ -752,7 +752,7 @@ namespace WebApi_TransporteSanchez.Controllers
                             return Content(HttpStatusCode.BadRequest, ErrorDeCampo("DNI", "Ya existe un chofer registrado con este DNI."));
 
                         var quien = Quien(db);
-                        var ahora = DateTime.UtcNow;
+                        var ahora = HoraArgentina.Ahora();
                         var chofer = new CHOFERES
                         {
                             DNI = choferDto.DNI,
@@ -875,7 +875,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 chofer.LocID = choferDto.LocID;
                 chofer.Calle = choferDto.Calle;
                 chofer.AlturaCalle = choferDto.AlturaCalle?.Trim();
-                chofer.Fecha_Modi = DateTime.UtcNow;
+                chofer.Fecha_Modi = HoraArgentina.Ahora();
                 chofer.Usu_Modi = Quien(db);
 
                 db.Entry(chofer).State = System.Data.Entity.EntityState.Modified;
@@ -976,7 +976,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     {
                         var quien = Quien(db);
                         chofer.EstadoChofer = "Eliminado";
-                        chofer.Fecha_Modi = DateTime.UtcNow;
+                        chofer.Fecha_Modi = HoraArgentina.Ahora();
                         chofer.Usu_Modi = quien;
 
                         db.Configuration.ValidateOnSaveEnabled = false;

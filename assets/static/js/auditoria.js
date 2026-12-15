@@ -135,6 +135,9 @@ const REFERENCIAS_AUDITORIA = [
 
 const CAMPOS_AUDITORIA = definirCamposAuditoria();
 
+const OMITIDOS_AUDITORIA =
+    /^(usualta|fechaalta|usumodi|fechamodi|versionsesion|contrasena|clave|password)$|id$/;
+
 let estadoAuditoria = { pagina: 1, tamanio: 15 };
 let cacheAuditoria = {};
 let ultimaBusquedaAuditoria = 0;
@@ -234,6 +237,15 @@ function definirCamposAuditoria() {
     agregar('numero|numerocomprobante', 'Número');
     agregar('puntoventa', 'Punto de venta');
     agregar('letra', 'Letra');
+    agregar('resultadoentrega', 'Resultado de la entrega', 'estado');
+    agregar('fechaentrega', 'Fecha de entrega', 'fecha');
+    agregar('importeaplicado', 'Importe aplicado', 'monto');
+    agregar('condfiscal', 'Condición fiscal');
+    agregar('formapago', 'Forma de pago');
+    agregar('plazopago', 'Plazo de pago');
+    agregar('tarifadetalle', 'Detalle de la tarifa');
+    agregar('tiempo', 'Tiempo estimado');
+    agregar('texto', 'Detalle');
 
     agregar('activo|habilitado', 'Activo', 'booleano');
     agregar(
@@ -255,23 +267,19 @@ function definirCamposAuditoria() {
     return campos;
 }
 
-function moduloAuditoria(entidad) {
-    const conocido = MODULOS_AUDITORIA[normalizarAuditoria(entidad)];
-
-    if (conocido) return conocido;
-
-    const nombre = String(entidad || '')
+function etiquetaAuditoria(clave) {
+    const texto = String(clave || '')
         .replace(/([a-z])([A-Z])/g, '$1 $2')
         .replace(/_/g, ' ')
         .trim()
         .toLocaleLowerCase('es-AR');
 
-    return [
-        nombre
-            ? nombre.charAt(0).toUpperCase() + nombre.slice(1)
-            : 'Otros movimientos',
-        'Registro'
-    ];
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+function moduloAuditoria(entidad) {
+    return MODULOS_AUDITORIA[normalizarAuditoria(entidad)] ||
+        [etiquetaAuditoria(entidad) || 'Otros movimientos', 'Registro'];
 }
 
 function registroAuditoria(it) {
@@ -403,7 +411,7 @@ function textoValorAuditoria(valor, tipo) {
     }
 
     if (['km', 'monto', 'dias', 'minutos'].includes(tipo)) {
-        if (!/^-?\d+(?:\.\d+)?$/.test(String(valor))) return null;
+        if (!/^-?\d+(?:\.\d+)?$/.test(String(valor))) return String(valor);
 
         if (tipo === 'monto') return SGTL.monto(valor);
         if (tipo === 'km') return SGTL.km(valor) + ' km';
@@ -420,7 +428,56 @@ function textoValorAuditoria(valor, tipo) {
         : String(valor);
 }
 
-function leerValoresAuditoria(original, entidad, accion) {
+function esJsonAuditoria(valor) {
+    try {
+        JSON.parse(valor);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+function separarTextoAuditoria(valor) {
+    if (
+        valor == null ||
+        String(valor).trim() === '' ||
+        esJsonAuditoria(valor)
+    ) {
+        return null;
+    }
+
+    const antes = {};
+    const despues = {};
+    const sueltos = [];
+
+    String(valor).split(';').forEach(parte => {
+        const par = /^([A-Za-zÁÉÍÓÚáéíóúÑñ_ ]+)=(.*)$/.exec(parte.trim());
+
+        if (!par) {
+            if (parte.trim()) sueltos.push(parte.trim());
+            return;
+        }
+
+        const clave = par[1].trim();
+        const cambio = par[2].split(' -> ').map(texto => texto.trim());
+        const ultimo = cambio[cambio.length - 1];
+
+        if (cambio.length === 2) antes[clave] = cambio[0];
+        if (ultimo) despues[clave] = ultimo;
+    });
+
+    if (sueltos.length) {
+        despues.Texto = sueltos.join('; ')
+            .replace(/\b([A-Z][a-z]+)_ID=(\d+)/g, '$1 #$2')
+            .replace(/ por (\d+\.\d{2})$/, (texto, importe) =>
+                ' por ' + SGTL.monto(importe)
+            );
+    }
+
+    return { antes, despues };
+}
+
+function leerValoresAuditoria(original, entidad) {
     const campos = new Map();
     let adicional = false;
 
@@ -461,16 +518,6 @@ function leerValoresAuditoria(original, entidad, accion) {
             try {
                 objeto = JSON.parse(objeto);
             } catch (e) {
-                if (String(accion || '').trim().toUpperCase() === 'EMAIL_SEND') {
-                    guardar(
-                        'detalleenvio',
-                        'Detalle del envío',
-                        objeto.trim(),
-                        'texto'
-                    );
-                    return;
-                }
-
                 adicional = true;
                 return;
             }
@@ -543,7 +590,7 @@ function leerValoresAuditoria(original, entidad, accion) {
             const nombre = normalizarAuditoria(clave);
             const valor = objeto[clave];
 
-            if (nombre === singular + 'id' || nombre === 'id') return;
+            if (OMITIDOS_AUDITORIA.test(nombre)) return;
 
             if (nombre === 'datos' || nombre === 'detalle') {
                 if (valor != null && valor !== '') {
@@ -552,18 +599,12 @@ function leerValoresAuditoria(original, entidad, accion) {
                 return;
             }
 
-            const campo = CAMPOS_AUDITORIA[nombre];
+            const campo = CAMPOS_AUDITORIA[nombre] || {
+                etiqueta: etiquetaAuditoria(clave),
+                tipo: 'texto'
+            };
 
-            if (campo) {
-                guardar(
-                    prefijo + nombre,
-                    campo.etiqueta,
-                    valor,
-                    campo.tipo
-                );
-            } else {
-                adicional = true;
-            }
+            guardar(prefijo + nombre, campo.etiqueta, valor, campo.tipo);
         });
     }
 
@@ -572,31 +613,19 @@ function leerValoresAuditoria(original, entidad, accion) {
     return { campos, adicional };
 }
 
-function estadoAccionAuditoria(accion, texto) {
-    const clave = String(accion || '').trim().toUpperCase();
-    const etiquetas = {
-        CAMBIO_CONTRASENA: 'Cambio de contraseña',
-        EMAIL_SEND: 'Envío de e-mail'
-    };
-    const etiqueta = etiquetas[clave];
-
-    return SGTL.estado(
-        accion,
-        texto || etiqueta,
-        etiqueta ? 'azul' : undefined
-    );
-}
-
 function prepararDetalleAuditoria(it) {
+    const textoAnterior = separarTextoAuditoria(it.Valores_Anteriores);
+    const textoNuevo = separarTextoAuditoria(it.Valores_Nuevos);
+
     const antes = leerValoresAuditoria(
-        it.Valores_Anteriores,
-        it.Entidad,
-        it.Accion
+        textoAnterior || textoNuevo
+            ? Object.assign({}, textoAnterior?.despues, textoNuevo?.antes)
+            : it.Valores_Anteriores,
+        it.Entidad
     );
     const despues = leerValoresAuditoria(
-        it.Valores_Nuevos,
-        it.Entidad,
-        it.Accion
+        textoNuevo ? textoNuevo.despues : it.Valores_Nuevos,
+        it.Entidad
     );
 
     const accion = String(it.Accion || '').toUpperCase();
@@ -612,7 +641,10 @@ function prepararDetalleAuditoria(it) {
         normalizarAuditoria(it.Entidad) === 'empresa' &&
         anteriorGuardado;
 
-    const comparar = accion === 'UPDATE' || nuevaVersion;
+    const comparar = nuevaVersion || (
+        ['UPDATE', 'ESTADO', 'GENERAR', 'ANULAR', 'IMPUTAR'].includes(accion) &&
+        antes.campos.size > 0
+    );
 
     let adicional = antes.adicional || despues.adicional;
 
@@ -622,8 +654,19 @@ function prepararDetalleAuditoria(it) {
     const resumenes = {
         INSERT: 'Se dio de alta el registro.',
         UPDATE: 'Se modificó el registro.',
+        ESTADO: 'Se cambió el estado del registro.',
+        GENERAR: normalizarAuditoria(it.Entidad) === 'presupuestos'
+            ? 'Se generó el viaje a partir del presupuesto.'
+            : 'Se generó la proforma.',
+        EMITIR: 'Se emitió el comprobante.',
+        ANULAR: 'Se anuló el registro.',
+        IMPUTAR: 'Se imputó el comprobante.',
+        EDITAR: 'Se editó el registro.',
+        RECLAMO: 'Se registró un reclamo.',
+        EVIDENCIA: 'Se actualizó la evidencia del viaje.',
         CAMBIO_CONTRASENA: 'El usuario cambió su contraseña.',
         EMAIL_SEND: 'Se registró el envío de un documento por e-mail.',
+        EMAIL_ERROR: 'No se pudo enviar el documento por e-mail.',
         DELETE: 'Se eliminó el registro.',
         LOGIN: 'El usuario inició sesión.',
         LOGOUT: 'El usuario cerró sesión.',
@@ -648,8 +691,8 @@ function prepararDetalleAuditoria(it) {
 
             const fila = {
                 etiqueta: (d || a).etiqueta,
-                antes: a ? a.texto : 'No registrado',
-                despues: d ? d.texto : 'No registrado'
+                antes: a ? a.texto : '—',
+                despues: d ? d.texto : '—'
             };
 
             const iguales =
@@ -681,7 +724,9 @@ function prepararDetalleAuditoria(it) {
             (iguales ? contexto : filas).push(fila);
         });
     } else {
-        const origen = accion === 'DELETE' ? antes : despues;
+        const origen = accion === 'DELETE' && antes.campos.size
+            ? antes
+            : despues;
 
         origen.campos.forEach(campo => {
             filas.push({
@@ -694,17 +739,19 @@ function prepararDetalleAuditoria(it) {
     let resumen = resumenes[accion] ||
         'Se registró un movimiento en el sistema.';
 
+    const estado = filas.find(fila => fila.etiqueta === 'Estado');
+
     if (nuevaVersion) {
         resumen = 'Se guardó una nueva versión de los datos de la empresa.';
     } else if (
         comparar &&
-        filas.length === 1 &&
-        filas[0].etiqueta === 'Estado'
+        estado &&
+        ['UPDATE', 'ESTADO'].includes(accion)
     ) {
         resumen = 'El estado pasó de «' +
-            filas[0].antes +
+            estado.antes +
             '» a «' +
-            filas[0].despues +
+            estado.despues +
             '».';
     }
 
@@ -739,7 +786,7 @@ function filaDetalleAuditoria(fila, comparar) {
 function crearLogAuditoria(items, filtros, fecha) {
     const lineas = [
         'SGTL - Log de auditoría',
-        'Generado (UTC): ' + (fecha || new Date()).toISOString(),
+        'Generado: ' + SGTL.fecha(fecha || new Date(), { segundos: true }),
         'Cantidad de movimientos: ' + items.length,
         '',
         'Filtros aplicados (valores enviados a la API):'
@@ -1019,7 +1066,7 @@ function renderTablaAuditoria(datos) {
                 SGTL.escapar(it.Usuario || '—') +
                 '</td>' +
                 '<td class="text-center">' +
-                estadoAccionAuditoria(it.Accion) +
+                SGTL.estado(it.Accion) +
                 '</td>' +
                 '<td>' +
                 SGTL.escapar(moduloAuditoria(it.Entidad)[0]) +
@@ -1051,10 +1098,10 @@ function verDetalleAuditoria(id) {
     const detalle = prepararDetalleAuditoria(it);
 
     document.getElementById('detalleTitulo').innerHTML =
-        'Detalle del movimiento #' +
+        'Ver detalle del movimiento #' +
         SGTL.escapar(it.Auditoria_ID) +
         ' ' +
-        estadoAccionAuditoria(
+        SGTL.estado(
             it.Accion,
             detalle.nuevaVersion ? 'Nueva versión' : undefined
         );
@@ -1066,7 +1113,12 @@ function verDetalleAuditoria(id) {
     mostrarDatoAuditoria('dUsuario', it.Usuario);
     mostrarDatoAuditoria('dEntidad', moduloAuditoria(it.Entidad)[0]);
     mostrarDatoAuditoria('dClave', registroAuditoria(it));
-    mostrarDatoAuditoria('dOrigen', it.Origen);
+    const ip = /^[\d.:a-f]+$/i.test(it.Origen || '');
+    mostrarDatoAuditoria('dEtiquetaOrigen', ip ? 'Dirección IP' : 'Origen');
+    mostrarDatoAuditoria(
+        'dOrigen',
+        it.Origen === 'Facturacion' ? 'Facturación' : it.Origen
+    );
     mostrarDatoAuditoria('dResumen', detalle.resumen);
 
     const accion = String(it.Accion || '').toUpperCase();
@@ -1107,7 +1159,9 @@ function verDetalleAuditoria(id) {
     document.getElementById('dSinDatos')
         .classList.toggle(
             'd-none',
-            !!detalle.filas.length || detalle.adicional
+            !!detalle.filas.length ||
+            !!detalle.contexto.length ||
+            detalle.adicional
         );
 
     const contexto = document.getElementById('dContexto');

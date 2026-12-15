@@ -30,34 +30,17 @@ namespace WebApi_TransporteSanchez
         public override int SaveChanges()
         {
             var pendientes = CapturarCambios();
-            if (pendientes.Count == 0) return base.SaveChanges();
-
-            using (var tx = Database.CurrentTransaction == null
-                ? Database.BeginTransaction()
-                : null)
-            {
-                int resultado = base.SaveChanges();
-                PersistirAuditoria(pendientes);
-                if (tx != null) tx.Commit();
-                return resultado;
-            }
+            int resultado = base.SaveChanges();
+            PersistirAuditoria(pendientes);
+            return resultado;
         }
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken)
         {
             var pendientes = CapturarCambios();
-            if (pendientes.Count == 0)
-                return await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-            using (var tx = Database.CurrentTransaction == null
-                ? Database.BeginTransaction()
-                : null)
-            {
-                int resultado = await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                PersistirAuditoria(pendientes);
-                if (tx != null) tx.Commit();
-                return resultado;
-            }
+            int resultado = await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            PersistirAuditoria(pendientes);
+            return resultado;
         }
 
         public static void RegistrarEvento(
@@ -183,14 +166,14 @@ namespace WebApi_TransporteSanchez
 
             foreach (var c in pendientes)
             {
-                if (c.Accion != "DELETE")
-                    c.Clave = ResolverClave(c.Entry.CurrentValues, c.KeyNames);
-
                 if (c.Accion == "UPDATE" && (c.ValoresNuevos == "{}" || string.IsNullOrEmpty(c.ValoresNuevos)))
                     continue;
 
                 try
                 {
+                    if (c.Accion != "DELETE")
+                        c.Clave = ResolverClave(c.Entry.CurrentValues, c.KeyNames);
+
                     this.Database.ExecuteSqlCommand(
                         "INSERT INTO AUDITORIA (Fecha, Usuario, Accion, Entidad, Clave, Valores_Anteriores, Valores_Nuevos, Origen) " +
                         "VALUES (" + HoraArgentina.Sql + ", @usuario, @accion, @entidad, @clave, @ant, @nue, @origen)",
@@ -205,7 +188,6 @@ namespace WebApi_TransporteSanchez
                 catch (Exception ex)
                 {
                     RegistrarErrorAuditoria(ex, c.Accion, c.Entidad, c.Clave);
-                    throw;
                 }
             }
         }

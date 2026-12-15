@@ -250,7 +250,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         }
 
                         var usuario = UsuarioRegistro;
-                        var ahora = DateTime.UtcNow;
+                        var ahora = HoraArgentina.Ahora();
 
                         var camion = new CAMIONES
                         {
@@ -339,7 +339,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         camion.FechaCompra = camionDto.FechaCompra;
                         camion.FechaITV = camionDto.FechaITV;
                         camion.EquipoFrio = camionDto.EquipoFrio;
-                        camion.Fecha_Modi = DateTime.UtcNow;
+                        camion.Fecha_Modi = HoraArgentina.Ahora();
                         camion.Usu_Modi = usuario;
 
                         db.SaveChanges();
@@ -420,7 +420,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         }
 
                         camion.EstadoCamion = "Eliminado";
-                        camion.Fecha_Modi = DateTime.UtcNow;
+                        camion.Fecha_Modi = HoraArgentina.Ahora();
                         camion.Usu_Modi = UsuarioRegistro;
 
                         db.Configuration.ValidateOnSaveEnabled = false;
@@ -498,7 +498,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         }
 
                         camion.EstadoCamion = entrada.EstadoCamion;
-                        camion.Fecha_Modi = DateTime.UtcNow;
+                        camion.Fecha_Modi = HoraArgentina.Ahora();
                         camion.Usu_Modi = UsuarioRegistro;
                         db.SaveChanges();
                         tx.Commit();

@@ -409,7 +409,7 @@
     }
 
     var COLORES_ESTADO = {
-        azul: ['en viaje', 'entregado', 'sin carga', 'generada', 'generado', 'update', 'modificacion', 'recupero contrasena'],
+        azul: ['en viaje', 'entregado', 'sin carga', 'generada', 'generado', 'update', 'modificacion', 'recupero contrasena', 'cambio contrasena'],
         amarillo: ['listo para facturar', 'aceptada', 'parcial', 'km manual', 'atrasado', 'sin salir', 'sin cerrar', 'sin proforma', 'sin evidencia', 'por vencer'],
         verde: ['activo', 'habilitado', 'facturado', 'facturada', 'cancelado', 'cancelada', 'aplicado', 'aplicada', 'insert', 'alta', 'completa'],
         rojo: ['anulado', 'anulada', 'baja', 'delete', 'pendiente', 'rechazo', 'vencida']
@@ -434,6 +434,7 @@
         'email send': 'Envío por e-mail',
         'email error': 'Error de envío',
         'recupero contrasena': 'Recupero de contraseña',
+        'cambio contrasena': 'Cambio de contraseña',
         'smtp test': 'Prueba de correo',
         'email module': 'Asignación de perfil',
         'km manual': 'Km manual'
