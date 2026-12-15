@@ -974,7 +974,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     bool existeTarifario = db.Database.SqlQuery<int>(
                         @"SELECT COUNT(*)
                         FROM dbo.TARIFARIOS
-                        WHERE Tarifario_ID = @id",
+                        WHERE Tarifario_ID = @id AND Eliminado = 0",
                         new SqlParameter("@id", tarifarioId)
                     ).Single() > 0;
 
@@ -1915,7 +1915,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         bool existeTarifario = db.Database.SqlQuery<int>(
                             @"SELECT COUNT(*)
                             FROM dbo.TARIFARIOS
-                            WHERE Tarifario_ID = @id",
+                            WHERE Tarifario_ID = @id AND Eliminado = 0",
                             new SqlParameter("@id", tarifarioId)
                         ).Single() > 0;
 

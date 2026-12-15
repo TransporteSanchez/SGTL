@@ -86,16 +86,16 @@ namespace WebApi_TransporteSanchez.Controllers
         }
         private const string SELECT_LISTA =
             "SELECT t.Tarifario_ID, t.Nombre, t.Vigente_Desde, t.Para_Todos, " +
-            "(SELECT DATEADD(day, -1, MIN(s.Vigente_Desde)) FROM dbo.TARIFARIOS s WHERE s.Vigente_Desde > t.Vigente_Desde " +
+            "(SELECT DATEADD(day, -1, MIN(s.Vigente_Desde)) FROM dbo.TARIFARIOS s WHERE s.Eliminado = 0 AND s.Vigente_Desde > t.Vigente_Desde " +
             " AND ((t.Para_Todos = 1 AND s.Para_Todos = 1) OR (t.Para_Todos = 0 AND s.Para_Todos = 0 AND EXISTS (" +
             "  SELECT 1 FROM dbo.TARIFARIO_CLIENTES a JOIN dbo.TARIFARIO_CLIENTES b ON b.ClienteID = a.ClienteID " +
             "  WHERE a.Tarifario_ID = t.Tarifario_ID AND b.Tarifario_ID = s.Tarifario_ID)))) AS Vigente_Hasta, " +
             "(SELECT COUNT(*) FROM dbo.VIAJES v WHERE v.TarifarioID = t.Tarifario_ID) AS Viajes, " +
             "(SELECT COUNT(*) FROM dbo.PRESUPUESTOS ps WHERE ps.ViajeID IS NULL AND ps.Estado IN ('Pendiente', 'Aceptado') AND ISJSON(ps.Datos) = 1 " +
             " AND TRY_CAST(JSON_VALUE(ps.Datos, '$.tarifarioId') AS int) = t.Tarifario_ID) AS Presupuestos, " +
-            "CAST(CASE WHEN t.Para_Todos = 1 AND NOT EXISTS (SELECT 1 FROM dbo.TARIFARIOS o WHERE o.Para_Todos = 1 AND o.Tarifario_ID <> t.Tarifario_ID) " +
+            "CAST(CASE WHEN t.Para_Todos = 1 AND NOT EXISTS (SELECT 1 FROM dbo.TARIFARIOS o WHERE o.Eliminado = 0 AND o.Para_Todos = 1 AND o.Tarifario_ID <> t.Tarifario_ID) " +
             " THEN 1 ELSE 0 END AS bit) AS Unica_General, t.Fecha_Modi, t.Usu_Modi " +
-            "FROM dbo.TARIFARIOS t ";
+            "FROM dbo.TARIFARIOS t WHERE t.Eliminado = 0 ";
 
         private const string SELECT_CLIENTES =
             "SELECT tc.Tarifario_ID, c.Cliente_ID, ISNULL(c.Razon_Social, '') AS Razon_Social FROM dbo.TARIFARIO_CLIENTES tc " +
@@ -134,9 +134,9 @@ namespace WebApi_TransporteSanchez.Controllers
                     var t = db.Database.SqlQuery<TarifarioCalculo.Tarifario>(
                         "SELECT Tarifario_ID, Nombre, Vigente_Desde, Para_Todos, Anio_Corte, Km_Banda1, Km_Banda2, Km_Banda3, Estadia_Modulo, " +
                         "Estadia_Horas_Modulo, Estadia_Desde_Horas, Estadia_Desde_Horas_Larga, Falso_Flete_Porcentaje " +
-                        "FROM dbo.TARIFARIOS WHERE Tarifario_ID=@id", P("@id", id)).FirstOrDefault();
+                        "FROM dbo.TARIFARIOS WHERE Tarifario_ID=@id AND Eliminado = 0", P("@id", id)).FirstOrDefault();
                     if (t == null) return NotFound();
-                    var lista = db.Database.SqlQuery<ListaRow>(SELECT_LISTA + "WHERE t.Tarifario_ID=@id", P("@id", id)).First();
+                    var lista = db.Database.SqlQuery<ListaRow>(SELECT_LISTA + "AND t.Tarifario_ID=@id", P("@id", id)).First();
                     var valores = db.Database.SqlQuery<TarifarioCalculo.Valores>(
                         "SELECT Tarifario_ID, Modelo_Nuevo, Tipo_Vehiculo, Valor_Banda1_Vuelta1, Valor_Banda1_Vuelta2, Valor_Banda2, Valor_Banda3, Valor_Km " +
                         "FROM dbo.TARIFARIO_VALORES WHERE Tarifario_ID=@id", P("@id", id)).ToList();
@@ -352,7 +352,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     cn.Open();
                     using (var tx = cn.BeginTransaction())
                     {
-                        if (id > 0 && Escalar(cn, tx, "SELECT COUNT(*) FROM dbo.TARIFARIOS WHERE Tarifario_ID=@id", P("@id", id)) == 0)
+                        if (id > 0 && Escalar(cn, tx, "SELECT COUNT(*) FROM dbo.TARIFARIOS WHERE Tarifario_ID=@id AND Eliminado = 0", P("@id", id)) == 0)
                             return NotFound();
 
                         bool paraTodos = dto.Para_Todos != false;
@@ -621,7 +621,7 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 using (var db = new DbContext(Cn()))
                 {
-                    var t = db.Database.SqlQuery<ListaRow>(SELECT_LISTA + "WHERE t.Tarifario_ID=@id", P("@id", id)).FirstOrDefault();
+                    var t = db.Database.SqlQuery<ListaRow>(SELECT_LISTA + "AND t.Tarifario_ID=@id", P("@id", id)).FirstOrDefault();
                     if (t == null) return NotFound();
                     if (t.Viajes > 0)
                         return Content(HttpStatusCode.Conflict, new { error = "No se puede eliminar la tabla de tarifas: la " + (t.Viajes == 1 ? "usa 1 viaje." : "usan " + t.Viajes + " viajes.") });
@@ -629,8 +629,9 @@ namespace WebApi_TransporteSanchez.Controllers
                         return Content(HttpStatusCode.Conflict, new { error = "No se puede eliminar la tabla de tarifas: la " + (t.Presupuestos == 1 ? "usa 1 presupuesto." : "usan " + t.Presupuestos + " presupuestos.") });
                     if (t.Unica_General)
                         return Content(HttpStatusCode.Conflict, new { error = "No se puede eliminar la tabla de tarifas: es la única para todos los clientes." });
-                    db.Database.ExecuteSqlCommand("DELETE FROM dbo.TARIFARIOS WHERE Tarifario_ID=@id", P("@id", id));
                     var u = SesionSegura.NombreUsuario(Request);
+                    db.Database.ExecuteSqlCommand("UPDATE dbo.TARIFARIOS SET Eliminado = 1, Fecha_Modi=@ahora, Usu_Modi=@usuario WHERE Tarifario_ID=@id",
+                        P("@ahora", AhoraArgentina()), P("@usuario", u), P("@id", id));
                     SGTLAuditContext.RegistrarEvento(Cn(), u.Length > 20 ? u.Substring(0, 20) : u, "DELETE", "TARIFARIOS", "Tarifario_ID=" + id,
                         t.Nombre + ", vigente desde el " + t.Vigente_Desde.ToString("dd/MM/yyyy"));
                     return Ok(new { Message = "Tabla de tarifas eliminada." });
@@ -834,7 +835,7 @@ namespace WebApi_TransporteSanchez.Controllers
             bool paraTodos = dto.Para_Todos != false;
             if (paraTodos)
             {
-                var otra = Texto(cn, tx, "SELECT TOP (1) Nombre FROM dbo.TARIFARIOS WHERE Para_Todos=1 AND Vigente_Desde=@d AND Tarifario_ID<>@id",
+                var otra = Texto(cn, tx, "SELECT TOP (1) Nombre FROM dbo.TARIFARIOS WHERE Eliminado=0 AND Para_Todos=1 AND Vigente_Desde=@d AND Tarifario_ID<>@id",
                     P("@d", dto.Vigente_Desde.Value.Date), P("@id", id));
                 if (otra != null)
                     errores.Add(new { PropertyName = "Vigente_Desde",
@@ -844,7 +845,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
             if (id > 0 && Escalar(cn, tx,
                     "SELECT COUNT(*) FROM dbo.TARIFARIOS t WHERE t.Tarifario_ID=@id AND t.Para_Todos=1 " +
-                    "AND NOT EXISTS (SELECT 1 FROM dbo.TARIFARIOS o WHERE o.Para_Todos=1 AND o.Tarifario_ID<>@id)", P("@id", id)) > 0)
+                    "AND NOT EXISTS (SELECT 1 FROM dbo.TARIFARIOS o WHERE o.Eliminado=0 AND o.Para_Todos=1 AND o.Tarifario_ID<>@id)", P("@id", id)) > 0)
             {
                 errores.Add(new { PropertyName = "Clientes",
                     ErrorMessage = "Única tabla para todos: no puede pasar a clientes en particular." });
@@ -856,7 +857,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 var otra = Texto(cn, tx,
                     "SELECT TOP (1) ISNULL(c.Razon_Social, 'El cliente') + ' ya tiene \"' + t.Nombre + '\"' FROM dbo.TARIFARIOS t " +
                     "JOIN dbo.TARIFARIO_CLIENTES tc ON tc.Tarifario_ID = t.Tarifario_ID JOIN dbo.CLIENTES c ON c.Cliente_ID = tc.ClienteID " +
-                    "WHERE t.Para_Todos=0 AND tc.ClienteID=@c AND t.Vigente_Desde=@d AND t.Tarifario_ID<>@id",
+                    "WHERE t.Eliminado=0 AND t.Para_Todos=0 AND tc.ClienteID=@c AND t.Vigente_Desde=@d AND t.Tarifario_ID<>@id",
                     P("@c", cliente), P("@d", dto.Vigente_Desde.Value.Date), P("@id", id));
                 if (otra != null)
                 {

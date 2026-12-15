@@ -181,7 +181,7 @@ WHERE v.TarifarioID IS NOT NULL AND ISNULL(v.Estado, '') <> 'Cancelado'";
         {
             var tablas = Leer(cn, tx,
                 "SELECT Tarifario_ID, Nombre, Vigente_Desde, Para_Todos, Anio_Corte, Km_Banda1, Km_Banda2, Km_Banda3, Estadia_Modulo, " +
-                "Estadia_Horas_Modulo, Estadia_Desde_Horas, Estadia_Desde_Horas_Larga, Falso_Flete_Porcentaje FROM dbo.TARIFARIOS",
+                "Estadia_Horas_Modulo, Estadia_Desde_Horas, Estadia_Desde_Horas_Larga, Falso_Flete_Porcentaje FROM dbo.TARIFARIOS WHERE Eliminado = 0",
                 r => new TarifarioCalculo.Tarifario
                 {
                     Tarifario_ID = Int(r, "Tarifario_ID"),

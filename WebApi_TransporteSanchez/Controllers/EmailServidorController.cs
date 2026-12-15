@@ -149,7 +149,7 @@ namespace WebApi_TransporteSanchez.Controllers
             }
             catch (PerfilEmailEnUsoException)
             {
-                return Content(HttpStatusCode.Conflict, new { error = "El perfil está asignado o tiene envíos registrados." });
+                return Content(HttpStatusCode.Conflict, new { error = "El perfil está asignado a un módulo." });
             }
             catch (EnvioSmtpException)
             {

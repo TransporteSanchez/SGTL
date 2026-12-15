@@ -31,7 +31,8 @@ SELECT Es_id, [Service], [Name], SmtpHost, SmtpPort,
        CredentialFromMailAddres, Asunto, CuerpoHtml,
        CAST(CASE WHEN NULLIF(CredentialFromMailPassProtegida, N'') IS NULL
                  THEN 0 ELSE 1 END AS bit) AS TienePassword, " + ModoSql + @"
-FROM dbo.EmailServidor";
+FROM dbo.EmailServidor
+WHERE Eliminado = 0";
 
         private const string ConsultaAsignacion = @"
 SELECT a.Modulo, p.[Service], p.Es_id AS EmailServidorID,
@@ -59,7 +60,7 @@ SET [Name] = @nombre,
     CredentialFromMailAddres = @remitente,
     CredentialFromMailPassProtegida = COALESCE(@secreto, CredentialFromMailPassProtegida),
     Asunto = @asunto, CuerpoHtml = @cuerpo
-WHERE Es_id = @id;
+WHERE Es_id = @id AND Eliminado = 0;
 SELECT CASE WHEN @@ROWCOUNT = 0 THEN 0 ELSE CONVERT(int, @id) END;";
 
         private readonly string conexion = ConnectionStringHelper.GetConnectionString("SGTLEntities");
@@ -141,17 +142,21 @@ SELECT CASE WHEN @@ROWCOUNT = 0 THEN 0 ELSE CONVERT(int, @id) END;";
         public async Task<bool> EliminarAsync(int id, string usuario, CancellationToken ct)
         {
             int eliminados;
-            try
+            using (var db = new SGTLAuditContext(conexion))
+            using (var tx = db.Database.BeginTransaction(IsolationLevel.Serializable))
             {
-                using (var db = new SGTLAuditContext(conexion))
-                {
-                    eliminados = await db.Database.ExecuteSqlCommandAsync(
-                        "DELETE FROM dbo.EmailServidor WHERE Es_id = @id;", ct, P("@id", SqlDbType.Int, id));
-                }
-            }
-            catch (Exception ex) when ((ex.GetBaseException() as SqlException)?.Number == 547)
-            {
-                throw new PerfilEmailEnUsoException();
+                var asignado = await db.Database.SqlQuery<bool>(@"
+SELECT CAST(CASE WHEN EXISTS (
+    SELECT 1 FROM dbo.CONFIGURACION_EMAIL_MODULO m WITH (UPDLOCK, HOLDLOCK)
+    JOIN dbo.EmailServidor e ON e.[Service] = m.[Service]
+    WHERE e.Es_id = @id)
+    THEN 1 ELSE 0 END AS bit);", P("@id", SqlDbType.Int, id)).SingleAsync(ct);
+
+                if (asignado) throw new PerfilEmailEnUsoException();
+
+                eliminados = await db.Database.ExecuteSqlCommandAsync(
+                    "UPDATE dbo.EmailServidor SET Eliminado = 1 WHERE Es_id = @id AND Eliminado = 0;", ct, P("@id", SqlDbType.Int, id));
+                tx.Commit();
             }
 
             if (eliminados == 0) return false;
@@ -192,7 +197,7 @@ IF @@ROWCOUNT = 0
             {
                 var existe = await db.Database.SqlQuery<bool>(@"
 SELECT CAST(CASE WHEN EXISTS (
-    SELECT 1 FROM dbo.EmailServidor WHERE [Service] = @service)
+    SELECT 1 FROM dbo.EmailServidor WHERE [Service] = @service AND Eliminado = 0)
     THEN 1 ELSE 0 END AS bit);",
                     P("@service", SqlDbType.SmallInt, service))
                     .SingleAsync(ct);
@@ -305,7 +310,7 @@ SELECT SmtpHost, SmtpPort, CredentialFromMailAddres, CredentialFromMailPassProte
        COALESCE(NULLIF(LTRIM(RTRIM(NombreRemitente)), N''), [Name]) AS NombreRemitente,
        Asunto, CuerpoHtml, " + ModoSql + @"
 FROM dbo.EmailServidor
-WHERE Es_id = @id;", P("@id", SqlDbType.Int, id)).SingleOrDefaultAsync(ct);
+WHERE Es_id = @id AND Eliminado = 0;", P("@id", SqlDbType.Int, id)).SingleOrDefaultAsync(ct);
             }
         }
 
@@ -453,7 +458,7 @@ WHERE Es_id = @id;", P("@id", SqlDbType.Int, id)).SingleOrDefaultAsync(ct);
         private static Task<PerfilEmailSalida> LeerPerfilAsync(SGTLAuditContext db, int id, CancellationToken ct)
         {
             return db.Database.SqlQuery<PerfilEmailSalida>(
-                ConsultaPerfiles + " WHERE Es_id = @id;", P("@id", SqlDbType.Int, id)).SingleOrDefaultAsync(ct);
+                ConsultaPerfiles + " AND Es_id = @id;", P("@id", SqlDbType.Int, id)).SingleOrDefaultAsync(ct);
         }
 
         private static Task<AsignacionEmailSalida> LeerAsignacionAsync(SGTLAuditContext db, string modulo, CancellationToken ct)
