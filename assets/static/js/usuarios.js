@@ -115,9 +115,7 @@
             }
 
             SGTL.tabla.llenar('#filasUsuarios', datos.Results.map(u => {
-                const acciones = gestionar
-                    ? []
-                    : [SGTL.botonFila('ver', { id: u.Usuario_ID })];
+                const acciones = [SGTL.botonFila('ver', { id: u.Usuario_ID })];
 
                 const esAdmin = String(u.Rol || '')
                     .trim()
@@ -526,8 +524,6 @@
         if (!u) return;
 
         if (accion === 'ver') {
-            if (gestionar) return;
-
             await verDetalle(id, boton);
             return;
         }
