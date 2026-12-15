@@ -494,6 +494,7 @@ namespace WebApi_TransporteSanchez.Controllers
                         Email,
                         ISNULL(EstadoCliente, CONVERT(bit, 0)) AS EstadoCliente
                         FROM dbo.CLIENTES
+                        WHERE Eliminado = 0
                         ORDER BY Razon_Social, Cliente_ID"
                     ).ToList(),
 
