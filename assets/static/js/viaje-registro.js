@@ -452,6 +452,8 @@ function abrirModalEditarViaje(id) {
                 }
                 $('#tituloViaje').text(tituloEdicionViaje(v.Estado, id));
                 $('#etiquetasViaje').html(etiquetasDelViaje(v));
+                var cl = clientesData[v.ClienteID];
+                asegurarOpcion('#clienteSelect', v.ClienteID, cl ? cl.Razon_Social + ' (inactivo)' : 'Cliente #' + v.ClienteID);
                 $('#clienteSelect').val(v.ClienteID);
                 SelectClientePredictivo.sincronizar('clienteSelect');
                 aplicarReglasTipoCliente();

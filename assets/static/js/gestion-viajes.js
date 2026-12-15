@@ -206,8 +206,8 @@
     function iniciarVentana() {
         var accionesDeFila = { editar: abrirModalEditarViaje, whatsapp: reenviarWhatsApp, estado: abrirModalEstadoViaje, eliminar: eliminarViaje };
         prepararFechas();
-        SelectClientePredictivo.inicializar('clienteSelect', { placeholder: 'Seleccioná un cliente', idCampo: 'clienteBuscar' });
-        SelectClientePredictivo.inicializar('choferSelect', { placeholder: 'Seleccioná un chofer', idCampo: 'choferBuscar', textoVacio: 'No hay choferes que coincidan.' });
+        SelectClientePredictivo.inicializar('clienteSelect', { placeholder: 'Seleccioná un cliente', idCampo: 'clienteBuscar', textoVacio: 'No hay clientes activos que coincidan.' });
+        SelectClientePredictivo.inicializar('choferSelect', { placeholder: 'Seleccioná un chofer', idCampo: 'choferBuscar', textoVacio: 'No hay choferes activos que coincidan.' });
         crearFormularioViaje();
         SGTLGoogleMaps.alFallarAutenticacion(function () { rutaViajeNoDisponible('Google Maps rechazó la clave para este sitio.'); });
         campoViaje('registrarViaje').addEventListener('click', abrirModalAltaViaje);

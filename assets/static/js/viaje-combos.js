@@ -1,4 +1,4 @@
-var tiposCliente = {};
+var clientesData = {};
 var ocupado = { CamionID: '', ChoferID: '' };
 var revisionOcupado = 0;
 
@@ -35,20 +35,22 @@ function llenarLista(id, vacio, opciones) {
 
 function cargarClientesViaje() {
     return pedirLista('/Clientes', 'No se pudieron cargar los clientes. Revisá la conexión y probá de nuevo.').then(function (clientes) {
-        tiposCliente = {};
+        clientesData = indexar(clientes, 'Cliente_ID');
         clientes.sort(function (a, b) { return a.Razon_Social.localeCompare(b.Razon_Social, 'es'); });
-        llenarLista('clienteSelect', 'Seleccioná un cliente', clientes.map(function (cliente) {
-            var opcion = new Option(cliente.Razon_Social, cliente.Cliente_ID);
-            tiposCliente[cliente.Cliente_ID] = cliente.Tipo_Cliente;
-            if (cliente.Tipo_Cliente === 'Con_plataforma') opcion.dataset.etiqueta = 'Rukas';
-            return opcion;
-        }));
+        llenarLista('clienteSelect', 'Seleccioná un cliente', clientes
+            .filter(function (cliente) { return cliente.EstadoCliente; })
+            .map(function (cliente) {
+                var opcion = new Option(cliente.Razon_Social, cliente.Cliente_ID);
+                if (cliente.Tipo_Cliente === 'Con_plataforma') opcion.dataset.etiqueta = 'Rukas';
+                return opcion;
+            }));
         SelectClientePredictivo.sincronizar('clienteSelect');
     });
 }
 
 function clienteConPlataforma() {
-    return tiposCliente[campoViaje('clienteSelect').value] === 'Con_plataforma';
+    var cliente = clientesData[campoViaje('clienteSelect').value];
+    return !!cliente && cliente.Tipo_Cliente === 'Con_plataforma';
 }
 
 function aplicarReglasTipoCliente() {

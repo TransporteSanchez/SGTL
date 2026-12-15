@@ -569,6 +569,15 @@ namespace WebApi_TransporteSanchez.Controllers
             return errores;
         }
 
+        private static List<object> ValidarCliente(DbContext db, ViajeDto v)
+        {
+            var errores = new List<object>();
+            var activo = db.Database.SqlQuery<bool>("SELECT EstadoCliente FROM CLIENTES WHERE Cliente_ID=@id", P("@id", v.ClienteID)).FirstOrDefault();
+            if (!activo)
+                errores.Add(new { PropertyName = "ClienteID", ErrorMessage = "Seleccioná un cliente activo." });
+            return errores;
+        }
+
         private static object ResultadoWhatsApp(WhatsAppNotifyResult wa)
         {
             if (wa == null) return null;
@@ -1124,6 +1133,8 @@ SELECT CAST(CASE WHEN EXISTS (
             {
                 using (var db = new SGTLAuditContext(connectionString))
                 {
+                    var erroresCliente = ValidarCliente(db, viajeDto);
+                    if (erroresCliente.Any()) return Content(HttpStatusCode.BadRequest, erroresCliente);
                     var erroresChofer = ValidarChofer(db, viajeDto);
                     if (erroresChofer.Any())
                     {
@@ -1240,6 +1251,12 @@ SELECT CAST(CASE WHEN EXISTS (
                 if (viaje == null)
                 {
                     return NotFound();
+                }
+
+                if (viaje.ClienteID != viajeDto.ClienteID)
+                {
+                    var erroresCliente = ValidarCliente(db, viajeDto);
+                    if (erroresCliente.Any()) return Content(HttpStatusCode.BadRequest, erroresCliente);
                 }
 
                 var erroresAdicionales = ValidarAdicionales(db, viajeDto);

@@ -44,13 +44,14 @@ namespace WebApi_TransporteSanchez.Controllers
         {
             public string Tipo_Cliente { get; set; }
             public string CodigoPostal { get; set; }
+            public bool EstadoCliente { get; set; }
         }
 
         public const string TipoConPlataforma = "Con_plataforma";
 
         private const string SqlClientes = @"
          SELECT Cliente_ID, Razon_Social, CUIT_Cliente, Cond_Fiscal, ProvID, LocID, Calle, AlturaCalle, Telefono, Email, Fecha_Alta, Usu_Alta, Fecha_Modi, Usu_Modi,
-         COALESCE(Tipo_Cliente, N'Directo') AS Tipo_Cliente, CodigoPostal
+         COALESCE(Tipo_Cliente, N'Directo') AS Tipo_Cliente, CodigoPostal, EstadoCliente
          FROM dbo.CLIENTES";
 
         private static string ValidarCamposFormulario(string tipoCliente, string codigoPostal)
