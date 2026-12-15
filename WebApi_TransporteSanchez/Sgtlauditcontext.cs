@@ -30,17 +30,34 @@ namespace WebApi_TransporteSanchez
         public override int SaveChanges()
         {
             var pendientes = CapturarCambios();
-            int resultado = base.SaveChanges();
-            PersistirAuditoria(pendientes);
-            return resultado;
+            if (pendientes.Count == 0) return base.SaveChanges();
+
+            using (var tx = Database.CurrentTransaction == null
+                ? Database.BeginTransaction()
+                : null)
+            {
+                int resultado = base.SaveChanges();
+                PersistirAuditoria(pendientes);
+                if (tx != null) tx.Commit();
+                return resultado;
+            }
         }
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken)
         {
             var pendientes = CapturarCambios();
-            int resultado = await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            PersistirAuditoria(pendientes);
-            return resultado;
+            if (pendientes.Count == 0)
+                return await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+            using (var tx = Database.CurrentTransaction == null
+                ? Database.BeginTransaction()
+                : null)
+            {
+                int resultado = await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                PersistirAuditoria(pendientes);
+                if (tx != null) tx.Commit();
+                return resultado;
+            }
         }
 
         public static void RegistrarEvento(
@@ -73,7 +90,26 @@ namespace WebApi_TransporteSanchez
                         P("@origen", origen ?? OrigenHttp()));
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                RegistrarErrorAuditoria(ex, accion, entidad, clave);
+            }
+        }
+
+        private static void RegistrarErrorAuditoria(Exception ex, string accion, string entidad, string clave)
+        {
+            var sql = ex as SqlException;
+
+            System.Diagnostics.Trace.TraceError(
+                "No se pudo registrar la auditoría. Acción={0}; Entidad={1}; Clave={2}; Tipo={3}; Código SQL={4}.",
+                accion,
+                entidad,
+                clave,
+                ex.GetType().Name,
+                sql == null
+                    ? string.Empty
+                    : sql.Number.ToString(CultureInfo.InvariantCulture)
+            );
         }
 
         private class CambioAudit
@@ -148,10 +184,7 @@ namespace WebApi_TransporteSanchez
             foreach (var c in pendientes)
             {
                 if (c.Accion != "DELETE")
-                {
-                    try { c.Clave = ResolverClave(c.Entry.CurrentValues, c.KeyNames); }
-                    catch { }
-                }
+                    c.Clave = ResolverClave(c.Entry.CurrentValues, c.KeyNames);
 
                 if (c.Accion == "UPDATE" && (c.ValoresNuevos == "{}" || string.IsNullOrEmpty(c.ValoresNuevos)))
                     continue;
@@ -169,7 +202,11 @@ namespace WebApi_TransporteSanchez
                         P("@nue", c.ValoresNuevos),
                         P("@origen", origen));
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    RegistrarErrorAuditoria(ex, c.Accion, c.Entidad, c.Clave);
+                    throw;
+                }
             }
         }
 
@@ -229,25 +266,47 @@ namespace WebApi_TransporteSanchez
             return ToJson(dict);
         }
 
-        private static void SerializarCambios(DbEntityEntry entry, out string antes, out string nuevos)
+        private void SerializarCambios(DbEntityEntry entry, out string antes, out string nuevos)
         {
             var orig = entry.OriginalValues;
             var cur = entry.CurrentValues;
             var antD = new Dictionary<string, string>();
             var nueD = new Dictionary<string, string>();
 
+            var propiedades = ((IObjectContextAdapter)this).ObjectContext
+                .ObjectStateManager.GetObjectStateEntry(entry.Entity)
+                .EntitySet.ElementType.Members
+                .OfType<System.Data.Entity.Core.Metadata.Edm.EdmProperty>();
+
+            var camposFijos = new HashSet<string>(
+                propiedades
+                    .Where(p => p.TypeUsage.Facets.Any(f =>
+                        f.Name == "FixedLength" && object.Equals(f.Value, true)))
+                    .Select(p => p.Name),
+                StringComparer.Ordinal
+            );
+
             foreach (var name in cur.PropertyNames)
             {
-                object o = null, n = null;
-                try { o = orig[name]; } catch { }
-                try { n = cur[name]; } catch { }
-                if (o is DbPropertyValues || n is DbPropertyValues) continue;
+                var o = orig[name];
+                var n = cur[name];
+
+                if (o is DbPropertyValues || n is DbPropertyValues)
+                    continue;
+
+                if (camposFijos.Contains(name))
+                {
+                    if (o is string) o = ((string)o).TrimEnd(' ');
+                    if (n is string) n = ((string)n).TrimEnd(' ');
+                }
+
                 if (!object.Equals(o, n))
                 {
                     antD[name] = Formatear(name, o);
                     nueD[name] = Formatear(name, n);
                 }
             }
+
             antes = ToJson(antD);
             nuevos = ToJson(nueD);
         }
