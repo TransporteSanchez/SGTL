@@ -69,9 +69,11 @@
           <Property Name="LocID" Type="int" Nullable="false" />
           <Property Name="Calle" Type="nvarchar" MaxLength="50" Nullable="false" />
           <Property Name="AlturaCalle" Type="char" MaxLength="10" />
-          <Property Name="Telefono" Type="char" MaxLength="10" />
-          <Property Name="Email" Type="nvarchar" MaxLength="50" />
-          <Property Name="Fecha_Alta" Type="datetime" Nullable="false" />
+		  <Property Name="Telefono" Type="char" MaxLength="10" />
+		  <Property Name="Email" Type="nvarchar" MaxLength="50" />
+		  <Property Name="Tipo_Cliente" Type="nvarchar" MaxLength="20" Nullable="false" />
+		  <Property Name="CodigoPostal" Type="nvarchar" MaxLength="20" />
+		  <Property Name="Fecha_Alta" Type="datetime" Nullable="false" />
           <Property Name="Usu_Alta" Type="varchar" MaxLength="20" Nullable="false" />
           <Property Name="Fecha_Modi" Type="datetime" Nullable="false" />
           <Property Name="Usu_Modi" Type="varchar" MaxLength="20" Nullable="false" />
@@ -683,6 +685,8 @@
           <Property Name="AlturaCalle" Type="String" MaxLength="10" FixedLength="true" Unicode="false" />
           <Property Name="Telefono" Type="String" MaxLength="10" FixedLength="true" Unicode="false" />
           <Property Name="Email" Type="String" MaxLength="50" FixedLength="false" Unicode="true" />
+		  <Property Name="Tipo_Cliente" Type="String" MaxLength="20" FixedLength="false" Unicode="true" Nullable="false" />
+		  <Property Name="CodigoPostal" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />	
           <Property Name="Usu_Alta" Type="String" MaxLength="20" FixedLength="false" Unicode="true" Nullable="false"/>
           <Property Name="Fecha_Alta" Type="DateTime" Nullable="false" Precision="0" />
           <Property Name="Usu_Modi" Type="String" MaxLength="20" FixedLength="false" Unicode="true" Nullable="false"/>
@@ -1326,6 +1330,8 @@
                 <ScalarProperty Name="AlturaCalle" ColumnName="AlturaCalle" />
                 <ScalarProperty Name="Telefono" ColumnName="Telefono" />
                 <ScalarProperty Name="Email" ColumnName="Email" />
+				<ScalarProperty Name="Tipo_Cliente" ColumnName="Tipo_Cliente" />
+				<ScalarProperty Name="CodigoPostal" ColumnName="CodigoPostal" />
                 <ScalarProperty Name="Fecha_Alta" ColumnName="Fecha_Alta" />
                 <ScalarProperty Name="Usu_Alta" ColumnName="Usu_Alta" />
                 <ScalarProperty Name="Fecha_Modi" ColumnName="Fecha_Modi" />

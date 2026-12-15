@@ -28,7 +28,7 @@
         document.body.insertAdjacentHTML('beforeend',
             '<div class="modal fade" id="modalDetalleCliente" tabindex="-1" aria-labelledby="tituloDetalleCliente" aria-hidden="true">' +
             '<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"><div class="modal-content">' +
-            '<div class="modal-header"><h2 class="modal-title h5" id="tituloDetalleCliente">Detalles del cliente</h2>' +
+            '<div class="modal-header"><h2 class="modal-title h5" id="tituloDetalleCliente">Ver detalle del cliente</h2>' +
             '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>' +
             '<div class="modal-body"><dl class="row g-3 mb-0">' +
             campos.map(([clave, titulo]) =>

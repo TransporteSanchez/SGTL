@@ -24,6 +24,20 @@
     let enviando = false;
     let tokenRecupero = '';
     let tokenPendiente = null;
+    let sesionLocalLimpia = limpiarSesionLocal();
+
+    function limpiarSesionLocal() {
+        try {
+            ['token', 'username', 'userRole', 'nombre', 'apellido'].forEach(clave => {
+                localStorage.removeItem(clave);
+            });
+            return true;
+        } catch {
+            SGTL.avisoFormulario(aviso,
+                'No se pudo limpiar la sesión anterior. Revisá que el navegador permita el almacenamiento local.');
+            return false;
+        }
+    }
 
     const validacion = SGTL.validador([
         { id: 'username', requerido: 'Ingresá tu usuario.' },
@@ -382,6 +396,7 @@
             'gestion-choferes.html',
             'gestion-clientes.html',
             'gestion-contenido.html',
+            'gestion-empresa.html',
             'gestion-gruposypermisos.html',
             'gestion-origenes-destinos.html',
             'gestion-proformas.html',
@@ -433,6 +448,12 @@
         ocultarContrasenas();
         if (enviando) return;
         SGTL.avisoFormulario(aviso, '');
+
+        if (!sesionLocalLimpia) {
+            sesionLocalLimpia = limpiarSesionLocal();
+            if (!sesionLocalLimpia) return;
+        }
+
         if (!validacion.validarTodo()) {
             SGTL.revisarFormulario(formulario, aviso);
             return;

@@ -33,7 +33,7 @@
             campo('ncTipoComprobante', 'Tipo de crédito', '<select id="ncTipoComprobante" class="form-select"></select>', 3) +
             campo('ncLetra', 'Letra', '<select id="ncLetra" class="form-select"></select>', 3) +
             campo('ncSucursal', 'Sucursal', '<select id="ncSucursal" class="form-select"></select>', 3) +
-            dato('ncNumeroComprobante', 'N° comprobante', 3) +
+            campo('ncNumeroComprobante', 'N° comprobante', '<input id="ncNumeroComprobante" class="form-control" inputmode="numeric" maxlength="8" readonly>', 3) +
             campo('ncFechaEmision', 'Fecha de emisión', '<input id="ncFechaEmision" class="form-control" placeholder="DD/MM/AAAA">', 4) +
             '<div class="col-md-8"><label class="form-label" for="ncObservaciones">Observaciones</label>' +
             '<input id="ncObservaciones" class="form-control" maxlength="2000" placeholder="Opcional"></div>' +
@@ -43,6 +43,7 @@
             '<i class="bi bi-file-earmark-minus me-1" aria-hidden="true"></i>Anular comprobante</button></div></div></div></div>');
         emision = SGTL.selectorFecha('#ncFechaEmision', { dateFormat: 'Y-m-d', altInput: true, altFormat: 'd/m/Y' });
         validador = SGTL.validador([
+            ConfiguracionFacturacion.reglaNumero('ncNumeroComprobante'),
             { id: 'ncTipoComprobante', requerido: 'Seleccioná un tipo de crédito.' },
             { id: 'ncLetra', requerido: 'Seleccioná una letra.' },
             { id: 'ncSucursal', requerido: 'Seleccioná una sucursal.' },
@@ -180,6 +181,7 @@
         var listo = SGTL.procesando('#btnConfirmarNC', 'Anulando…');
         porId('ncCampos').disabled = true;
         pedir('/comprobantes', 'No se pudo anular el comprobante.', {
+            NumeroManual: ConfiguracionFacturacion.numeroManual('ncNumeroComprobante'),
             ClaveOperacion: operacion.clave, ProformaID: operacion.proformaId, ClienteID: factura.ClienteID, Tipo: tipo,
             Letra: porId('ncLetra').value || null, Sucursal: porId('ncSucursal').value || null, FechaEmision: fechaEmision,
             ComprobanteReferenciaID: factura.FacturaID,

@@ -15,6 +15,7 @@ namespace WebApi_TransporteSanchez.Controllers
         public string SucursalPredeterminada { get; set; }
         public int NumeradorID { get; set; }
         public int UltimoNumero { get; set; }
+        public bool EsManual { get; set; }
     }
 
     internal static class FacturacionComprobantesConfiguracion
@@ -40,16 +41,17 @@ namespace WebApi_TransporteSanchez.Controllers
         public static ConfiguracionEmisionComprobante Obtener(SqlConnection conexion, SqlTransaction transaccion, string tipo, string letra = null)
         {
             const string sql = @"
-SELECT TOP (1) tc.Tipo, t.Descripcion, t.Impacto, tc.LetraPredeterminada, s.Codigo AS SucursalPredeterminada,
-       tc.NumeradorID, n.UltimoNumero
-FROM dbo.FACTURACION_TIPOS_COMPROBANTE tc WITH (UPDLOCK, HOLDLOCK)
-JOIN dbo.TIPOS_COMPROBANTE t ON t.Tipo = tc.Tipo
-JOIN dbo.FACTURACION_NUMERADORES n WITH (UPDLOCK, HOLDLOCK) ON n.Numerador_ID = tc.NumeradorID
-JOIN dbo.FACTURACION_SUCURSALES s ON s.Sucursal_ID = tc.SucursalID
-WHERE tc.Tipo = @tipo AND tc.Activo = 1 AND n.Activo = 1 AND s.Activa = 1
-  AND n.UltimoNumero < 99999999
-  AND (@letra IS NULL OR tc.LetraPredeterminada = @letra)
-ORDER BY tc.LetraPredeterminada;";
+            SELECT TOP (1) tc.Tipo, t.Descripcion, t.Impacto,
+                   tc.LetraPredeterminada, s.Codigo AS SucursalPredeterminada,
+                   tc.NumeradorID, n.UltimoNumero, n.EsManual
+            FROM dbo.FACTURACION_TIPOS_COMPROBANTE tc WITH (UPDLOCK, HOLDLOCK)
+            JOIN dbo.TIPOS_COMPROBANTE t ON t.Tipo = tc.Tipo
+            JOIN dbo.FACTURACION_NUMERADORES n WITH (UPDLOCK, HOLDLOCK) ON n.Numerador_ID = tc.NumeradorID
+            JOIN dbo.FACTURACION_SUCURSALES s ON s.Sucursal_ID = tc.SucursalID
+            WHERE tc.Tipo = @tipo AND tc.Activo = 1 AND n.Activo = 1 AND s.Activa = 1
+            AND (n.EsManual = 1 OR n.UltimoNumero < 99999999)
+            AND (@letra IS NULL OR tc.LetraPredeterminada = @letra)
+            ORDER BY tc.LetraPredeterminada;";
 
             using (var comando = new SqlCommand(sql, conexion, transaccion))
             {
@@ -67,7 +69,8 @@ ORDER BY tc.LetraPredeterminada;";
                         LetraPredeterminada = (string)lector["LetraPredeterminada"],
                         SucursalPredeterminada = (string)lector["SucursalPredeterminada"],
                         NumeradorID = (int)lector["NumeradorID"],
-                        UltimoNumero = (int)lector["UltimoNumero"]
+                        UltimoNumero = (int)lector["UltimoNumero"],
+                        EsManual = (bool)lector["EsManual"]
                     };
                 }
             }
@@ -97,6 +100,117 @@ ORDER BY tc.LetraPredeterminada;";
                 if ((int)comando.ExecuteScalar() != 1)
                     throw new InvalidOperationException("La sucursal seleccionada no está activa en Facturación > Gestionar tipos de comprobante.");
             }
+        }
+
+        public static int AsignarNumero(
+            SqlConnection conexion,
+            SqlTransaction transaccion,
+            ConfiguracionEmisionComprobante configuracion,
+            string letra,
+            string sucursal,
+            int? numeroManual)
+        {
+            if (configuracion.EsManual
+                && (!numeroManual.HasValue
+                    || numeroManual.Value < 1
+                    || numeroManual.Value > 99999999))
+            {
+                throw new InvalidOperationException(
+                    "Ingresá un número de comprobante entre 1 y 99999999.");
+            }
+
+            if (!configuracion.EsManual && numeroManual.HasValue)
+            {
+                throw new InvalidOperationException(
+                    "El numerador es automático. Volvé a seleccionar el tipo de comprobante.");
+            }
+
+            int correlativo;
+
+            if (configuracion.EsManual)
+            {
+                correlativo = numeroManual.Value;
+
+                using (var comando = new SqlCommand(@"
+                      UPDATE dbo.FACTURACION_NUMERADORES WITH (UPDLOCK, HOLDLOCK)
+                      SET UltimoNumero = CASE
+                      WHEN UltimoNumero < @numero THEN @numero
+                      ELSE UltimoNumero
+                      END
+                      OUTPUT INSERTED.UltimoNumero
+                      WHERE Numerador_ID = @id AND Activo = 1 AND EsManual = 1;",
+                    conexion, transaccion))
+                {
+                    comando.Parameters.Add("@id", SqlDbType.Int).Value =
+                        configuracion.NumeradorID;
+
+                    comando.Parameters.Add("@numero", SqlDbType.Int).Value =
+                        correlativo;
+
+                    if (comando.ExecuteScalar() == null)
+                    {
+                        throw new InvalidOperationException(
+                            "La configuración del numerador cambió. Volvé a seleccionar el tipo de comprobante.");
+                    }
+                }
+            }
+            else
+            {
+                using (var comando = new SqlCommand(@"
+                      UPDATE dbo.FACTURACION_NUMERADORES WITH (UPDLOCK, HOLDLOCK)
+                      SET UltimoNumero = UltimoNumero + 1
+                      OUTPUT INSERTED.UltimoNumero
+                      WHERE Numerador_ID = @id
+                      AND Activo = 1
+                      AND EsManual = 0
+                      AND UltimoNumero < 99999999;",
+                    conexion, transaccion))
+                {
+                    comando.Parameters.Add("@id", SqlDbType.Int).Value =
+                        configuracion.NumeradorID;
+
+                    var valor = comando.ExecuteScalar();
+
+                    if (valor == null)
+                    {
+                        throw new InvalidOperationException(
+                            "El numerador no está disponible o está agotado. Revisá la configuración de facturación.");
+                    }
+
+                    correlativo = Convert.ToInt32(
+                        valor, CultureInfo.InvariantCulture);
+                }
+            }
+
+            using (var comando = new SqlCommand(@"
+                  SELECT TOP (1) 1
+                  FROM dbo.COMPROBANTES WITH (UPDLOCK, HOLDLOCK)
+                  WHERE Tipo = @tipo
+                  AND Letra = @letra
+                  AND Sucursal = @sucursal
+                  AND NumeroCorrelativo = @numero;",
+                conexion, transaccion))
+            {
+                comando.Parameters.Add("@tipo", SqlDbType.VarChar).Value =
+                    configuracion.Tipo;
+
+                comando.Parameters.Add("@letra", SqlDbType.Char).Value =
+                    letra;
+
+                comando.Parameters.Add("@sucursal", SqlDbType.VarChar).Value =
+                    sucursal;
+
+                comando.Parameters.Add("@numero", SqlDbType.Int).Value =
+                    correlativo;
+
+                if (comando.ExecuteScalar() != null)
+                {
+                    throw new InvalidOperationException(
+                        "Ya existe un comprobante con ese tipo, letra, sucursal y número. Revisá el número o la configuración del numerador.");
+                }
+            }
+
+            return correlativo;
         }
 
         public static string NumeroVisible(int numero)

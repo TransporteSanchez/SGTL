@@ -138,7 +138,7 @@
                                                 </button>
                                             </th>
                                             <th scope="col" class="text-center">Estado</th>
-                                            <th scope="col" class="text-center">Acciones</th>
+                                            <th scope="col">Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody id="filasUsuarios"></tbody>
@@ -177,8 +177,7 @@
                                 <label for="usuarioNombre" class="form-label">
                                     Nombre <span class="text-danger">*</span>
                                 </label>
-                                <input id="usuarioNombre" class="form-control" maxlength="50"
-                                    autocomplete="given-name">
+                                <input id="usuarioNombre" class="form-control" maxlength="50" autocomplete="given-name">
                             </div>
 
                             <div class="col-12 col-md-6">
@@ -200,9 +199,11 @@
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <label for="usuarioEmail" class="form-label">E-mail</label>
+                                <label for="usuarioEmail" class="form-label">
+                                    E-mail <span class="text-danger" aria-hidden="true">*</span>
+                                </label>
                                 <input id="usuarioEmail" type="email" class="form-control" maxlength="254"
-                                    autocomplete="email">
+                                    autocomplete="email" required>
                                 <div class="form-text">Se usa para recuperar el acceso.</div>
                             </div>
 
@@ -214,6 +215,7 @@
                                     De 8 a 20 caracteres, con al menos una letra y un número.
                                 </div>
                             </div>
+
                             <div class="col-12 col-md-6">
                                 <label for="usuarioRol" class="form-label">
                                     Rol <span class="text-danger">*</span>

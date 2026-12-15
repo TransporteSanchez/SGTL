@@ -94,10 +94,14 @@
     function accionesTipo(tipo) {
         var accionEstado = tipo.Activo ? 'inactivar' : 'activar';
         var botones = [
-            SGTL.botonFila('editar', { id: tipo.FactTipoID, deshabilitado: tipo.EsElectronico,
-                motivo: 'No se puede editar el tipo de comprobante: es electrónico' }),
-            SGTL.botonFila(accionEstado, { id: tipo.FactTipoID, deshabilitado: tipo.EsElectronico,
-                motivo: 'No se puede ' + accionEstado + ' el tipo de comprobante: es electrónico' })
+            SGTL.botonFila('editar', {
+                id: tipo.FactTipoID, deshabilitado: tipo.EsElectronico,
+                motivo: 'No se puede editar el tipo de comprobante: es electrónico'
+            }),
+            SGTL.botonFila(accionEstado, {
+                id: tipo.FactTipoID, deshabilitado: tipo.EsElectronico,
+                motivo: 'No se puede ' + accionEstado + ' el tipo de comprobante: es electrónico'
+            })
         ];
         if (tipo.PuedeEliminar) botones.push(SGTL.botonFila('eliminar', { id: tipo.FactTipoID }));
         return SGTL.accionesFila(botones);
@@ -196,6 +200,7 @@
         porId('numeradorTitulo').textContent = numerador ? 'Editar numerador' : 'Registrar numerador';
         porId('numeradorNombre').value = numerador ? numerador.Nombre : '';
         porId('numeradorUltimo').value = numerador ? numerador.UltimoNumero : '0';
+        porId('numeradorEsManual').checked = !!(numerador && numerador.EsManual);
         SGTL.modal('#numeradorModal', 'show');
     }
 
@@ -204,7 +209,7 @@
         validarNumerador.validarTodo();
         if (!SGTL.revisarFormulario('#numeradorForm', '#numeradorAviso')) return;
         var listo = SGTL.procesando(evento.submitter);
-        var cuerpo = { Nombre: porId('numeradorNombre').value.trim(), UltimoNumero: Number(porId('numeradorUltimo').value) };
+        var cuerpo = { Nombre: porId('numeradorNombre').value.trim(), UltimoNumero: Number(porId('numeradorUltimo').value), EsManual: porId('numeradorEsManual').checked };
         var pedido;
         if (numeradorEditado) {
             cuerpo.UltimoNumeroLeido = numeradorEditado.UltimoNumero;

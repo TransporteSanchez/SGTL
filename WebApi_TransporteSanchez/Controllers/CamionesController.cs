@@ -11,7 +11,7 @@ using WebApi_TransporteSanchez.Security;
 
 namespace WebApi_TransporteSanchez.Controllers
 {
-    public class CamionesController : ApiController
+    public class CamionesController : ControladorAdministracion
     {
         public class CamionDTO
         {
@@ -249,8 +249,7 @@ namespace WebApi_TransporteSanchez.Controllers
                             });
                         }
 
-                        var usuario = db.UsuarioAuditoria;
-                        usuario = usuario.Length > 20 ? usuario.Substring(0, 20) : usuario;
+                        var usuario = UsuarioRegistro;
                         var ahora = DateTime.UtcNow;
 
                         var camion = new CAMIONES
@@ -328,8 +327,7 @@ namespace WebApi_TransporteSanchez.Controllers
                             });
                         }
 
-                        var usuario = db.UsuarioAuditoria;
-                        usuario = usuario.Length > 20 ? usuario.Substring(0, 20) : usuario;
+                        var usuario = UsuarioRegistro;
 
                         camion.Dominio = camionDto.Dominio;
                         camion.Marca = camionDto.Marca;
@@ -423,11 +421,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                         camion.EstadoCamion = "Eliminado";
                         camion.Fecha_Modi = DateTime.UtcNow;
-
-                        var nombre = db.UsuarioAuditoria;
-                        camion.Usu_Modi = nombre.Length > 20
-                            ? nombre.Substring(0, 20)
-                            : nombre;
+                        camion.Usu_Modi = UsuarioRegistro;
 
                         db.Configuration.ValidateOnSaveEnabled = false;
                         db.SaveChanges();
@@ -464,13 +458,6 @@ namespace WebApi_TransporteSanchez.Controllers
                 !estados.Contains(entrada.EstadoAnterior))
             {
                 return BadRequest("Indicá un estado válido para el camión.");
-            }
-
-            var usuario = SesionSegura.Usuario(Request);
-
-            if (usuario == null)
-            {
-                return Unauthorized();
             }
 
             try
@@ -512,14 +499,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                         camion.EstadoCamion = entrada.EstadoCamion;
                         camion.Fecha_Modi = DateTime.UtcNow;
-
-                        var nombre = usuario.Nombre_Usuario;
-
-                        camion.Usu_Modi = nombre.Length > 20
-                            ? nombre.Substring(0, 20)
-                            : nombre;
-
-                        db.UsuarioAuditoria = nombre;
+                        camion.Usu_Modi = UsuarioRegistro;
                         db.SaveChanges();
                         tx.Commit();
 

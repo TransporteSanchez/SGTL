@@ -30,7 +30,7 @@
             campo('facTipoComprobante', 'Tipo de comprobante', '<select id="facTipoComprobante" class="form-select"></select>', 3) +
             campo('facLetra', 'Letra', '<select id="facLetra" class="form-select"></select>', 3) +
             campo('facSucursal', 'Sucursal', '<select id="facSucursal" class="form-select"></select>', 3) +
-            dato('facNumeroComprobante', 'N° comprobante', 3) +
+            campo('facNumeroComprobante', 'N° comprobante', '<input id="facNumeroComprobante" class="form-control" inputmode="numeric" maxlength="8" readonly>', 3) +
             dato('facTotal', 'Total del comprobante', 4, ' text-end fw-bold') +
             campo('facFechaEmision', 'Fecha de emisión', '<input id="facFechaEmision" class="form-control" placeholder="DD/MM/AAAA">', 4) +
             campo('facFechaVencimiento', 'Fecha de vencimiento', '<input id="facFechaVencimiento" class="form-control" placeholder="DD/MM/AAAA">', 4) +
@@ -44,6 +44,7 @@
         emision = SGTL.selectorFecha('#facFechaEmision', Object.assign({ onChange: proponerVencimiento }, opciones));
         vencimiento = SGTL.selectorFecha('#facFechaVencimiento', Object.assign({ onChange: function () { actual.vencimientoEditado = true; } }, opciones));
         validador = SGTL.validador([
+            ConfiguracionFacturacion.reglaNumero('facNumeroComprobante'),
             { id: 'facTipoComprobante', requerido: 'Seleccioná un tipo de comprobante.' },
             { id: 'facLetra', requerido: 'Seleccioná una letra.' },
             { id: 'facSucursal', requerido: 'Seleccioná una sucursal.' },
@@ -219,7 +220,8 @@
         pedir('/facturas/desde-proforma/' + operacion.proformaId, 'No se pudo emitir el comprobante.', {
             Tipo: porId('facTipoComprobante').value, ClaveOperacion: operacion.clave, VersionProforma: operacion.version,
             FechaEmision: fechaEmision, FechaVencimiento: fechaVencimiento, Letra: porId('facLetra').value || null,
-            Sucursal: porId('facSucursal').value || null, Observaciones: porId('facObservaciones').value.trim() || null
+            Sucursal: porId('facSucursal').value || null, Observaciones: porId('facObservaciones').value.trim() || null,
+            NumeroManual: ConfiguracionFacturacion.numeroManual('facNumeroComprobante')
         }).then(function (factura) {
             listo();
             mostrarResultado(factura);

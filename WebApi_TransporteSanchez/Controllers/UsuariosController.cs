@@ -25,6 +25,14 @@ namespace WebApi_TransporteSanchez.Controllers
             public long? VersionSesion { get; set; }
         }
 
+        public sealed class ChoferUsuarioVista
+        {
+            public int Chofer_ID { get; set; }
+            public string Nombre { get; set; }
+            public string Apellido { get; set; }
+            public string DNI { get; set; }
+        }
+
         public sealed class UsuarioAuditoria
         {
             public int Usuario_ID { get; set; }
@@ -242,6 +250,16 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 var usuario = db.Set<USUARIOS>().Where(u => u.Usuario_ID == id && u.EstadoUsuario != "Eliminado").Select(u => new { u.EstadoUsuario, u.Rol }).SingleOrDefault();
                 if (usuario == null) return NotFound();
+                var chofer = PermisosAdministracion.Iguales(usuario.Rol, "chofer")
+                   ? db.Database.SqlQuery<ChoferUsuarioVista>(
+                          @"SELECT c.Chofer_ID, c.Nombre, c.Apellido, c.DNI
+                          FROM dbo.USUARIOS u
+                          INNER JOIN dbo.CHOFERES c
+                              ON c.Chofer_ID = u.ChoferID
+                          WHERE u.Usuario_ID = @p0",
+                     id
+                   ).SingleOrDefault()
+                   : null;
                 var grupos = (from gu in db.Set<GRUPOS_USUARIOS>()
                               join g in db.Set<GRUPOS>() on gu.GrupoID equals g.Grupo_ID
                               where gu.UsuarioID == id
@@ -255,6 +273,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 return Ok(new
                 {
                     usuario.EstadoUsuario,
+                    Chofer = chofer,
                     GrupoIds = grupos.Select(g => g.Grupo_ID).ToList(),
                     Grupos = grupos.Where(g => usaGrupos).OrderBy(g => g.Grupo_Nombre).Select(g => new
                     {
@@ -277,6 +296,7 @@ namespace WebApi_TransporteSanchez.Controllers
             entrada.EstadoUsuario = (entrada.EstadoUsuario ?? "Activo").Trim();
             if (new[] { entrada.Nombre, entrada.Apellido, entrada.Nombre_Usuario }.Any(v => v.Length == 0 || v.Length > 50))
                 return "Completá el nombre, el apellido y el usuario, con hasta 50 caracteres cada uno.";
+            if (string.IsNullOrWhiteSpace(entrada.Email)) return "Completá el e-mail.";
             if (!RolesPermitidos.Contains(entrada.Rol)) return "Seleccioná un rol válido.";
             if (!EstadosPermitidos.Contains(entrada.EstadoUsuario)) return "Seleccioná un estado válido.";
             string error;
@@ -483,12 +503,10 @@ namespace WebApi_TransporteSanchez.Controllers
                     if (actual == null) return Unauthorized();
                     if (!ClavesSeguras.Verificar(entrada.ContrasenaActual, actual.Clave))
                         return Error(HttpStatusCode.BadRequest, "La contraseña actual es incorrecta.");
-                    var anteriores = ObtenerValoresAuditoria(db, actual.Usuario_ID);
                     db.Database.ExecuteSqlCommand(@"UPDATE dbo.USUARIOS SET Contraseña=@p0, VersionSesion=VersionSesion+1,
                         Fecha_Modi=" + HoraArgentina.Sql + @", Usu_Modi=@p1 WHERE Usuario_ID=@p2", ClavesSeguras.Crear(entrada.ContrasenaNueva), UsuarioRegistro, actual.Usuario_ID);
-                    var nuevos = ObtenerValoresAuditoria(db, actual.Usuario_ID);
                     tx.Commit();
-                    Auditar("USUARIOS", "UPDATE", actual.Usuario_ID, anteriores, nuevos);
+                    Auditar("USUARIOS", "CAMBIO_CONTRASENA", actual.Usuario_ID, valoresNuevos: new{Nombre_Usuario = actual.Nombre_Usuario, ContrasenaCambiada = true});
                     return Ok(new { message = "Contraseña actualizada. Volvé a iniciar sesión." });
                 }
             });

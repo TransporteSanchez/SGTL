@@ -81,6 +81,6 @@
     var POR_ID = {};
     CATALOGO.forEach(function (tablero) { POR_ID[tablero.id] = tablero; });
 
-    var INICIO = ['recorridos', 'rechazos', 'provincias', 'kmcamionmes', 'ingresoscamionmes', 'kmchofermes', 'facturacionmes'];
+    var INICIO = ['kpifacturado', 'topclientes', 'pendientefacturar', 'delviajecobro', 'recorridosingreso', 'embudopresupuestos', 'recorridos', 'rechazos', 'provincias', 'kmcamionmes', 'ingresoscamionmes', 'kmchofermes', 'facturacionmes'];
     window.SGTLTableros = { TEMAS: TEMAS, CATALOGO: CATALOGO, POR_ID: POR_ID, INICIO: INICIO };
 })();

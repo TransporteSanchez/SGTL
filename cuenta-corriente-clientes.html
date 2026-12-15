@@ -168,7 +168,7 @@
                         <div class="col-md-3" id="cmpTipoFijoGrupo"><div class="sgtl-dato mb-0"><span class="sgtl-dato-etiqueta">Tipo de comprobante</span><span id="cmpTipoComprobante" class="sgtl-dato-valor" aria-live="polite"></span></div></div>
                         <div class="col-md-3"><label class="form-label" for="cmpLetra">Letra</label><select id="cmpLetra" class="form-select"></select></div>
                         <div class="col-md-3"><label class="form-label" for="cmpSucursal">Sucursal</label><select id="cmpSucursal" class="form-select"></select></div>
-                        <div class="col-md-3"><label class="form-label" for="cmpNumeroComprobante">N° comprobante</label><input id="cmpNumeroComprobante" class="form-control" readonly></div>
+                        <div class="col-md-3"><label class="form-label" for="cmpNumeroComprobante">N° comprobante</label><input id="cmpNumeroComprobante" class="form-control" inputmode="numeric" maxlength="8" readonly><div class="invalid-feedback"></div></div>
                         <div class="col-12 d-none" id="cmpReferenciaGrupo">
                             <label class="form-label" for="cmpReferencia">Comprobante interno relacionado</label>
                             <select id="cmpReferencia" class="form-select"></select>
@@ -278,7 +278,7 @@
                         <div class="col-md-3"><div class="sgtl-dato mb-0"><span class="sgtl-dato-etiqueta">Tipo de comprobante</span><span id="reciboTipoComprobante" class="sgtl-dato-valor" aria-live="polite"></span></div></div>
                         <div class="col-md-3"><label class="form-label" for="reciboLetra">Letra</label><select id="reciboLetra" class="form-select"></select></div>
                         <div class="col-md-3"><label class="form-label" for="reciboSucursal">Sucursal</label><select id="reciboSucursal" class="form-select"></select></div>
-                        <div class="col-md-3"><label class="form-label" for="reciboNumeroComprobante">N° comprobante</label><input id="reciboNumeroComprobante" class="form-control" readonly></div>
+                        <div class="col-md-3"><label class="form-label" for="reciboNumeroComprobante">N° comprobante</label><input id="reciboNumeroComprobante" class="form-control" inputmode="numeric" maxlength="8" readonly><div class="invalid-feedback"></div></div>
                         <div class="col-md-4"><label class="form-label" for="reciboFormaPago">Forma</label><select id="reciboFormaPago" class="form-select"><option>Transferencia</option><option>Efectivo</option><option>Cheque</option><option>Otro</option></select></div>
                         <div class="col-md-4"><label class="form-label" for="reciboReferencia">Referencia <span class="text-danger" id="reciboReferenciaObligatoria">*</span></label><input id="reciboReferencia" class="form-control"></div>
                         <div class="col-md-4"><label class="form-label" for="reciboFormaImporte">Importe <span class="text-danger">*</span></label><input id="reciboFormaImporte" type="text" inputmode="decimal" class="form-control text-end" value="0,00"></div>

@@ -426,3 +426,10 @@ body.dash-ampliacion-activa {
     height: 50dvh;
     min-height: 16rem;
 }
+
+@media (max-width: 767.98px) {
+    .dash-barra-periodo {
+        position: static;
+        top: auto;
+    }
+}

@@ -38,7 +38,8 @@
                     <div class="card rounded">
                         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
                             <div>
-                                <h1 id="tituloClientes" class="card-title h5 mb-1"><i class="bi bi-person-workspace me-2" aria-hidden="true"></i>Listar clientes</h1>
+                                <h1 id="tituloClientes" class="card-title h5 mb-1"><i
+                                        class="bi bi-person-workspace me-2" aria-hidden="true"></i>Listar clientes</h1>
                                 <p class="text-muted mb-0">Datos y estado de cada cliente.</p>
                             </div>
                             <button type="button" id="btnDescargarClientes" class="btn btn-secondary"
@@ -72,8 +73,10 @@
                                     </div>
                                     <div class="col-12 col-md-6 col-lg-3">
                                         <label for="fechaRango" class="form-label">Fecha de alta</label>
-                                        <input type="text" id="fechaRango" class="form-control" placeholder="DD/MM/AAAA"
-                                            autocomplete="off">
+                                        <input type="text" id="fechaRango" class="form-control"
+                                            placeholder="DD/MM/AAAA - DD/MM/AAAA" autocomplete="off"
+                                            aria-describedby="ayudaFechaRango">
+                                        <div id="ayudaFechaRango" class="form-text">Desde y hasta</div>
                                     </div>
                                 </div>
                                 <div class="d-flex justify-content-end">
@@ -90,7 +93,7 @@
                                             <th scope="col">CUIT</th>
                                             <th scope="col" class="text-center">Fecha de alta</th>
                                             <th scope="col" class="text-center">Estado</th>
-                                            <th scope="col" class="text-center">Acciones</th>
+                                            <th scope="col">Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody id="filasClientes"></tbody>
@@ -181,7 +184,7 @@
                     '<td class="text-nowrap">' + SGTL.escapar(formatearCUIT(registro.CUIT_Cliente)) + '</td>' +
                     '<td class="text-center text-nowrap">' + SGTL.fecha(registro.Fecha_Alta) + '</td>' +
                     '<td class="text-center">' + (estado ? SGTL.estado(estado) : '—') + '</td>' +
-                    '<td class="text-center">' + SGTL.accionesFila([
+                    '<td>' + SGTL.accionesFila([
                         SGTL.botonFila('ver', { id: registro.Cliente_ID })
                     ]) + '</td></tr>';
             }
@@ -316,7 +319,7 @@
             }
 
             if (typeof window.loadHeader === 'function') {
-                window.loadHeader().catch(() => console.warn('No se pudo cargar el encabezado.'));
+                window.loadHeader().catch(() => SGTL.toastError('No se pudo cargar el encabezado.'));
             }
             if (typeof window.loadFooter === 'function') window.loadFooter();
 
@@ -352,7 +355,6 @@
                 document.getElementById('cargandoApariencia').remove();
                 document.getElementById('app').classList.remove('d-none');
             }).catch(error => {
-                console.warn('No se pudo cargar la apariencia de SGTL.', error);
                 document.getElementById('cargandoApariencia').textContent =
                     'No se pudo cargar la apariencia. Recargá la página para volver a intentar.';
             });
@@ -362,11 +364,12 @@
                 SGTL.limpiarError(cuitFiltro);
             });
             estadoFiltro.addEventListener('change', () => buscarClientes());
-            SGTL.rangoFechas(fechaFiltro, {
+            const calendarioFechas = SGTL.rangoFechas(fechaFiltro, {
                 onChange: fechas => {
                     if (fechas.length === 2) buscarClientes();
                 }
             });
+            calendarioFechas?.altInput?.setAttribute('aria-describedby', 'ayudaFechaRango');
             SGTL.filtros([cuitFiltro, razonFiltro, estadoFiltro, fechaFiltro], () => buscarClientes());
             document.getElementById('busquedaClienteForm').addEventListener('submit', function (evento) {
                 evento.preventDefault();
