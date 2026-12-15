@@ -484,7 +484,7 @@ function abrirProforma(id, soloLectura) {
         setVal('p_tiposervicio', p.TipoServicio); setVal('p_origen', p.Origen); setVal('p_destino', p.Destino);
         setVal('p_tipocarga', p.TipoCarga); setVal('p_fcarga', p.FechaCarga ? p.FechaCarga.substring(0, 10) : ''); setVal('p_fentrega', p.FechaEntrega ? p.FechaEntrega.substring(0, 10) : '');
         setVal('p_peso', p.Peso); setVal('p_volumen', p.Volumen); setVal('p_bultos', p.Bultos); setVal('p_vehiculo', p.VehiculoRequerido); setVal('p_obslog', p.ObsLogisticas);
-        setVal('p_formapago', p.FormaPago); setVal('p_plazopago', p.PlazoPago); setVal('p_validez', p.Validez);
+        SGTL.elegirOpcion('#p_formapago', p.FormaPago); SGTL.elegirOpcion('#p_plazopago', p.PlazoPago); SGTL.elegirOpcion('#p_validez', p.Validez);
         setVal('p_observaciones', p.Observaciones || [p.ObsComerciales, p.CondParticulares].filter(Boolean).join('\n'));
         setVal('p_otros', p.OtrosImpuestos != null ? p.OtrosImpuestos : 0);
         (p.Detalle || []).forEach(function (l) { agregarLinea(l); });

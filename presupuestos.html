@@ -336,13 +336,33 @@
                             <section class="sgtl-bloque">
                                 <div class="sgtl-bloque-titulo">Condiciones del presupuesto</div>
                                 <div class="row g-3">
-                                    <div class="col-12 col-md-6">
+                                    <div class="col-12 col-md-4">
                                         <label for="validezPresupuesto" class="form-label">Validez</label>
-                                        <input id="validezPresupuesto" type="text" class="form-control">
+                                        <select id="validezPresupuesto" class="form-select">
+                                            <option value="">Seleccioná una validez</option>
+                                            <option>7 días</option>
+                                            <option>15 días</option>
+                                            <option>30 días</option>
+                                        </select>
                                     </div>
-                                    <div class="col-12 col-md-6">
-                                        <label for="pagoPresupuesto" class="form-label">Forma y plazo de pago</label>
-                                        <input id="pagoPresupuesto" type="text" class="form-control">
+                                    <div class="col-12 col-md-4">
+                                        <label for="formaPagoPresupuesto" class="form-label">Forma de pago</label>
+                                        <select id="formaPagoPresupuesto" class="form-select">
+                                            <option value="">Seleccioná una forma de pago</option>
+                                            <option>Transferencia</option>
+                                            <option>Efectivo</option>
+                                            <option>Cheque</option>
+                                            <option>Otro</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label for="plazoPagoPresupuesto" class="form-label">Plazo de pago</label>
+                                        <select id="plazoPagoPresupuesto" class="form-select">
+                                            <option value="">Seleccioná un plazo</option>
+                                            <option>Contado</option>
+                                            <option>15 días</option>
+                                            <option>30 días</option>
+                                        </select>
                                     </div>
                                     <div class="col-12">
                                         <label for="condicionesPresupuesto" class="form-label">Condiciones y

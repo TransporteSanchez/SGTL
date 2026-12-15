@@ -711,8 +711,6 @@
                 camionPresupuesto: p.camionId,
                 choferPresupuesto: p.choferId,
                 emailPresupuesto: p.email,
-                validezPresupuesto: p.validez,
-                pagoPresupuesto: p.pago,
                 condicionesPresupuesto: p.condiciones
             };
 
@@ -721,6 +719,10 @@
                     ? ''
                     : String(campos[id]);
             });
+
+            SGTL.elegirOpcion('#validezPresupuesto', p.validez);
+            SGTL.elegirOpcion('#formaPagoPresupuesto', p.formaPago || p.pago);
+            SGTL.elegirOpcion('#plazoPagoPresupuesto', p.plazoPago);
 
             el('formPresupuesto').elements.tipoTarifaPresupuesto.value =
                 p.tipoTarifa;
@@ -878,8 +880,9 @@
             ErrorGoogle: manual ? errorGoogle : null,
             TipoTarifa: tipoTarifa(),
             Email: el('emailPresupuesto').value.trim() || null,
-            Validez: el('validezPresupuesto').value.trim(),
-            Pago: el('pagoPresupuesto').value.trim(),
+            Validez: el('validezPresupuesto').value,
+            FormaPago: el('formaPagoPresupuesto').value,
+            PlazoPago: el('plazoPagoPresupuesto').value,
             Condiciones: el('condicionesPresupuesto').value.trim(),
             Version: id ? versionPresupuesto : null
         };
@@ -1009,7 +1012,8 @@
             ]) +
             bloqueDetalle('Condiciones comerciales', [
                 datoDetalle('Validez', p.validez),
-                datoDetalle('Forma y plazo de pago', p.pago),
+                datoDetalle('Forma de pago', p.formaPago || p.pago),
+                datoDetalle('Plazo de pago', p.plazoPago),
                 datoDetalle('Condiciones y observaciones', p.condiciones, true)
             ], true);
 

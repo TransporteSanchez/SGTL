@@ -957,6 +957,19 @@
         avisoFormulario(aviso, '');
     }
 
+    function elegirOpcion(objetivo, valor) {
+        var lista = elemento(objetivo);
+        if (!lista) return;
+        valor = valor == null ? '' : String(valor);
+        // Lo cargado antes de que fuera una lista se sigue viendo, pero no se puede volver a elegir.
+        if (!Array.from(lista.options).some(function (opcion) { return opcion.value === valor; })) {
+            var anterior = new Option(valor, valor);
+            anterior.hidden = true;
+            lista.add(anterior);
+        }
+        lista.value = valor;
+    }
+
     function validador(reglas) {
         function campoDe(regla) {
             return document.getElementById(regla.id);
@@ -1126,6 +1139,7 @@
         avisoFormulario: avisoFormulario,
         revisarFormulario: revisarFormulario,
         reiniciarFormulario: reiniciarFormulario,
+        elegirOpcion: elegirOpcion,
         validador: validador,
         cambiosSinGuardar: cambiosSinGuardar,
         textoRegistro: textoRegistro,

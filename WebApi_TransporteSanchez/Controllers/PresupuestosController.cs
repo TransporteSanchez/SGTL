@@ -101,7 +101,8 @@ namespace WebApi_TransporteSanchez.Controllers
             public string Email { get; set; }
 
             public string Validez { get; set; }
-            public string Pago { get; set; }
+            public string FormaPago { get; set; }
+            public string PlazoPago { get; set; }
             public string Condiciones { get; set; }
             public string Version { get; set; }
 
@@ -770,7 +771,8 @@ namespace WebApi_TransporteSanchez.Controllers
                 ["tipoTarifa"] = e.TipoTarifa,
                 ["email"] = Texto(e.Email),
                 ["validez"] = Texto(e.Validez),
-                ["pago"] = Texto(e.Pago),
+                ["formaPago"] = Texto(e.FormaPago),
+                ["plazoPago"] = Texto(e.PlazoPago),
                 ["condiciones"] = Texto(e.Condiciones),
                 ["tiempo"] = horas > 0
                     ? horas + " h" +

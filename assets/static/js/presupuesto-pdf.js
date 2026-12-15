@@ -134,10 +134,11 @@
         escribir(importe, derecha - 5, y + 11, tamanioImporte, true, { align: 'right' });
         y += 26;
 
-        if (texto(p.validez) || texto(p.pago) || texto(p.condiciones)) {
+        if (texto(p.validez) || texto(p.formaPago || p.pago) || texto(p.plazoPago) || texto(p.condiciones)) {
             seccion('Condiciones comerciales');
             dato('Validez', p.validez);
-            dato('Forma y plazo de pago', p.pago);
+            dato('Forma de pago', p.formaPago || p.pago);
+            dato('Plazo de pago', p.plazoPago);
             dato('Condiciones y observaciones', p.condiciones);
         }
 

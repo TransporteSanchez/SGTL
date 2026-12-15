@@ -69,7 +69,8 @@
         return datos([
             dato('Emisión', SGTL.fecha(proforma.FechaEmision)),
             dato('Validez', SGTL.escapar(proforma.Validez)),
-            dato('Forma de pago', SGTL.escapar(proforma.FormaPago), true),
+            dato('Forma de pago', SGTL.escapar(proforma.FormaPago)),
+            dato('Plazo de pago', SGTL.escapar(proforma.PlazoPago)),
             dato('Observaciones', SGTL.escapar(proforma.Observaciones), true)
         ]);
     }
