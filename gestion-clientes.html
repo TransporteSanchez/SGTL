@@ -191,7 +191,11 @@
                         registro.EstadoCliente ? 'inactivar' : 'activar', { id }
                     ));
                 }
-                acciones.push(SGTL.botonFila('eliminar', { id }));
+                acciones.push(SGTL.botonFila('eliminar', {
+                    id,
+                    deshabilitado: registro.EstadoCliente,
+                    motivo: 'Para eliminar el cliente, primero tenés que inactivarlo.'
+                }));
 
                 return '<tr>' +
                     '<td>' + SGTL.escapar(registro.RazonSocial || registro.Razon_Social) + '</td>' +

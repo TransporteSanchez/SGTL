@@ -176,7 +176,7 @@ namespace WebApi_TransporteSanchez.Controllers
             const string sql = @"
             WITH Filtrados AS (SELECT Cliente_ID, Razon_Social AS RazonSocial, CUIT_Cliente, Fecha_Alta, ISNULL(EstadoCliente, CONVERT(bit, 0)) AS EstadoCliente
             FROM dbo.CLIENTES
-            WHERE (@cuit = '' OR CHARINDEX(@cuit, CUIT_Cliente) > 0)
+            WHERE Eliminado = 0 AND (@cuit = '' OR CHARINDEX(@cuit, CUIT_Cliente) > 0)
             AND (@razon = '' OR CHARINDEX(@razon, Razon_Social) > 0)
             AND (@desde IS NULL OR Fecha_Alta >= @desde)
             AND (@hasta IS NULL OR Fecha_Alta < @hasta)
@@ -230,7 +230,7 @@ namespace WebApi_TransporteSanchez.Controllers
 
                 using (var db = new SGTLAuditContext(conexion))
                 {
-                    var clientes = db.Database.SqlQuery<ClienteFormulario>(SqlClientes).ToList();
+                    var clientes = db.Database.SqlQuery<ClienteFormulario>(SqlClientes + " WHERE Eliminado = 0").ToList();
 
                     if (!clientes.Any())
                         return NotFound();
@@ -294,8 +294,7 @@ namespace WebApi_TransporteSanchez.Controllers
                 using (var db = new SGTLAuditContext(connectionString))
                 using (var transaccion = db.Database.BeginTransaction(IsolationLevel.Serializable))
                 {
-                    var clienteExistente = db.Set<CLIENTES>().FirstOrDefault(c => c.CUIT_Cliente == cuitNormalizado);
-                    if (clienteExistente != null)
+                    if (CuitEnUso(db, cuitNormalizado))
                     {
                         return Content(HttpStatusCode.BadRequest, new
                         {
@@ -382,15 +381,12 @@ namespace WebApi_TransporteSanchez.Controllers
                 {
                     CLIENTES oitem = db.Set<CLIENTES>().Find(id);
 
-                    if (oitem == null)
+                    if (oitem == null || EstaEliminado(db, id))
                     {
                         return NotFound();
                     }
 
-                    var cuitEnUso = db.Set<CLIENTES>().Any(c =>
-                    c.Cliente_ID != id && c.CUIT_Cliente == cuitNormalizado);
-
-                    if (cuitEnUso)
+                    if (CuitEnUso(db, cuitNormalizado, id))
                         return BadRequest("El CUIT ya está registrado por otro cliente.");
 
                     oitem.Razon_Social = value.Razon_Social;
@@ -493,7 +489,7 @@ namespace WebApi_TransporteSanchez.Controllers
                     const string sql = @"
                     UPDATE dbo.CLIENTES
                     SET EstadoCliente = @activo, Fecha_Modi = " + HoraArgentina.Sql + @", Usu_Modi = LEFT(@usuario, 20)
-                    WHERE Cliente_ID = @id AND (EstadoCliente IS NULL OR EstadoCliente <> @activo);
+                    WHERE Cliente_ID = @id AND Eliminado = 0 AND (EstadoCliente IS NULL OR EstadoCliente <> @activo);
                     SET @filas = @@ROWCOUNT;";
                     var filas = new SqlParameter("@filas", SqlDbType.Int) { Direction = ParameterDirection.Output };
                     await db.Database.ExecuteSqlCommandAsync(sql, ct,
@@ -504,7 +500,8 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     if ((int)filas.Value == 0)
                     {
-                        if (!await db.Set<CLIENTES>().AnyAsync(c => c.Cliente_ID == id, ct))
+                        if (await db.Database.SqlQuery<int>("SELECT COUNT(*) FROM dbo.CLIENTES WHERE Cliente_ID = @id AND Eliminado = 0",
+                            new SqlParameter("@id", SqlDbType.Int) { Value = id }).SingleAsync(ct) == 0)
                             return NotFound();
                     }
                     else
@@ -531,26 +528,45 @@ namespace WebApi_TransporteSanchez.Controllers
             {
                 using (var db = new SGTLAuditContext(connectionString))
                 {
-                    var cliente = db.Set<CLIENTES>().Find(id);
-                    if (cliente == null)
-                    {
+                    var estado = db.Database.SqlQuery<bool>(
+                        "SELECT EstadoCliente FROM dbo.CLIENTES WHERE Cliente_ID = @id AND Eliminado = 0",
+                        new SqlParameter("@id", SqlDbType.Int) { Value = id }).ToList();
+                    if (estado.Count == 0)
                         return NotFound();
-                    }
+                    if (estado[0])
+                        return BadRequest("Para eliminar el cliente, primero tenés que inactivarlo.");
 
-                    db.Set<CLIENTES>().Remove(cliente);
-                    db.SaveChanges();
+                    var usuario = SesionSegura.NombreUsuario(Request);
+                    db.Database.ExecuteSqlCommand(@"
+                    UPDATE dbo.CLIENTES
+                    SET Eliminado = 1, Fecha_Modi = " + HoraArgentina.Sql + @", Usu_Modi = LEFT(@usuario, 20)
+                    WHERE Cliente_ID = @id AND EstadoCliente = 0 AND Eliminado = 0;",
+                        new SqlParameter("@usuario", SqlDbType.VarChar, 50) { Value = usuario },
+                        new SqlParameter("@id", SqlDbType.Int) { Value = id });
+                    SGTLAuditContext.RegistrarEvento(connectionString, usuario, "DELETE",
+                        "CLIENTES", "Cliente_ID=" + id, "Cliente eliminado.");
 
                     return Ok("Cliente eliminado con éxito.");
                 }
             }
-            catch (DbUpdateException ex)
+            catch (SqlException)
             {
-                return InternalServerError(new Exception("Error al acceder a la base de datos.", ex));
+                return InternalServerError(new Exception("No se pudo eliminar el cliente."));
             }
-            catch (Exception ex)
-            {
-                return InternalServerError(ex);
-            }
+        }
+
+        private static bool CuitEnUso(DbContext db, string cuit, int excepto = 0)
+        {
+            return db.Database.SqlQuery<int>(
+                "SELECT COUNT(*) FROM dbo.CLIENTES WHERE CUIT_Cliente = @cuit AND Cliente_ID <> @id AND Eliminado = 0",
+                new SqlParameter("@cuit", SqlDbType.VarChar, 11) { Value = cuit },
+                new SqlParameter("@id", SqlDbType.Int) { Value = excepto }).Single() > 0;
+        }
+
+        private static bool EstaEliminado(DbContext db, int id)
+        {
+            return db.Database.SqlQuery<bool>("SELECT Eliminado FROM dbo.CLIENTES WHERE Cliente_ID = @id",
+                new SqlParameter("@id", SqlDbType.Int) { Value = id }).FirstOrDefault();
         }
 
         [HttpGet]
@@ -571,8 +587,7 @@ namespace WebApi_TransporteSanchez.Controllers
             string connectionString = ConnectionStringHelper.GetConnectionString("SGTLEntities");
             using (var db = new SGTLAuditContext(connectionString))
             {
-                var cliente = db.Set<CLIENTES>().FirstOrDefault(x => x.CUIT_Cliente == cuitNormalizado);
-                if (cliente != null)
+                if (CuitEnUso(db, cuitNormalizado))
                 {
                     return Ok(new
                     {
@@ -606,26 +621,21 @@ namespace WebApi_TransporteSanchez.Controllers
             string connectionString = ConnectionStringHelper.GetConnectionString("SGTLEntities");
             using (var db = new SGTLAuditContext(connectionString))
             {
-                var clienteConMismoCUIT = db.Set<CLIENTES>()
-                .Where(x => x.CUIT_Cliente == cuitNormalizado)
-                .OrderBy(x => x.Cliente_ID == clienteId ? 1 : 0)
-                .FirstOrDefault();
-
-                if (clienteConMismoCUIT != null && clienteConMismoCUIT.Cliente_ID == clienteId)
-                {
-                    return Ok(new
-                    {
-                        codigo = "CUIT_permitido",
-                        mensaje = "CUIT válido."
-                    });
-                }
-
-                if (clienteConMismoCUIT != null)
+                if (CuitEnUso(db, cuitNormalizado, clienteId))
                 {
                     return Ok(new
                     {
                         codigo = "CUIT_registrado",
                         mensaje = "El CUIT ya está registrado por otro cliente."
+                    });
+                }
+
+                if (CuitEnUso(db, cuitNormalizado))
+                {
+                    return Ok(new
+                    {
+                        codigo = "CUIT_permitido",
+                        mensaje = "CUIT válido."
                     });
                 }
 
