@@ -73,8 +73,10 @@
                                     </div>
                                     <div class="col-12 col-md-6 col-lg-3">
                                         <label for="fechaRango" class="form-label">Fecha de alta</label>
-                                        <input type="text" id="fechaRango" class="form-control" placeholder="DD/MM/AAAA"
-                                            autocomplete="off">
+                                        <input type="text" id="fechaRango" class="form-control"
+                                            placeholder="DD/MM/AAAA - DD/MM/AAAA" autocomplete="off"
+                                            aria-describedby="ayudaFechaRango">
+                                        <div id="ayudaFechaRango" class="form-text">Desde y hasta</div>
                                     </div>
                                 </div>
                                 <div class="d-flex justify-content-end">
@@ -383,11 +385,12 @@
                 SGTL.limpiarError(cuitFiltro);
             });
             estadoFiltro.addEventListener('change', () => buscarClientes());
-            SGTL.rangoFechas(fechaFiltro, {
+            const calendarioFechas = SGTL.rangoFechas(fechaFiltro, {
                 onChange: fechas => {
                     if (fechas.length === 2) buscarClientes();
                 }
             });
+            calendarioFechas?.altInput?.setAttribute('aria-describedby', 'ayudaFechaRango');
             SGTL.filtros([cuitFiltro, razonFiltro, estadoFiltro, fechaFiltro], () => buscarClientes());
             document.getElementById('busquedaClienteForm').addEventListener('submit', function (evento) {
                 evento.preventDefault();

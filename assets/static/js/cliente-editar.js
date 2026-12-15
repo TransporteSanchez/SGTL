@@ -19,8 +19,8 @@
             mensaje: 'Revisá el e-mail.'
         },
         Telefono: {
-            regex: /^\d{1,10}$/,
-            mensaje: 'Ingresá hasta 10 números, sin espacios ni guiones.',
+            regex: /^\d{10}$/,
+            mensaje: 'Ingresá un teléfono de 10 dígitos, sin espacios ni guiones.',
             soloNumeros: true,
             max: 10
         }
@@ -51,7 +51,7 @@
                 tipo.map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select>'
                 : '<input class="form-control" id="' + id + '" type="' + tipo + '"' +
                 (clave === 'CUIT_Cliente' ? ' inputmode="numeric" placeholder="XX-XXXXXXXX-X"' : '') +
-                (clave === 'Telefono' ? ' maxlength="10" inputmode="numeric" autocomplete="tel"' : '') +
+                (clave === 'Telefono' ? ' inputmode="numeric" autocomplete="tel"' : '') +
                 (clave === 'CodigoPostal' ? ' maxlength="20" autocomplete="postal-code"' : '') + '>';
             return '<div class="col-12 col-md-6"><label class="form-label" for="' + id + '">' +
                 titulo + (requerido ? ' <span class="text-danger">*</span>' : '') + '</label>' + control +
@@ -199,6 +199,7 @@
             actual.original = original;
             campos.forEach(([clave]) => { campo(clave).value = String(original[clave] ?? ''); });
             campo('AlturaCalle').value = String(original.AlturaCalle ?? '').trim();
+            campo('Telefono').value = String(original.Telefono ?? '').trim();
             campo('CUIT_Cliente').value = formatoCUIT(original.CUIT_Cliente);
             campo('Tipo_Cliente').value = original.Tipo_Cliente || 'Directo';
             llenar('ProvID', provincias, 'Prov_ID', 'Nombre_Provincia', original.ProvID);

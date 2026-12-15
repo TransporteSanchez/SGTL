@@ -32,6 +32,8 @@ namespace WebApi_TransporteSanchez
         public string AlturaCalle { get; set; }
         public string Telefono { get; set; }
         public string Email { get; set; }
+        public string Tipo_Cliente { get; set; }
+        public string CodigoPostal { get; set; }
         public System.DateTime Fecha_Alta { get; set; }
         public string Usu_Alta { get; set; }
         public System.DateTime Fecha_Modi { get; set; }

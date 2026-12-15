@@ -89,6 +89,16 @@ namespace WebApi_TransporteSanchez.Controllers
                 });
         }
 
+        private static string ValidarTelefonoIngresado(string telefono, out string telefonoNormalizado)
+        {
+            telefonoNormalizado = (telefono ?? string.Empty).Trim();
+
+            if (!Regex.IsMatch(telefonoNormalizado, @"\A[0-9]{10}\z"))
+                return "Ingresá un teléfono de 10 dígitos, sin espacios ni guiones.";
+
+            return null;
+        }
+
         private static string NormalizarCUIT(string cuit)
         {
             if (string.IsNullOrWhiteSpace(cuit))
@@ -278,6 +288,10 @@ namespace WebApi_TransporteSanchez.Controllers
             var errorCUIT = ValidarCUITIngresado(clienteDto.CUIT_Cliente, out cuitNormalizado);
             if (errorCUIT != null)
                 return BadRequest(errorCUIT);
+            string telefonoNormalizado;
+            var errorTelefono = ValidarTelefonoIngresado(clienteDto.Telefono, out telefonoNormalizado);
+            if (errorTelefono != null)
+                return BadRequest(errorTelefono);
 
             var tipoCliente = (clienteDto.Tipo_Cliente ?? "Directo").Trim();
             var codigoPostal = (clienteDto.CodigoPostal ?? string.Empty).Trim();
@@ -312,8 +326,10 @@ namespace WebApi_TransporteSanchez.Controllers
                         LocID = clienteDto.LocID,
                         Calle = clienteDto.Calle,
                         AlturaCalle = (clienteDto.AlturaCalle ?? string.Empty).Trim(),
-                        Telefono = clienteDto.Telefono,
+                        Telefono = telefonoNormalizado,
                         Email = clienteDto.Email,
+                        Tipo_Cliente = tipoCliente,
+                        CodigoPostal = string.IsNullOrEmpty(codigoPostal) ? null : codigoPostal,
                         Fecha_Alta = clienteDto.Fecha_Alta,
                         Usu_Alta = clienteDto.Usu_Alta,
                         Fecha_Modi = clienteDto.Fecha_Modi,
@@ -322,7 +338,6 @@ namespace WebApi_TransporteSanchez.Controllers
 
                     db.Set<CLIENTES>().Add(cliente);
                     db.SaveChanges();
-                    GuardarCamposFormulario(db, cliente.Cliente_ID, tipoCliente, codigoPostal);
                     transaccion.Commit();
 
                     return Ok();
@@ -363,6 +378,10 @@ namespace WebApi_TransporteSanchez.Controllers
             var errorCUIT = ValidarCUITIngresado(value.CUIT_Cliente, out cuitNormalizado);
             if (errorCUIT != null)
                 return BadRequest(errorCUIT);
+            string telefonoNormalizado;
+            var errorTelefono = ValidarTelefonoIngresado(value.Telefono, out telefonoNormalizado);
+            if (errorTelefono != null)
+                return BadRequest(errorTelefono);
             var tipoCliente = value.Tipo_Cliente?.Trim();
             var codigoPostal = value.CodigoPostal?.Trim();
             var errorCampos = ValidarCamposFormulario(tipoCliente, codigoPostal);
@@ -399,19 +418,24 @@ namespace WebApi_TransporteSanchez.Controllers
                                             
                     if (oitem.AlturaCalle?.Trim() != altura)
                         oitem.AlturaCalle = altura;
-                    oitem.Telefono = value.Telefono;
+                    oitem.Telefono = telefonoNormalizado;
                     oitem.Email = value.Email;
                     oitem.Fecha_Alta = value.Fecha_Alta;
                     oitem.Usu_Alta = value.Usu_Alta;
                     oitem.Fecha_Modi = value.Fecha_Modi;
                     oitem.Usu_Modi = value.Usu_Modi;
 
+                    if (tipoCliente != null)
+                        oitem.Tipo_Cliente = tipoCliente;
+
+                    if (codigoPostal != null)
+                        oitem.CodigoPostal = codigoPostal.Length == 0 ? null : codigoPostal;
+
                     db.Entry(oitem).State = System.Data.Entity.EntityState.Modified;
 
                     try
                     {
                         db.SaveChanges();
-                        GuardarCamposFormulario(db, id, tipoCliente, codigoPostal);
                         var borradores = DatosClienteProforma.ActualizarBorradores(db, id);
                         transaccion.Commit();
 
