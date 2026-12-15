@@ -458,6 +458,7 @@
             porId('cmpCliente').innerHTML = '<option value="">Seleccioná un cliente</option>' + opcionesClientes;
             porId('reciboCliente').innerHTML = '<option value="">Seleccioná un cliente</option>' + opcionesClientes;
             select.value = new URLSearchParams(window.location.search).get('clienteId') || '';
+            window.history.replaceState(null, '', window.location.pathname);
             select.disabled = false;
             window.SelectClientePredictivo.inicializar(select, { placeholder: 'Todos los clientes' });
             window.SelectClientePredictivo.inicializar('cmpCliente', { placeholder: 'Seleccioná un cliente' });
@@ -546,6 +547,7 @@
         }
         porId('ccTablaCuerpo').innerHTML = movimientos.map(function (item, indice) {
             var aplicaciones = item.Aplicaciones || [];
+            var anulado = item.Estado === 'Anulado';
             var control = aplicaciones.length
                 ? '<button type="button" class="btn btn-sm btn-link cc-toggle-applications" data-parent="' + Number(item.ComprobanteID) +
                     '" aria-expanded="false" aria-label="Mostrar comprobantes aplicados a ' + escapar(item.Comprobante) +
@@ -554,7 +556,7 @@
             var filaPrincipal = '<tr class="cc-parent-row' + (indice % 2 ? '' : ' cc-fila-rayada') + '"><td class="text-center">' + control + '</td>' +
                 (mostrarCliente ? '<td>' + escapar(item.Cliente || '—') + '</td>' : '') + '<td class="cc-document">' + escapar(item.Comprobante) + '</td><td>' + escapar(item.Concepto) +
                 '</td><td class="text-center">' + fecha(item.Fecha) + '</td><td class="cc-money">' + dinero(item.Debe) + '</td><td class="cc-money cc-credit">' +
-                dinero(item.Cancelado) + '</td><td class="cc-money cc-debit fw-bold">' + dinero(item.Saldo) +
+                (anulado ? '—' : dinero(item.Cancelado)) + '</td><td class="cc-money cc-debit fw-bold">' + (anulado ? '—' : dinero(item.Saldo)) +
                 '</td><td class="text-center">' + badgeEstado(item.Estado) + '</td><td>' +
                 accionesComprobante(item) + '</td></tr>';
             var saldoProgresivo = Number(item.Debe || 0);
@@ -692,6 +694,7 @@
     function presentarComprobanteSoloLectura(comprobante) {
         var tipo = tipoComprobante(comprobante);
         porId('cmpTitulo').textContent = 'Ver ' + nombreTipoComprobante(tipo) + ' ' + (comprobante.Numero || '');
+        porId('cmpSubtitulo').classList.add('d-none');
         porId('cmpTipoSeleccionGrupo').classList.add('d-none');
         porId('cmpTipoFijoGrupo').classList.remove('d-none');
         var mensaje = porId('cmpMensaje');
@@ -750,6 +753,7 @@
     function presentarReciboSoloLectura(recibo) {
         porId('modalNuevoReciboTitulo').textContent = 'Ver recibo ' + (recibo.Numero || '');
         porId('modalNuevoReciboSubtitulo').classList.add('d-none');
+        porId('reciboColumnaSaldo').classList.add('d-none');
         ponerFecha('reciboFecha', String(recibo.Fecha || '').substring(0, 10));
         seleccionarClienteFormulario('reciboCliente', recibo.ClienteID);
         porId('reciboTipoComprobante').textContent = recibo.TipoDescripcion || '';
@@ -801,9 +805,9 @@
         porId('reciboFacturas').innerHTML = (aplicaciones || []).map(function (item) {
             return '<tr><td><input type="checkbox" class="form-check-input" checked disabled></td>' +
                 '<td class="cc-document">' + escapar(item.Comprobante) + '</td><td class="text-center">' + fecha(item.FechaVencimiento) + '</td>' +
-                '<td class="text-end">' + dinero(item.ImporteOriginal) + '</td><td class="text-end">—</td>' +
+                '<td class="text-end">' + dinero(item.ImporteOriginal) + '</td>' +
                 '<td class="text-end fw-bold">' + dinero(item.Importe) + '</td></tr>';
-        }).join('') || '<tr><td colspan="6" class="cc-empty">El recibo no tiene comprobantes aplicados.</td></tr>';
+        }).join('') || '<tr><td colspan="5" class="cc-empty">El recibo no tiene comprobantes aplicados.</td></tr>';
     }
 
     function abrirEditarRecibo(id) {
@@ -967,6 +971,7 @@
         reciboEditandoId = null;
         porId('modalNuevoReciboTitulo').textContent = 'Registrar recibo';
         porId('modalNuevoReciboSubtitulo').classList.remove('d-none');
+        porId('reciboColumnaSaldo').classList.remove('d-none');
         seleccionarClienteFormulario('reciboCliente', cliente && cliente.ClienteID);
         limitarFecha('reciboFecha', 'maxDate', hoyIso());
         ponerFecha('reciboFecha', hoyIso());
@@ -1339,6 +1344,7 @@
         var hoy = hoyIso();
         var nombreAccion = nombreAccionEmision(modo);
         porId('cmpTitulo').textContent = nombreAccion;
+        porId('cmpSubtitulo').classList.remove('d-none');
         porId('cmpTipoComprobante').textContent = '';
         porId('cmpTipoSeleccion').innerHTML = '<option value="">Seleccioná un tipo</option>';
         porId('cmpTipoSeleccion').value = '';
@@ -1697,8 +1703,9 @@
     function datosListadoMovimientos(items) {
         var incluirCliente = esConsultaGeneral();
         var filas = items.reduce(function (acumulado, item) {
+            var anulado = item.Estado === 'Anulado';
             var filaComprobante = ['Comprobante', item.Comprobante, item.Concepto || '', fecha(item.Fecha), dinero(item.Debe),
-                dinero(item.Cancelado), dinero(item.Saldo), item.Estado || ''];
+                anulado ? '—' : dinero(item.Cancelado), anulado ? '—' : dinero(item.Saldo), item.Estado || ''];
             if (incluirCliente) filaComprobante.splice(1, 0, item.Cliente || '');
             acumulado.push(filaComprobante);
             var saldoProgresivo = Number(item.Debe || 0);
@@ -1718,8 +1725,9 @@
     function datosListadoMovimientosExcel(items) {
         var incluirCliente = esConsultaGeneral();
         var filas = items.reduce(function (acumulado, item) {
+            var anulado = item.Estado === 'Anulado';
             var filaComprobante = ['Comprobante', item.Comprobante, item.Concepto || '', fecha(item.Fecha), Number(item.Debe || 0),
-                Number(item.Cancelado || 0), Number(item.Saldo || 0), item.Estado || ''];
+                anulado ? null : Number(item.Cancelado || 0), anulado ? null : Number(item.Saldo || 0), item.Estado || ''];
             if (incluirCliente) filaComprobante.splice(1, 0, item.Cliente || '');
             acumulado.push(filaComprobante);
             var saldoProgresivo = Number(item.Debe || 0);

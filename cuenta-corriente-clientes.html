@@ -153,7 +153,7 @@
                 <div class="modal-header">
                     <div>
                         <h2 class="modal-title h5" id="cmpTitulo">Emitir comprobante</h2>
-                        <small class="text-muted">Generación manual para la cuenta corriente.</small>
+                        <small class="text-muted" id="cmpSubtitulo">Generación manual para la cuenta corriente.</small>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
@@ -287,7 +287,7 @@
                     <div class="sgtl-bloque-titulo mt-4 d-flex align-items-center justify-content-between"><span>Imputación a comprobantes</span><button type="button" class="btn btn-sm btn-outline-secondary" id="btnDistribuirRecibo"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Distribuir</button></div>
                     <div class="table-responsive">
                         <table class="table table-sm table-striped table-hover align-middle">
-                            <thead><tr><th><span class="visually-hidden">Seleccionar</span></th><th>Comprobante</th><th class="text-center">Vencimiento</th><th class="text-end">Importe original</th><th class="text-end">Saldo pendiente</th><th class="text-end">Aplicar</th></tr></thead>
+                            <thead><tr><th><span class="visually-hidden">Seleccionar</span></th><th>Comprobante</th><th class="text-center">Vencimiento</th><th class="text-end">Importe original</th><th class="text-end" id="reciboColumnaSaldo">Saldo pendiente</th><th class="text-end">Aplicar</th></tr></thead>
                             <tbody id="reciboFacturas"></tbody>
                         </table>
                     </div>

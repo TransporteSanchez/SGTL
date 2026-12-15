@@ -83,6 +83,7 @@
             });
         }, function (error) {
             if (numero !== pedido) return;
+            total = 0;
             SGTL.tabla.vacia('#filasProformas', COLUMNAS, 'No se pudieron cargar las proformas.');
             SGTL.tabla.paginacion('#paginacionProformas', { total: 0 });
             SGTL.toastError(error.mensajeUsuario);
