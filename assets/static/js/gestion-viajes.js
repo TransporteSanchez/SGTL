@@ -257,6 +257,9 @@
     iniciarVentana();
     iniciarVentanaEstado();
 
+    var viajeDelEnlace = Number(new URLSearchParams(window.location.search).get('viaje'));
+    if (viajeDelEnlace > 0) abrirModalEditarViaje(viajeDelEnlace);
+
     window.loadHeader().catch(function (error) { console.warn('No se pudo cargar el encabezado.', error); });
     window.loadFooter();
     fetch(SGTL.api + '/GestionContenido/1').then(function (respuesta) {
